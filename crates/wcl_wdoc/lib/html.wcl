@@ -1,0 +1,441 @@
+// ── The `html { … }` vocabulary ────────────────────────────────────
+//
+// What `html { … }` may hold: one `@element` type for each group of HTML
+// elements that takes the same attributes. The `Html` union they build is
+// in `diagram-core.wcl`.
+//
+// A document adds to this by the same means. A web component:
+//
+//   @element("html", ["my-card"])
+//   type MyCard extends wdoc.HtmlGlobal { title: utf8? }
+//
+// and an attribute the vocabulary does not know goes in quotes, which
+// takes it as written: `"hx-get" = "/a"`.
+//
+// A field name spells `-` as `_` (`accept_charset`). `bool` attributes are
+// there or not there; `utf8` takes any scalar.
+
+namespace wdoc
+
+symbol_set HtmlDir { ltr rtl auto }
+symbol_set HtmlTarget { _blank _self _parent _top }
+symbol_set HtmlLoading { lazy eager }
+symbol_set HtmlMethod { get post dialog }
+symbol_set HtmlPreload { none metadata auto }
+symbol_set HtmlScope { row col rowgroup colgroup }
+symbol_set HtmlCrossorigin { anonymous use_credentials }
+symbol_set HtmlButtonType { button submit reset }
+symbol_set HtmlInputType {
+  button checkbox color date datetime_local email file hidden image month
+  number password radio range reset search submit tel text time url week
+}
+
+// The attributes every element takes.
+type HtmlGlobal {
+  id:              identifier?
+  class:           list<utf8>?
+  style:           utf8?
+  title:           utf8?
+  lang:            utf8?
+  dir:             HtmlDir?
+  hidden:          bool?
+  inert:           bool?
+  tabindex:        i64?
+  role:            utf8?
+  slot:            utf8?
+  part:            list<utf8>?
+  translate:       utf8?
+  draggable:       utf8?
+  contenteditable: utf8?
+  spellcheck:      utf8?
+  accesskey:       utf8?
+  popover:         utf8?
+  autofocus:       bool?
+  nonce:           utf8?
+  itemscope:       bool?
+  itemtype:        utf8?
+  itemprop:        utf8?
+  itemid:          utf8?
+  onclick:         utf8?
+  onchange:        utf8?
+  oninput:         utf8?
+  onsubmit:        utf8?
+  onkeydown:       utf8?
+  onkeyup:         utf8?
+  onfocus:         utf8?
+  onblur:          utf8?
+  onload:          utf8?
+  onerror:         utf8?
+}
+
+// Elements with no attributes of their own.
+@element("html", [
+  "address", "article", "aside", "footer", "header", "h1", "h2", "h3", "h4", "h5", "h6",
+  "hgroup", "main", "nav", "section", "search",
+  "div", "p", "pre", "dl", "dt", "dd", "ul", "menu", "figure", "figcaption",
+  "span", "abbr", "b", "bdi", "bdo", "cite", "code", "dfn", "em", "i", "kbd", "mark", "s",
+  "samp", "small", "strong", "sub", "sup", "u", "var", "ruby", "rt", "rp",
+  "table", "caption", "thead", "tbody", "tfoot", "tr",
+  "datalist", "legend", "noscript", "picture", "summary", "template", "title", "body", "head",
+])
+@element("html", ["br", "hr", "wbr"], void = true)
+type HtmlPlain extends HtmlGlobal { }
+
+@element("html", ["html"])
+type HtmlRoot extends HtmlGlobal { xmlns: utf8? }
+
+// ── Head ───────────────────────────────────────────────────────────
+
+@element("html", ["base"], void = true)
+type HtmlBase extends HtmlGlobal { href: utf8?  target: HtmlTarget? }
+
+@element("html", ["link"], void = true)
+type HtmlLink extends HtmlGlobal {
+  rel: utf8
+  href: utf8?
+  type: utf8?
+  media: utf8?
+  as: utf8?
+  sizes: utf8?
+  hreflang: utf8?
+  integrity: utf8?
+  crossorigin: HtmlCrossorigin?
+  referrerpolicy: utf8?
+  color: utf8?
+  disabled: bool?
+}
+
+@element("html", ["meta"], void = true)
+type HtmlMeta extends HtmlGlobal {
+  name: utf8?
+  content: utf8?
+  charset: utf8?
+  property: utf8?
+  http_equiv: utf8?
+  media: utf8?
+}
+
+@element("html", ["style"])
+type HtmlStyle extends HtmlGlobal { media: utf8? }
+
+@element("html", ["script"])
+type HtmlScript extends HtmlGlobal {
+  src: utf8?
+  type: utf8?
+  async: bool?
+  defer: bool?
+  nomodule: bool?
+  integrity: utf8?
+  crossorigin: HtmlCrossorigin?
+  referrerpolicy: utf8?
+}
+
+// ── Text ───────────────────────────────────────────────────────────
+
+@element("html", ["a"])
+type HtmlA extends HtmlGlobal {
+  href: utf8?
+  target: HtmlTarget?
+  rel: utf8?
+  download: utf8?
+  hreflang: utf8?
+  type: utf8?
+  ping: utf8?
+  referrerpolicy: utf8?
+}
+
+@element("html", ["blockquote", "q"])
+type HtmlQuote extends HtmlGlobal { cite: utf8? }
+
+@element("html", ["ins", "del"])
+type HtmlEdit extends HtmlGlobal { cite: utf8?  datetime: utf8? }
+
+@element("html", ["time"])
+type HtmlTime extends HtmlGlobal { datetime: utf8? }
+
+@element("html", ["data"])
+type HtmlData extends HtmlGlobal { value: utf8 }
+
+@element("html", ["ol"])
+type HtmlOl extends HtmlGlobal { start: i64?  reversed: bool?  type: utf8? }
+
+@element("html", ["li"])
+type HtmlLi extends HtmlGlobal { value: i64? }
+
+// ── Tables ─────────────────────────────────────────────────────────
+
+@element("html", ["colgroup"])
+@element("html", ["col"], void = true)
+type HtmlCol extends HtmlGlobal { span: i64? }
+
+@element("html", ["td"])
+type HtmlTd extends HtmlGlobal { colspan: i64?  rowspan: i64?  headers: utf8? }
+
+@element("html", ["th"])
+type HtmlTh extends HtmlTd { scope: HtmlScope?  abbr: utf8? }
+
+// ── Media ──────────────────────────────────────────────────────────
+
+// `alt` is required: write `alt = ""` for a decorative image.
+@element("html", ["img"], void = true)
+type HtmlImg extends HtmlGlobal {
+  src: utf8
+  alt: utf8
+  width: utf8?
+  height: utf8?
+  srcset: utf8?
+  sizes: utf8?
+  loading: HtmlLoading?
+  decoding: utf8?
+  fetchpriority: utf8?
+  crossorigin: HtmlCrossorigin?
+  referrerpolicy: utf8?
+  usemap: utf8?
+  ismap: bool?
+}
+
+@element("html", ["source"], void = true)
+type HtmlSource extends HtmlGlobal {
+  src: utf8?
+  srcset: utf8?
+  type: utf8?
+  media: utf8?
+  sizes: utf8?
+  width: utf8?
+  height: utf8?
+}
+
+@element("html", ["track"], void = true)
+type HtmlTrack extends HtmlGlobal {
+  src: utf8
+  kind: utf8?
+  srclang: utf8?
+  label: utf8?
+  default: bool?
+}
+
+@element("html", ["audio"])
+type HtmlAudio extends HtmlGlobal {
+  src: utf8?
+  controls: bool?
+  autoplay: bool?
+  loop: bool?
+  muted: bool?
+  preload: HtmlPreload?
+  crossorigin: HtmlCrossorigin?
+}
+
+@element("html", ["video"])
+type HtmlVideo extends HtmlAudio {
+  poster: utf8?
+  width: utf8?
+  height: utf8?
+  playsinline: bool?
+}
+
+@element("html", ["iframe"])
+type HtmlIframe extends HtmlGlobal {
+  src: utf8?
+  srcdoc: utf8?
+  name: utf8?
+  width: utf8?
+  height: utf8?
+  loading: HtmlLoading?
+  allow: utf8?
+  allowfullscreen: bool?
+  sandbox: utf8?
+  referrerpolicy: utf8?
+}
+
+@element("html", ["embed"], void = true)
+@element("html", ["object"])
+type HtmlEmbed extends HtmlGlobal {
+  src: utf8?
+  data: utf8?
+  type: utf8?
+  name: utf8?
+  width: utf8?
+  height: utf8?
+}
+
+@element("html", ["canvas"])
+type HtmlCanvas extends HtmlGlobal { width: i64?  height: i64? }
+
+@element("html", ["map"])
+type HtmlMap extends HtmlGlobal { name: utf8 }
+
+@element("html", ["area"], void = true)
+type HtmlArea extends HtmlGlobal {
+  alt: utf8?
+  coords: utf8?
+  shape: utf8?
+  href: utf8?
+  target: HtmlTarget?
+  rel: utf8?
+}
+
+// ── Forms and controls ─────────────────────────────────────────────
+
+@element("html", ["form"])
+type HtmlForm extends HtmlGlobal {
+  action: utf8?
+  method: HtmlMethod?
+  enctype: utf8?
+  name: utf8?
+  target: HtmlTarget?
+  rel: utf8?
+  novalidate: bool?
+  autocomplete: utf8?
+  accept_charset: utf8?
+}
+
+// What a form control has in common with every other.
+type HtmlControl extends HtmlGlobal {
+  name: utf8?
+  form: utf8?
+  disabled: bool?
+}
+
+@element("html", ["label"])
+type HtmlLabel extends HtmlGlobal { for: utf8? }
+
+@element("html", ["button"])
+type HtmlButton extends HtmlControl {
+  type: HtmlButtonType?
+  value: utf8?
+  formaction: utf8?
+  formmethod: HtmlMethod?
+  popovertarget: utf8?
+  popovertargetaction: utf8?
+}
+
+@element("html", ["input"], void = true)
+type HtmlInput extends HtmlControl {
+  type: HtmlInputType?
+  value: utf8?
+  placeholder: utf8?
+  checked: bool?
+  required: bool?
+  readonly: bool?
+  multiple: bool?
+  min: utf8?
+  max: utf8?
+  step: utf8?
+  minlength: i64?
+  maxlength: i64?
+  size: i64?
+  pattern: utf8?
+  accept: utf8?
+  capture: utf8?
+  list: utf8?
+  autocomplete: utf8?
+  inputmode: utf8?
+  src: utf8?
+  alt: utf8?
+  width: utf8?
+  height: utf8?
+}
+
+@element("html", ["textarea"])
+type HtmlTextarea extends HtmlControl {
+  rows: i64?
+  cols: i64?
+  placeholder: utf8?
+  required: bool?
+  readonly: bool?
+  minlength: i64?
+  maxlength: i64?
+  wrap: utf8?
+  autocomplete: utf8?
+}
+
+@element("html", ["select"])
+type HtmlSelect extends HtmlControl {
+  multiple: bool?
+  required: bool?
+  size: i64?
+  autocomplete: utf8?
+}
+
+@element("html", ["option", "optgroup"])
+type HtmlOption extends HtmlGlobal {
+  value: utf8?
+  label: utf8?
+  selected: bool?
+  disabled: bool?
+}
+
+@element("html", ["fieldset"])
+type HtmlFieldset extends HtmlControl { }
+
+@element("html", ["output"])
+type HtmlOutput extends HtmlControl { for: utf8? }
+
+@element("html", ["progress", "meter"])
+type HtmlGauge extends HtmlGlobal {
+  value: f64?
+  min: f64?
+  max: f64?
+  low: f64?
+  high: f64?
+  optimum: f64?
+}
+
+@element("html", ["details", "dialog"])
+type HtmlDisclosure extends HtmlGlobal { open: bool?  name: utf8? }
+
+// ── Inline SVG ─────────────────────────────────────────────────────
+//
+// Enough for a hand-written icon or ornament. Everything SVG has beyond
+// this goes in a quoted attribute, or in a `raw(…)` of the finished file.
+
+@element("html", [
+  "svg", "g", "path", "circle", "ellipse", "line", "polyline", "polygon", "rect", "text",
+  "tspan", "defs", "symbol", "use", "clipPath", "mask", "marker", "pattern",
+  "linearGradient", "radialGradient", "stop", "desc",
+])
+type HtmlSvg extends HtmlGlobal {
+  xmlns: utf8?
+  viewBox: utf8?
+  preserveAspectRatio: utf8?
+  width: utf8?
+  height: utf8?
+  x: utf8?
+  y: utf8?
+  x1: utf8?
+  y1: utf8?
+  x2: utf8?
+  y2: utf8?
+  dx: utf8?
+  dy: utf8?
+  cx: utf8?
+  cy: utf8?
+  r: utf8?
+  rx: utf8?
+  ry: utf8?
+  d: utf8?
+  points: utf8?
+  href: utf8?
+  transform: utf8?
+  fill: utf8?
+  fill_rule: utf8?
+  fill_opacity: utf8?
+  stroke: utf8?
+  stroke_width: utf8?
+  stroke_linecap: utf8?
+  stroke_linejoin: utf8?
+  stroke_dasharray: utf8?
+  stroke_opacity: utf8?
+  opacity: utf8?
+  clip_path: utf8?
+  mask: utf8?
+  offset: utf8?
+  stop_color: utf8?
+  stop_opacity: utf8?
+  gradientUnits: utf8?
+  gradientTransform: utf8?
+  patternUnits: utf8?
+  text_anchor: utf8?
+  dominant_baseline: utf8?
+  font_size: utf8?
+}

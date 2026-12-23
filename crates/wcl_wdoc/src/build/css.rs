@@ -139,7 +139,7 @@ pub(super) fn collect_css_block(
     css: &mut CssBuckets,
 ) {
     match b.kind() {
-        "class" | "base" | "font_face" | "media" | "keyframes" => {
+        "class" | "base" | "font_face" | "media" | "keyframes" | "stylesheet" => {
             if b.kind() == "font_face" && !fonts.resolves(&field_utf8(b, "src").unwrap_or_default())
             {
                 return;

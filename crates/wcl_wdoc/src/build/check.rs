@@ -296,6 +296,7 @@ pub(crate) fn contract_errors(doc: &Document) -> Vec<Report> {
     let mut out = reserved_kind_errors(doc);
     out.extend(crate::native::native_errors(doc));
     out.extend(crate::html::comment_errors(doc));
+    out.extend(crate::html::rule_errors(doc));
     out.extend(template_errors(doc));
     out
 }

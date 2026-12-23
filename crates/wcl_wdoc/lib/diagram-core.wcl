@@ -488,6 +488,8 @@ union Svg {
   Link    { href: utf8 children: list<Svg> }
 }
 
+// `html { … }` builds these (see `html.wcl`).
+@markup("html", open = ["data_", "aria_"])
 union Html {
   // Typed authored-block placement. The renderer resolves these handles
   // only after template evaluation has returned the complete element tree.

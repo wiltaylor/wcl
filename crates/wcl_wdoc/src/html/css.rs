@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use miette::Report;
-use wcl_lang::{Block, Document};
+use wcl_lang::{Block, Document, Value};
 
 use crate::render::*;
 
@@ -261,27 +261,36 @@ fn push_rule_separator(out: &mut String) {
     }
 }
 
-/// Apply `parent` independently to each top-level selector-list branch.
-/// Commas inside functional pseudo-classes, attribute selectors, or quoted
-/// values stay inside their branch.
+/// Apply each branch of the `parent` selector list to each branch of
+/// `fragment`: `&:hover` in `.a, .b` is `.a:hover, .b:hover`.
 fn nested_selectors(parent: &str, fragment: &str) -> String {
+    let parents = selector_branches(parent);
+    selector_branches(fragment)
+        .into_iter()
+        .flat_map(|branch| {
+            parents
+                .iter()
+                .map(move |parent| expand_selector_branch(parent, branch))
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The top-level branches of a selector list. Commas inside functional
+/// pseudo-classes, attribute selectors, or quoted values stay inside their
+/// branch.
+fn selector_branches(selector: &str) -> Vec<&str> {
     let mut branches = Vec::new();
     let mut start = 0;
     let mut scan = SelectorScan::default();
-
-    for (index, ch) in fragment.char_indices() {
+    for (index, ch) in selector.char_indices() {
         if scan.observe(ch) && ch == ',' && scan.at_top_level() {
-            branches.push(fragment[start..index].trim());
+            branches.push(selector[start..index].trim());
             start = index + ch.len_utf8();
         }
     }
-    branches.push(fragment[start..].trim());
-
+    branches.push(selector[start..].trim());
     branches
-        .into_iter()
-        .map(|branch| expand_selector_branch(parent, branch))
-        .collect::<Vec<_>>()
-        .join(", ")
 }
 
 /// Replace active parent references while leaving ampersands in quoted,
@@ -453,6 +462,7 @@ pub(crate) fn render_css_block(block: &Block<'_>) -> Option<RenderedCss> {
         "font_face" => render_font_face(block).map(|text| RenderedCss::of(text, BTreeSet::new())),
         "media" => render_media(block),
         "keyframes" => render_keyframes(block),
+        "stylesheet" => Some(render_rules(block)),
         _ => None,
     }
 }
@@ -474,7 +484,185 @@ pub(crate) fn render_style(style: &Block<'_>) -> RenderedCss {
             out.absorb(rule);
         }
     }
+    out.absorb(render_rules(style));
     out
+}
+
+/// At-rules that hold other rules, so inside a rule they wrap it.
+const GROUPS: &[&str] = &["media", "supports", "container", "layer"];
+
+/// Render the `rules` a `stylesheet` or `style` block holds: the `Css`
+/// values a `css { … }` literal builds.
+fn render_rules(block: &Block<'_>) -> RenderedCss {
+    let mut out = RenderedCss::default();
+    if let Some(Ok(Value::List(rules))) = block.field("rules").map(|field| field.value()) {
+        for rule in rules.iter() {
+            render_rule(rule, None, &mut out);
+        }
+    }
+    out
+}
+
+/// Render one `Css::Element` inside `parent`, the selector around it.
+fn render_rule(rule: &Value, parent: Option<&str>, out: &mut RenderedCss) {
+    let Some((_, map)) = as_record_variant(rule) else {
+        return;
+    };
+    let tag = map_utf8(map, "tag").unwrap_or_default();
+    let label = map_utf8(map, "label");
+    let children = map_list(map, "children");
+    let head = |name: &str| match &label {
+        Some(label) => format!("@{name} {label}"),
+        None => format!("@{name}"),
+    };
+    let declarations = declarations(map);
+    let mut push = |text: String, classes: BTreeSet<String>| {
+        out.absorb(RenderedCss::of(text, classes));
+    };
+    if GROUPS.contains(&tag.as_str()) {
+        let mut inner = RenderedCss::default();
+        if let Some(parent) = parent.filter(|_| !declarations.is_empty()) {
+            inner.absorb(RenderedCss::of(
+                format!("{parent} {{ {declarations} }}"),
+                BTreeSet::new(),
+            ));
+        }
+        for child in children {
+            render_rule(child, parent, &mut inner);
+        }
+        let text = match inner.text.as_str() {
+            "" => String::new(),
+            text => format!("{} {{ {text} }}", head(&tag)),
+        };
+        push(text, inner.classes);
+    } else if tag == "keyframes" {
+        let frames: Vec<String> = children
+            .iter()
+            .filter_map(as_record_variant)
+            .map(|(_, frame)| {
+                format!(
+                    "{} {{ {} }}",
+                    map_utf8(frame, "tag").unwrap_or_default(),
+                    self::declarations(frame)
+                )
+            })
+            .collect();
+        push(
+            format!("{} {{ {} }}", head(&tag), frames.join(" ")),
+            BTreeSet::new(),
+        );
+    } else if tag == "font-face" || tag == "page" {
+        push(
+            format!("{} {{ {declarations} }}", head(&tag)),
+            BTreeSet::new(),
+        );
+    } else {
+        let selector = match parent {
+            Some(parent) => nested_selectors(parent, &tag),
+            None => tag,
+        };
+        // A rule with no declarations emits nothing and still declares its
+        // classes, as an empty `class` block does.
+        let text = if declarations.is_empty() {
+            String::new()
+        } else {
+            format!("{selector} {{ {declarations} }}")
+        };
+        push(text, selector_classes(&selector));
+        for child in children {
+            render_rule(child, Some(&selector), out);
+        }
+    }
+}
+
+/// The declarations of a `Css::Element`, in source order.
+fn declarations(map: &BTreeMap<String, Value>) -> String {
+    map_list(map, "attrs")
+        .iter()
+        .filter_map(|pair| match pair {
+            Value::List(pair) => Some(format!(
+                "{}: {};",
+                value_as_str(pair.first()?)?,
+                value_as_str(pair.get(1)?)?
+            )),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Errors for `css { … }` that is well typed and still not CSS: a group at
+/// the top of a stylesheet with declarations and no selector to apply to,
+/// and a value whose text does not stay inside its own declaration.
+pub(crate) fn rule_errors(doc: &Document) -> Vec<Report> {
+    let mut out = Vec::new();
+    for (origin, block) in doc.blocks_with_source() {
+        if !matches!(block.kind(), "stylesheet" | "style") {
+            continue;
+        }
+        let Some(Ok(Value::List(rules))) = block.field("rules").map(|field| field.value()) else {
+            continue;
+        };
+        let file = origin.map_or_else(
+            || "this document".to_string(),
+            |path| path.display().to_string(),
+        );
+        for (_, map) in rules.iter().filter_map(as_record_variant) {
+            let tag = map_utf8(map, "tag").unwrap_or_default();
+            if GROUPS.contains(&tag.as_str()) && !map_list(map, "attrs").is_empty() {
+                out.push(miette::miette!(
+                    code = "wdoc::css_without_selector",
+                    "a `{tag}` in {file} sets `{}` with no selector around it; put it in a \
+                     rule, or put the `{tag}` inside one",
+                    declarations(map)
+                ));
+            }
+            check_values(map, &file, &mut out);
+        }
+    }
+    out
+}
+
+/// Check the value of every declaration in a rule and the rules inside it.
+fn check_values(rule: &BTreeMap<String, Value>, file: &str, out: &mut Vec<Report>) {
+    let tag = map_utf8(rule, "tag").unwrap_or_default();
+    for pair in map_list(rule, "attrs") {
+        let Value::List(pair) = pair else { continue };
+        let (Some(name), Some(value)) = (
+            pair.first().and_then(value_as_str),
+            pair.get(1).and_then(value_as_str),
+        ) else {
+            continue;
+        };
+        if has_line_comment(&value) {
+            out.push(miette::miette!(
+                code = "wdoc::css_line_comment",
+                "`{tag}` in {file}: the value of `{name}` contains a `//` line comment — CSS \
+                 has no line comments, so a browser discards the rest of the rule; use \
+                 `/* … */` or delete it",
+            ));
+        } else if leaves_declaration(&value) {
+            out.push(miette::miette!(
+                code = "wdoc::css_value",
+                "`{tag}` in {file}: the value of `{name}` is `{value}`, which holds more than \
+                 one value; write each declaration as its own `name = value`",
+            ));
+        }
+    }
+    for (_, child) in map_list(rule, "children")
+        .iter()
+        .filter_map(as_record_variant)
+    {
+        check_values(child, file, out);
+    }
+}
+
+/// Whether a value holds a `;` or a brace that would end its declaration.
+fn leaves_declaration(value: &str) -> bool {
+    let mut scan = SelectorScan::default();
+    value
+        .chars()
+        .any(|ch| scan.observe(ch) && scan.at_top_level() && matches!(ch, ';' | '{' | '}'))
 }
 
 /// Reject a `//` line comment inside a declaration body.

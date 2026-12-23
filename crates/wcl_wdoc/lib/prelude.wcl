@@ -17,6 +17,8 @@ import <core.wcl>             // @document Site, block interfaces, Page, Class
 import <theme.wcl>            // ColourTheme / Palette + built-in colour themes
 import <theme-rules.wcl>      // static rules applied after generated palette variables
 import <fonts.wcl>            // @font-face faces + --wdoc-font-* defaults
+import <html.wcl>             // the elements `html { … }` may hold
+import <css.wcl>              // the rules and properties `css { … }` may hold
 import <diagram-core.wcl>     // diagram, container, SVG shapes, fundamentals
 import <el.wcl>               // el / ela / eli + raw / inl / icon / para constructors
 import <text.wcl>             // text / span / column

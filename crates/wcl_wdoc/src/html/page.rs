@@ -1553,6 +1553,12 @@ pub(crate) fn render_table_payload(map: &BTreeMap<String, Value>) -> String {
     table_html(map_id(map, "id").as_deref(), &classes, &header, &body)
 }
 
+/// The HTML elements that take no content and have no end tag.
+const VOID_TAGS: &[&str] = &[
+    "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track",
+    "wbr",
+];
+
 /// Render an `Html::Element` — `<tag id class attrs>…</tag>`
 /// with its `children` rendered recursively as fundamentals. Powers
 /// template layout (header / nav / main / a / …).
@@ -1564,9 +1570,11 @@ pub(crate) fn render_element_payload(
     block_renderer: Option<&BlockRenderer<'_>>,
 ) -> String {
     let tag = map_utf8(map, "tag").unwrap_or_else(|| "div".to_string());
-    // Only allow simple alphanumeric tag names so a stray value can't
-    // inject markup; fall back to `div` otherwise.
-    let tag = if !tag.is_empty() && tag.chars().all(|c| c.is_ascii_alphanumeric()) {
+    // Only allow letters, digits and the `-` of a custom element, so a stray
+    // value can't inject markup; fall back to `div` otherwise.
+    let tag = if tag.starts_with(|c: char| c.is_ascii_alphabetic())
+        && tag.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+    {
         tag
     } else {
         "div".to_string()
@@ -1612,6 +1620,10 @@ pub(crate) fn render_element_payload(
         }
     }
     out.push('>');
+    // A browser reads `</br>` as a second `<br>`, so these have no end tag.
+    if VOID_TAGS.contains(&tag.as_str()) {
+        return out;
+    }
     if let Some(Value::List(children)) = map.get("children") {
         for child in children.iter() {
             out.push_str(&render_html_variant_with_blocks(

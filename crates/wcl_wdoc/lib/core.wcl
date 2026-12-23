@@ -18,6 +18,7 @@ type Site {
   @children("media")          media:       list<Media>
   @children("keyframes")      keyframes:   list<Keyframes>
   @children("style")          styles:      list<Style>
+  @children("stylesheet")     stylesheets: list<Stylesheet>
   @children("page")           pages:       list<Page>
   @children("inline_pattern") patterns:    list<InlinePattern>
   @children("template")       templates:   list<Template>
@@ -56,6 +57,8 @@ type Style {
   @children("font_face")  font_faces: list<FontFace>
   @children("media")      media:      list<Media>
   @children("keyframes")  keyframes:  list<Keyframes>
+  // Rules written with `css { … }`, after the blocks above.
+  rules: list<Css>?
 }
 
 // Base page styling. Resets the body margin and makes it fill the

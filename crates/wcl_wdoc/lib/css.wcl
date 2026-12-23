@@ -1,0 +1,732 @@
+// ── The `css { … }` vocabulary ─────────────────────────────────────
+//
+//   stylesheet {
+//     rules = css {
+//       ".card" {
+//         padding = [1rem, 1.5rem]
+//         border = [1px, :solid, theme_var(:border)]
+//         "&:hover" { background = theme_var(:bg_alt) }
+//       }
+//       media "(max-width: 40rem)" { ".card" { padding = 0 } }
+//     }
+//   }
+//
+// A quoted name is a selector, nested the way CSS nests: with no `&` it is
+// a descendant. A property is written with its CSS name, and its value as
+//
+//   - a number with its unit: `1rem`, `50pct` (`%` is an operator in WCL);
+//   - a symbol for a keyword: `:flex`, `:inline_block`;
+//   - a list for several values: `[0, :auto]` is `0 auto`; a list of lists
+//     is comma-separated, `[[:color, 150ms], [:opacity, 1s]]`;
+//   - a string, taken as written: `"calc(100% - 2rem)"`, `"#fff"`.
+//
+// A name or a keyword that CSS does not have is an error. A string is not
+// checked, and neither is a quoted property: `"--gap" = 1rem`.
+
+namespace wdoc
+
+@markup("css", raw_strings = true, repeat = true)
+union Css {
+  // `tag` is the selector or the at-rule's name, `label` what follows an
+  // at-rule's name, `attrs` the declarations in order.
+  Element { tag: utf8  label: utf8?  attrs: list<list<utf8>>  children: list<Css> }
+}
+
+// Global rules, placed with the document's other CSS.
+@block("stylesheet")
+type Stylesheet {
+  rules: list<Css>
+  sites: list<symbol>?
+}
+
+// The custom properties a `theme` sets.
+symbol_set ThemeVar {
+  bg book_bg bg_alt bg_inset overlay border border_strong fg fg_muted fg_subtle heading
+  selection accent accent_pal accent2 link on_accent syn_kw syn_str syn_num syn_fn syn_type
+  syn_comment syn_punct red orange yellow green cyan blue purple pink font_head font_body
+  font_mono body_size line_height measure h1 h2 h3 h4 h5 h6
+}
+
+// A theme value: `theme_var(:border)` is `var(--wdoc-border)`.
+let theme_var = fn(name: ThemeVar) -> utf8
+  format("var({})", wdoc_theme_property(name))
+
+// The same, with a value for a page that has no theme.
+let theme_var_or = fn(name: ThemeVar, fallback: utf8) -> utf8
+  format("var({}, {})", wdoc_theme_property(name), fallback)
+
+// The custom property's own name. A symbol formats with its `:`.
+let wdoc_theme_property = fn(name: ThemeVar) -> utf8
+  replace(replace(format("{}", name), ":", "--wdoc-"), "_", "-")
+
+// ── Values ─────────────────────────────────────────────────────────
+
+@unit("px", 1)
+@unit("rem", 1)
+@unit("em", 1)
+@unit("ex", 1)
+@unit("ch", 1)
+@unit("lh", 1)
+@unit("rlh", 1)
+@unit("vw", 1)
+@unit("vh", 1)
+@unit("vmin", 1)
+@unit("vmax", 1)
+@unit("vi", 1)
+@unit("vb", 1)
+@unit("dvw", 1)
+@unit("dvh", 1)
+@unit("svw", 1)
+@unit("svh", 1)
+@unit("lvw", 1)
+@unit("lvh", 1)
+@unit("cqw", 1)
+@unit("cqh", 1)
+@unit("cqi", 1)
+@unit("cqb", 1)
+@unit("pct", 1)
+@unit("cm", 1)
+@unit("mm", 1)
+@unit("in", 1)
+@unit("pt", 1)
+@unit("pc", 1)
+type CssLength = f64
+
+@unit("fr", 1)
+type CssFraction = f64
+
+@unit("s", 1)
+@unit("ms", 1)
+type CssTime = f64
+
+@unit("deg", 1)
+@unit("rad", 1)
+@unit("grad", 1)
+@unit("turn", 1)
+type CssAngle = f64
+
+symbol_set CssWide {
+  inherit initial unset revert
+}
+
+symbol_set CssSizeWord {
+  auto none normal min_content max_content fit_content thin medium thick smaller larger
+  xx_small x_small small large x_large xx_large inherit initial unset revert
+}
+
+symbol_set CssColor {
+  aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue
+  blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk
+  crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki
+  darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen
+  darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue
+  dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite
+  gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki
+  lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan
+  lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen
+  lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen
+  linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen
+  mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream
+  mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid
+  palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum
+  powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown
+  seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen
+  steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow
+  yellowgreen transparent currentColor auto none inherit initial unset revert
+}
+
+union CssSize {
+  Length CssLength
+  Word CssSizeWord
+}
+
+union CssNumber {
+  Number f64
+  Word CssWide
+}
+
+// A property whose values this vocabulary does not list.
+union CssAny {
+  Number f64
+  Length CssLength
+  Fraction CssFraction
+  Time CssTime
+  Angle CssAngle
+  Word symbol
+}
+
+symbol_set CssDisplay {
+  block inline inline_block flex inline_flex grid inline_grid flow_root contents none table
+  inline_table table_row table_cell table_column table_row_group table_header_group
+  table_footer_group table_caption list_item inherit initial unset revert
+}
+
+symbol_set CssPosition {
+  static relative absolute fixed sticky inherit initial unset revert
+}
+
+symbol_set CssFloat {
+  left right none inline_start inline_end inherit initial unset revert
+}
+
+symbol_set CssClear {
+  left right both none inline_start inline_end inherit initial unset revert
+}
+
+symbol_set CssVisibility {
+  visible hidden collapse inherit initial unset revert
+}
+
+symbol_set CssBoxSizing {
+  border_box content_box inherit initial unset revert
+}
+
+symbol_set CssFlexDirection {
+  row row_reverse column column_reverse inherit initial unset revert
+}
+
+symbol_set CssFlexWrap {
+  nowrap wrap wrap_reverse inherit initial unset revert
+}
+
+symbol_set CssTextAlign {
+  left right center justify start end inherit initial unset revert
+}
+
+symbol_set CssTextTransform {
+  none capitalize uppercase lowercase full_width inherit initial unset revert
+}
+
+symbol_set CssTextOverflow {
+  clip ellipsis inherit initial unset revert
+}
+
+symbol_set CssWhiteSpace {
+  normal nowrap pre pre_wrap pre_line break_spaces inherit initial unset revert
+}
+
+symbol_set CssWordBreak {
+  normal break_all keep_all break_word inherit initial unset revert
+}
+
+symbol_set CssOverflowWrap {
+  normal break_word anywhere inherit initial unset revert
+}
+
+symbol_set CssTextWrap {
+  wrap nowrap balance pretty stable inherit initial unset revert
+}
+
+symbol_set CssHyphens {
+  none manual auto inherit initial unset revert
+}
+
+symbol_set CssFontStyle {
+  normal italic oblique inherit initial unset revert
+}
+
+symbol_set CssBorderCollapse {
+  collapse separate inherit initial unset revert
+}
+
+symbol_set CssListStylePosition {
+  inside outside inherit initial unset revert
+}
+
+symbol_set CssTableLayout {
+  auto fixed inherit initial unset revert
+}
+
+symbol_set CssObjectFit {
+  fill contain cover none scale_down inherit initial unset revert
+}
+
+symbol_set CssPointerEvents {
+  auto none all visiblePainted fill stroke painted inherit initial unset revert
+}
+
+symbol_set CssUserSelect {
+  auto none text all contain inherit initial unset revert
+}
+
+symbol_set CssResize {
+  none both horizontal vertical block inline inherit initial unset revert
+}
+
+symbol_set CssIsolation {
+  auto isolate inherit initial unset revert
+}
+
+symbol_set CssAppearance {
+  none auto button textfield inherit initial unset revert
+}
+
+symbol_set CssDirection {
+  ltr rtl inherit initial unset revert
+}
+
+symbol_set CssWritingMode {
+  horizontal_tb vertical_rl vertical_lr inherit initial unset revert
+}
+
+symbol_set CssScrollBehavior {
+  auto smooth inherit initial unset revert
+}
+
+symbol_set CssBackgroundClip {
+  border_box padding_box content_box text inherit initial unset revert
+}
+
+symbol_set CssBackgroundAttachment {
+  scroll fixed local inherit initial unset revert
+}
+
+symbol_set CssCaptionSide {
+  top bottom inherit initial unset revert
+}
+
+symbol_set CssBackfaceVisibility {
+  visible hidden inherit initial unset revert
+}
+
+symbol_set CssContentVisibility {
+  visible hidden auto inherit initial unset revert
+}
+
+symbol_set CssStrokeLinecap {
+  butt round square inherit initial unset revert
+}
+
+symbol_set CssStrokeLinejoin {
+  miter round bevel inherit initial unset revert
+}
+
+symbol_set CssTextAnchor {
+  start middle end inherit initial unset revert
+}
+
+symbol_set CssCursor {
+  auto default none pointer help wait progress crosshair text vertical_text cell copy move
+  grab grabbing alias no_drop not_allowed context_menu zoom_in zoom_out all_scroll
+  col_resize row_resize n_resize e_resize s_resize w_resize ne_resize nw_resize se_resize
+  sw_resize ew_resize ns_resize nesw_resize nwse_resize inherit initial unset revert
+}
+
+symbol_set CssMixBlendMode {
+  normal multiply screen overlay darken lighten color_dodge color_burn hard_light
+  soft_light difference exclusion hue saturation color luminosity inherit initial unset
+  revert
+}
+
+symbol_set CssOverflow {
+  visible hidden clip scroll auto inherit initial unset revert
+}
+
+symbol_set CssAlign {
+  normal stretch start end center flex_start flex_end self_start self_end baseline first
+  last left right auto safe unsafe space_between space_around space_evenly inherit initial
+  unset revert
+}
+
+symbol_set CssLineStyle {
+  none hidden solid dashed dotted double groove ridge inset outset inherit initial unset
+  revert
+}
+
+// ── Rules ──────────────────────────────────────────────────────────
+
+// The properties a rule takes. `"*"` is the declaration quoted names read:
+// here, every selector.
+@element("css", ["*"])
+type CssRule {
+  accent_color:                CssColor?
+  align_content:               list<CssAlign>?
+  align_items:                 list<CssAlign>?
+  align_self:                  list<CssAlign>?
+  alignment_baseline:          list<CssAny>?
+  all:                         list<CssAny>?
+  anchor_name:                 list<CssAny>?
+  animation:                   list<CssAny>?
+  animation_delay:             list<CssAny>?
+  animation_direction:         list<CssAny>?
+  animation_duration:          list<CssAny>?
+  animation_fill_mode:         list<CssAny>?
+  animation_iteration_count:   list<CssAny>?
+  animation_name:              list<CssAny>?
+  animation_play_state:        list<CssAny>?
+  animation_range:             list<CssAny>?
+  animation_timeline:          list<CssAny>?
+  animation_timing_function:   list<CssAny>?
+  appearance:                  CssAppearance?
+  aspect_ratio:                list<CssAny>?
+  backdrop_filter:             list<CssAny>?
+  backface_visibility:         CssBackfaceVisibility?
+  background:                  list<CssAny>?
+  background_attachment:       CssBackgroundAttachment?
+  background_clip:             CssBackgroundClip?
+  background_color:            CssColor?
+  background_image:            list<CssAny>?
+  background_origin:           list<CssAny>?
+  background_position:         list<CssAny>?
+  background_repeat:           list<CssAny>?
+  background_size:             list<CssAny>?
+  block_size:                  CssSize?
+  border:                      list<CssAny>?
+  border_block:                list<CssAny>?
+  border_block_color:          list<CssColor>?
+  border_block_end:            list<CssAny>?
+  border_block_end_color:      list<CssColor>?
+  border_block_end_style:      list<CssLineStyle>?
+  border_block_end_width:      list<CssSize>?
+  border_block_start:          list<CssAny>?
+  border_block_start_color:    list<CssColor>?
+  border_block_start_style:    list<CssLineStyle>?
+  border_block_start_width:    list<CssSize>?
+  border_block_style:          list<CssLineStyle>?
+  border_block_width:          list<CssSize>?
+  border_bottom:               list<CssAny>?
+  border_bottom_color:         list<CssColor>?
+  border_bottom_left_radius:   list<CssSize>?
+  border_bottom_right_radius:  list<CssSize>?
+  border_bottom_style:         list<CssLineStyle>?
+  border_bottom_width:         list<CssSize>?
+  border_collapse:             CssBorderCollapse?
+  border_color:                list<CssColor>?
+  border_image:                list<CssAny>?
+  border_inline:               list<CssAny>?
+  border_inline_color:         list<CssColor>?
+  border_inline_end:           list<CssAny>?
+  border_inline_end_color:     list<CssColor>?
+  border_inline_end_style:     list<CssLineStyle>?
+  border_inline_end_width:     list<CssSize>?
+  border_inline_start:         list<CssAny>?
+  border_inline_start_color:   list<CssColor>?
+  border_inline_start_style:   list<CssLineStyle>?
+  border_inline_start_width:   list<CssSize>?
+  border_inline_style:         list<CssLineStyle>?
+  border_inline_width:         list<CssSize>?
+  border_left:                 list<CssAny>?
+  border_left_color:           list<CssColor>?
+  border_left_style:           list<CssLineStyle>?
+  border_left_width:           list<CssSize>?
+  border_radius:               list<CssSize>?
+  border_right:                list<CssAny>?
+  border_right_color:          list<CssColor>?
+  border_right_style:          list<CssLineStyle>?
+  border_right_width:          list<CssSize>?
+  border_spacing:              list<CssSize>?
+  border_style:                list<CssLineStyle>?
+  border_top:                  list<CssAny>?
+  border_top_color:            list<CssColor>?
+  border_top_left_radius:      list<CssSize>?
+  border_top_right_radius:     list<CssSize>?
+  border_top_style:            list<CssLineStyle>?
+  border_top_width:            list<CssSize>?
+  border_width:                list<CssSize>?
+  bottom:                      CssSize?
+  box_shadow:                  list<CssAny>?
+  box_sizing:                  CssBoxSizing?
+  break_after:                 list<CssAny>?
+  break_before:                list<CssAny>?
+  break_inside:                list<CssAny>?
+  caption_side:                CssCaptionSide?
+  caret_color:                 CssColor?
+  clear:                       CssClear?
+  clip:                        list<CssAny>?
+  clip_path:                   list<CssAny>?
+  clip_rule:                   list<CssAny>?
+  color:                       CssColor?
+  color_adjust:                list<CssAny>?
+  color_scheme:                list<CssAny>?
+  column_count:                list<CssAny>?
+  column_fill:                 list<CssAny>?
+  column_gap:                  CssSize?
+  column_rule:                 list<CssAny>?
+  column_rule_color:           CssColor?
+  column_rule_style:           CssLineStyle?
+  column_rule_width:           list<CssAny>?
+  column_span:                 list<CssAny>?
+  column_width:                CssSize?
+  columns:                     list<CssAny>?
+  contain:                     list<CssAny>?
+  container:                   list<CssAny>?
+  container_name:              list<CssAny>?
+  container_type:              list<CssAny>?
+  content:                     list<CssAny>?
+  content_visibility:          CssContentVisibility?
+  counter_increment:           list<CssAny>?
+  counter_reset:               list<CssAny>?
+  counter_set:                 list<CssAny>?
+  cursor:                      CssCursor?
+  direction:                   CssDirection?
+  display:                     CssDisplay?
+  dominant_baseline:           list<CssAny>?
+  field_sizing:                list<CssAny>?
+  fill:                        CssColor?
+  fill_opacity:                CssNumber?
+  fill_rule:                   list<CssAny>?
+  filter:                      list<CssAny>?
+  flex:                        list<CssAny>?
+  flex_basis:                  CssSize?
+  flex_direction:              CssFlexDirection?
+  flex_flow:                   list<CssAny>?
+  flex_grow:                   CssNumber?
+  flex_shrink:                 CssNumber?
+  flex_wrap:                   CssFlexWrap?
+  float:                       CssFloat?
+  flood_color:                 CssColor?
+  font:                        list<CssAny>?
+  font_display:                list<CssAny>?
+  font_family:                 list<CssAny>?
+  font_feature_settings:       list<CssAny>?
+  font_kerning:                list<CssAny>?
+  font_optical_sizing:         list<CssAny>?
+  font_palette:                list<CssAny>?
+  font_size:                   CssSize?
+  font_size_adjust:            list<CssAny>?
+  font_stretch:                list<CssAny>?
+  font_style:                  CssFontStyle?
+  font_synthesis:              list<CssAny>?
+  font_variant:                list<CssAny>?
+  font_variant_caps:           list<CssAny>?
+  font_variant_ligatures:      list<CssAny>?
+  font_variant_numeric:        list<CssAny>?
+  font_variation_settings:     list<CssAny>?
+  font_weight:                 list<CssAny>?
+  forced_color_adjust:         list<CssAny>?
+  gap:                         list<CssSize>?
+  grid:                        list<CssAny>?
+  grid_area:                   list<CssAny>?
+  grid_auto_columns:           list<CssAny>?
+  grid_auto_flow:              list<CssAny>?
+  grid_auto_rows:              list<CssAny>?
+  grid_column:                 list<CssAny>?
+  grid_column_end:             list<CssAny>?
+  grid_column_start:           list<CssAny>?
+  grid_row:                    list<CssAny>?
+  grid_row_end:                list<CssAny>?
+  grid_row_start:              list<CssAny>?
+  grid_template:               list<CssAny>?
+  grid_template_areas:         list<CssAny>?
+  grid_template_columns:       list<CssAny>?
+  grid_template_rows:          list<CssAny>?
+  height:                      CssSize?
+  hyphens:                     CssHyphens?
+  image_rendering:             list<CssAny>?
+  inline_size:                 CssSize?
+  inset:                       list<CssSize>?
+  inset_block:                 list<CssSize>?
+  inset_block_end:             CssSize?
+  inset_block_start:           CssSize?
+  inset_inline:                list<CssSize>?
+  inset_inline_end:            CssSize?
+  inset_inline_start:          CssSize?
+  interpolate_size:            list<CssAny>?
+  isolation:                   CssIsolation?
+  justify_content:             list<CssAlign>?
+  justify_items:               list<CssAlign>?
+  justify_self:                list<CssAlign>?
+  left:                        CssSize?
+  letter_spacing:              CssSize?
+  line_break:                  list<CssAny>?
+  line_height:                 list<CssAny>?
+  list_style:                  list<CssAny>?
+  list_style_image:            list<CssAny>?
+  list_style_position:         CssListStylePosition?
+  list_style_type:             list<CssAny>?
+  margin:                      list<CssSize>?
+  margin_block:                list<CssSize>?
+  margin_block_end:            CssSize?
+  margin_block_start:          CssSize?
+  margin_bottom:               CssSize?
+  margin_inline:               list<CssSize>?
+  margin_inline_end:           CssSize?
+  margin_inline_start:         CssSize?
+  margin_left:                 CssSize?
+  margin_right:                CssSize?
+  margin_top:                  CssSize?
+  mask:                        list<CssAny>?
+  mask_composite:              list<CssAny>?
+  mask_image:                  list<CssAny>?
+  mask_position:               list<CssAny>?
+  mask_repeat:                 list<CssAny>?
+  mask_size:                   list<CssAny>?
+  max_block_size:              CssSize?
+  max_height:                  CssSize?
+  max_inline_size:             CssSize?
+  max_width:                   CssSize?
+  min_block_size:              CssSize?
+  min_height:                  CssSize?
+  min_inline_size:             CssSize?
+  min_width:                   CssSize?
+  mix_blend_mode:              CssMixBlendMode?
+  object_fit:                  CssObjectFit?
+  object_position:             list<CssAny>?
+  offset_distance:             list<CssAny>?
+  offset_path:                 list<CssAny>?
+  opacity:                     CssNumber?
+  order:                       CssNumber?
+  orphans:                     CssNumber?
+  outline:                     list<CssAny>?
+  outline_color:               CssColor?
+  outline_offset:              CssSize?
+  outline_style:               CssLineStyle?
+  outline_width:               CssSize?
+  overflow:                    list<CssOverflow>?
+  overflow_anchor:             list<CssAny>?
+  overflow_wrap:               CssOverflowWrap?
+  overflow_x:                  list<CssOverflow>?
+  overflow_y:                  list<CssOverflow>?
+  overscroll_behavior:         list<CssAny>?
+  overscroll_behavior_x:       list<CssAny>?
+  overscroll_behavior_y:       list<CssAny>?
+  padding:                     list<CssSize>?
+  padding_block:               list<CssSize>?
+  padding_block_end:           CssSize?
+  padding_block_start:         CssSize?
+  padding_bottom:              CssSize?
+  padding_inline:              list<CssSize>?
+  padding_inline_end:          CssSize?
+  padding_inline_start:        CssSize?
+  padding_left:                CssSize?
+  padding_right:               CssSize?
+  padding_top:                 CssSize?
+  page:                        list<CssAny>?
+  page_break_after:            list<CssAny>?
+  page_break_before:           list<CssAny>?
+  page_break_inside:           list<CssAny>?
+  paint_order:                 list<CssAny>?
+  perspective:                 CssSize?
+  perspective_origin:          list<CssAny>?
+  place_content:               list<CssAlign>?
+  place_items:                 list<CssAlign>?
+  place_self:                  list<CssAlign>?
+  pointer_events:              CssPointerEvents?
+  position:                    CssPosition?
+  position_anchor:             list<CssAny>?
+  position_area:               list<CssAny>?
+  print_color_adjust:          list<CssAny>?
+  quotes:                      list<CssAny>?
+  resize:                      CssResize?
+  right:                       CssSize?
+  rotate:                      list<CssAny>?
+  row_gap:                     CssSize?
+  scale:                       list<CssAny>?
+  scroll_behavior:             CssScrollBehavior?
+  scroll_margin:               list<CssSize>?
+  scroll_margin_block:         list<CssSize>?
+  scroll_margin_block_end:     CssSize?
+  scroll_margin_block_start:   CssSize?
+  scroll_margin_bottom:        CssSize?
+  scroll_margin_inline:        list<CssSize>?
+  scroll_margin_inline_end:    CssSize?
+  scroll_margin_inline_start:  CssSize?
+  scroll_margin_left:          CssSize?
+  scroll_margin_right:         CssSize?
+  scroll_margin_top:           CssSize?
+  scroll_padding:              list<CssSize>?
+  scroll_padding_block:        list<CssSize>?
+  scroll_padding_block_end:    CssSize?
+  scroll_padding_block_start:  CssSize?
+  scroll_padding_bottom:       CssSize?
+  scroll_padding_inline:       list<CssSize>?
+  scroll_padding_inline_end:   CssSize?
+  scroll_padding_inline_start: CssSize?
+  scroll_padding_left:         CssSize?
+  scroll_padding_right:        CssSize?
+  scroll_padding_top:          CssSize?
+  scroll_snap_align:           list<CssAny>?
+  scroll_snap_stop:            list<CssAny>?
+  scroll_snap_type:            list<CssAny>?
+  scrollbar_color:             list<CssAny>?
+  scrollbar_gutter:            list<CssAny>?
+  scrollbar_width:             list<CssAny>?
+  shape_margin:                list<CssAny>?
+  shape_outside:               list<CssAny>?
+  size:                        list<CssAny>?
+  stop_color:                  CssColor?
+  stroke:                      CssColor?
+  stroke_dasharray:            list<CssAny>?
+  stroke_dashoffset:           CssAny?
+  stroke_linecap:              CssStrokeLinecap?
+  stroke_linejoin:             CssStrokeLinejoin?
+  stroke_miterlimit:           list<CssAny>?
+  stroke_opacity:              CssNumber?
+  stroke_width:                CssAny?
+  tab_size:                    CssAny?
+  table_layout:                CssTableLayout?
+  text_align:                  CssTextAlign?
+  text_align_last:             list<CssAny>?
+  text_anchor:                 CssTextAnchor?
+  text_decoration:             list<CssAny>?
+  text_decoration_color:       CssColor?
+  text_decoration_line:        list<CssAny>?
+  text_decoration_style:       list<CssAny>?
+  text_decoration_thickness:   CssSize?
+  text_emphasis:               list<CssAny>?
+  text_indent:                 CssSize?
+  text_justify:                list<CssAny>?
+  text_orientation:            list<CssAny>?
+  text_overflow:               CssTextOverflow?
+  text_rendering:              list<CssAny>?
+  text_shadow:                 list<CssAny>?
+  text_size_adjust:            list<CssAny>?
+  text_transform:              CssTextTransform?
+  text_underline_offset:       CssSize?
+  text_underline_position:     list<CssAny>?
+  text_wrap:                   CssTextWrap?
+  top:                         CssSize?
+  touch_action:                list<CssAny>?
+  transform:                   list<CssAny>?
+  transform_origin:            list<CssAny>?
+  transform_style:             list<CssAny>?
+  transition:                  list<CssAny>?
+  transition_behavior:         list<CssAny>?
+  transition_delay:            list<CssAny>?
+  transition_duration:         list<CssAny>?
+  transition_property:         list<CssAny>?
+  transition_timing_function:  list<CssAny>?
+  translate:                   list<CssAny>?
+  unicode_bidi:                list<CssAny>?
+  user_select:                 CssUserSelect?
+  vertical_align:              list<CssAny>?
+  view_transition_name:        list<CssAny>?
+  visibility:                  CssVisibility?
+  white_space:                 CssWhiteSpace?
+  widows:                      CssNumber?
+  width:                       CssSize?
+  will_change:                 list<CssAny>?
+  word_break:                  CssWordBreak?
+  word_spacing:                CssSize?
+  writing_mode:                CssWritingMode?
+  z_index:                     CssAny?
+  zoom:                        list<CssAny>?
+}
+
+// At-rules around other rules. Inside a rule they hold declarations too.
+@element("css", ["media", "supports", "container", "layer"])
+type CssGroup extends CssRule { }
+
+// `keyframes "spin" { "from" { … }  "to" { … } }`
+@element("css", ["keyframes"])
+type CssKeyframes { }
+
+@element("css", ["font_face"])
+type CssFontFace {
+  font_family:           list<CssAny>
+  src:                   list<CssAny>
+  font_style:            list<CssAny>?
+  font_weight:           list<CssAny>?
+  font_stretch:          list<CssAny>?
+  font_display:          CssAny?
+  unicode_range:         list<CssAny>?
+  font_feature_settings: list<CssAny>?
+  ascent_override:       CssAny?
+  descent_override:      CssAny?
+  line_gap_override:     CssAny?
+  size_adjust:           CssAny?
+}
+
+// `page { margin = 2cm }`, `page ":first" { … }`
+@element("css", ["page"])
+type CssPage extends CssRule { }
