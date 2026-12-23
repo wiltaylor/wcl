@@ -104,6 +104,8 @@ page changelog {
 WCL
   }
 
+  p "A `template` of your own replaces the stdlib one of the same name, wherever its import sits. Two of your own with one name stop the build, because only one of them could ever render. So does a template with no `render`, which would wrap every page in nothing."
+
   p "A symbol naming no `template` block stops the build before any page is written. Set `default_template = :blog` in `bare.wcl` with no `template blog` declared anywhere and the whole build is one line:"
 
   code console {
@@ -286,11 +288,11 @@ import <wdoc.wcl>
 
 let outline_row = fn(h: OnPageHeading) -> Html
   ela("a", [format("lvl-{}", h.level)], [["href", format("#{}", h.id)]],
-    [raw(format("{} {}", h.number, h.title))])
+    [txt(format("{} {}", h.number, h.title))])
 
 let neighbour = fn(e: TocEntry?, arrow: utf8) -> list<Html>
   if e == none { [] }
-  else { [ ela("a", ["nb"], [["href", e.href]], [raw(format("{} {}", arrow, e.title))]) ] }
+  else { [ ela("a", ["nb"], [["href", e.href]], [txt(format("{} {}", arrow, e.title))]) ] }
 
 template outlined {
   slot content: content
@@ -492,7 +494,7 @@ WCL
 
   callout "Parts resolve by bare name" {
     kind = :warning
-    body  = "Every part, every layout and every member of the `el` family is a plain `let` binding brought in by `import <wdoc.wcl>`. You reach them by bare name, and there is no namespace to hide behind. A `let` of your own named `el`, `raw`, `wdoc_part_sidebar` or `wdoc_book_layout` **shadows the stdlib one** for the rest of that scope. Prefix your own helpers."
+    body  = "Every part, every layout and every member of the `el` family is a plain `let` binding brought in by `import <wdoc.wcl>`. You reach them by bare name, and there is no namespace to hide behind. A `let` of your own named `el`, `raw`, `wdoc_part_sidebar` or `wdoc_book_layout` **shadows the stdlib one** everywhere, inside the library too, and it does not matter which import comes first. That is how you replace a part on purpose. Prefix your own helpers so that you do not do it by accident."
   }
 
   h2 "Sidebar footer buttons"
@@ -600,19 +602,20 @@ TEXT
 
   h3 "The leaves"
 
-  p "Five constructors build the non-element variants:"
+  p "Six constructors build the non-element variants:"
 
   table {
     rows:
       | "Constructor"            | "Renders" | "Escaped" |
       | "`raw(html)`"            | "Verbatim, pre-rendered HTML: a resolved icon, an inline `<script>`" | "No" |
+      | "`txt(text)`"            | "Plain text: a title, a label, any value that is not markup. No inline patterns apply" | "Yes" |
       | "`inl(text)`"            | "One prose run through the inline-pattern engine: bold, code spans, links, `:icons:`, `$math$`" | "By the engine" |
       | "`para(cls, spans)`"     | "`<p class>` of spans, each run through the inline patterns" | "By the engine" |
       | "`icon(name, cls)`"      | "An icon resolved against the declared `iconset`s and the built-in packs" | "n/a" |
       | "`css_style(name)`"      | "A named top-level `style` block, in place, as `<style>…</style>`" | "n/a" |
   }
 
-  p "`inl` does not wrap itself. Write `el(\"p\", [], [inl(txt)])`. `raw` is the escape hatch and the hazard in one: it is the only way to place markup a block already rendered, and the only way to inject markup that was never checked. [Text and formatting](wdoc_formatting) covers what the inline engine understands. `css_style` is how every `wdoc_part_*_css()` works. The stylesheet is a `style` block, and the part is one call."
+  p "`inl` does not wrap itself. Write `el(\"p\", [], [inl(txt)])`. `txt` is the one to reach for when a title comes from data: a `<` in it stays a `<`. `raw` is the escape hatch and the hazard in one: it is the only way to place markup a block already rendered, and the only way to inject markup that was never checked. [Text and formatting](wdoc_formatting) covers what the inline engine understands. `css_style` is how every `wdoc_part_*_css()` works. The stylesheet is a `style` block, and the part is one call."
 
   h3 "When to write the long form"
 

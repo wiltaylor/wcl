@@ -169,6 +169,7 @@ custom site chrome — where the semantic IR has no matching concept:
 | `Table { id class header rows }` | Escaped-cell table. |
 | `Inline { text }` | A prose run through the inline-pattern engine. |
 | `Icon { name class }` | A resolved icon from the declared iconsets. |
+| `Text { value }` | Plain text, escaped. No inline patterns. |
 | `Raw { html }` | Verbatim, unescaped HTML. |
 | `Head { children }` | Hoisted into the page `<head>` when returned at the top level. |
 | `Style { name }` | A named structured `style` block, rendered in place. |
@@ -182,7 +183,7 @@ dropped:
 el(tag, cls, kids)          // Html::Element { tag, class, children }
 ela(tag, cls, attrs, kids)  // … with attrs, a list of [name, value] pairs
 eli(tag, id, cls, kids)     // … with an explicit id
-raw(html)  inl(text)  icon(name, cls)  para(cls, spans)  css_style(name)
+raw(html)  txt(text)  inl(text)  icon(name, cls)  para(cls, spans)  css_style(name)
 ```
 
 `ela` and `eli` take the **same number of arguments**, so arity cannot separate them; the types

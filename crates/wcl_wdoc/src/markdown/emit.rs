@@ -21,7 +21,7 @@ use wcl_lang::{Block, Document, Value};
 
 use crate::blocks::terminal::ASSET_DIR;
 use crate::build::BuildError;
-use crate::inline::InlinePatterns;
+use crate::inline::{InlinePatterns, escape_md};
 use crate::render::{
     Lowered, MAX_LOWER_DEPTH, as_record_variant, cell_text, expand_repeater_children, field_symbol,
     field_utf8, fill_content_slot, gather_inline_text, instance_target_def, label_string,
@@ -264,13 +264,13 @@ impl Emitter<'_> {
                 let tag = map_utf8(map, "tag").unwrap_or_default();
                 let children = map_list(map, "children");
                 match tag.as_str() {
-                    "p" | "span" | "div" => self.push_para(&gather_inline_text(children), out),
+                    "p" | "span" | "div" => push_nonempty(self.inline_children(children), out),
                     t if is_heading_tag(t) => {
                         let level = t.as_bytes()[1] - b'0';
                         out.push(format!(
                             "{} {}",
                             "#".repeat(level as usize),
-                            self.inline(&gather_inline_text(children))
+                            self.inline_children(children)
                         ));
                     }
                     // Unknown wrapper: descend, treating children as blocks.
@@ -282,6 +282,7 @@ impl Emitter<'_> {
                 }
             }
             "inline" => self.push_para(&map_utf8(map, "text").unwrap_or_default(), out),
+            "text" => push_nonempty(self.inline_children(std::slice::from_ref(value)), out),
             // A block equation: emit the raw LaTeX in a `$$` fence (the
             // Markdown target keeps math textual rather than rasterizing it).
             "math" => {
@@ -332,10 +333,22 @@ impl Emitter<'_> {
 
     /// Push a paragraph unless it renders empty.
     pub(super) fn push_para(&self, text: &str, out: &mut Vec<String>) {
-        let s = self.inline(text);
-        if !s.trim().is_empty() {
-            out.push(s);
-        }
+        push_nonempty(self.inline(text), out);
+    }
+
+    /// The inline children of an element as Markdown. Neighbouring prose
+    /// goes through the pattern engine in one piece, so a pattern may span
+    /// it; an `Html::Text` is literal and only has its specials escaped.
+    fn inline_children(&self, children: &[Value]) -> String {
+        let mut segments = Vec::new();
+        inline_segments(children, &mut segments);
+        segments
+            .iter()
+            .map(|segment| match segment {
+                Segment::Prose(text) => self.inline(text),
+                Segment::Literal(text) => escape_md(text),
+            })
+            .collect()
     }
 
     /// Write an SVG to `<out_dir>/_wdoc/<page>-<kind>-<n>.svg` and return the
@@ -518,6 +531,41 @@ fn ensure_svg_namespace(svg: &str) -> String {
         return svg.to_string();
     }
     svg.replacen("<svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"", 1)
+}
+
+/// Push a rendered paragraph unless it is blank.
+fn push_nonempty(text: String, out: &mut Vec<String>) {
+    if !text.trim().is_empty() {
+        out.push(text);
+    }
+}
+
+/// A stretch of an element's inline content.
+enum Segment {
+    /// Prose the inline patterns apply to.
+    Prose(String),
+    /// Plain text they do not.
+    Literal(String),
+}
+
+/// Split inline children into prose and literal stretches, in order.
+fn inline_segments(children: &[Value], out: &mut Vec<Segment>) {
+    for child in children {
+        let Some((kind, map)) = as_record_variant(child) else {
+            continue;
+        };
+        match kind.as_str() {
+            "element" => inline_segments(map_list(map, "children"), out),
+            "text" => out.push(Segment::Literal(map_utf8(map, "value").unwrap_or_default())),
+            _ => {
+                let prose = gather_inline_text(std::slice::from_ref(child));
+                match out.last_mut() {
+                    Some(Segment::Prose(last)) => last.push_str(&prose),
+                    _ => out.push(Segment::Prose(prose)),
+                }
+            }
+        }
+    }
 }
 
 /// Escape characters that would break Markdown link / image text.

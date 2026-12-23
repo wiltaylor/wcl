@@ -30,6 +30,7 @@ type ElForm extends ContentBlock {
       ela("em", [], [], []),
       icon("lucide.info", ["ic"]),
       para(["cap"], ["one", "two"]),
+      txt("1 < 2 **plain**"),
     ]),
   ]
 }
@@ -54,6 +55,7 @@ type LongForm extends ContentBlock {
         Html::Element { tag: "em", children: [] },
         Html::Icon { name: "lucide.info", class: ["ic"] },
         Html::Paragraph { class: ["cap"], spans: ["one", "two"] },
+        Html::Text { value: "1 < 2 **plain**" },
       ],
     },
   ]
@@ -115,6 +117,7 @@ fn constructors_render_exactly_their_long_form() {
         short.contains("<a class=\"link\" href=\"x.html\" title=\"T &amp; U\">"),
         "{short}"
     );
+    assert!(short.contains("1 &lt; 2 **plain**"), "{short}"); // txt() is literal
     assert!(short.contains("<b>raw</b>"), "{short}"); // raw() is not escaped
     assert!(
         short.contains("<span class=\"bold\">bold</span>"),

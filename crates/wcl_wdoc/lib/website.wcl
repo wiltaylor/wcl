@@ -126,10 +126,10 @@ let website_header = fn(c: TemplateCtx) -> Html
   el("header", ["ws-header"], flatten([
     [ ela("a", ["ws-brand"],
         [["href", if c.home_href == "" { "index.html" } else { c.home_href }]],
-        [raw(c.title)]) ],
+        [txt(c.title)]) ],
     if len(c.menu) == 0 {
       [ el("ul", ["menu"], map(c.pages, fn(p: PageRef) -> Html
-          el("li", [], [ ela("a", [], [["href", p.href]], [raw(p.name)]) ]))) ]
+          el("li", [], [ ela("a", [], [["href", p.href]], [txt(p.name)]) ]))) ]
     } else {
       wdoc_part_menu_tree(c)
     },
@@ -190,7 +190,7 @@ template website {
   slot banner: content?
   slot hero: content?
   slot sidebar: content?
-  slot footer: content = fn(c: SlotOwner) -> list<Html> [raw(c.title)]
+  slot footer: content = fn(c: SlotOwner) -> list<Html> [txt(c.title)]
   render = fn(c: TemplateCtx) -> list<Html>
     wdoc_website_layout(c)
 }

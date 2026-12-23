@@ -14943,3 +14943,100 @@ fn a_link_target_keeps_balanced_parentheses() {
         assert!(html.contains(&format!("href=\"{href}\"")), "{href}: {html}");
     }
 }
+
+/// Build `body` and return the index page.
+fn index_of(body: &str) -> String {
+    let tmp = TempDir::new().expect("mkdir tempdir");
+    let src = tmp.path().join("doc.wcl");
+    std::fs::write(&src, body).expect("write document");
+    let out = tmp.path().join("_site");
+    build_ok(&src, &out);
+    std::fs::read_to_string(out.join("index.html")).expect("read index")
+}
+
+/// The author's part and template replace the library's, whichever import
+/// comes first: a theme file imported after `<wdoc.wcl>` used to be ignored
+/// without a word.
+#[test]
+fn authored_parts_and_templates_replace_the_library_in_any_import_order() {
+    let tmp = TempDir::new().expect("mkdir tempdir");
+    std::fs::write(
+        tmp.path().join("theme.wcl"),
+        r#"
+let wdoc_part_book_css = fn() -> list<Html> [txt("MY HEADER")]
+template webpage {
+  slot content: content
+  render = fn(c: TemplateCtx) -> list<Html> [txt("MY WEBPAGE")]
+}
+"#,
+    )
+    .expect("write theme");
+    for imports in [
+        "import <wdoc.wcl>\nimport \"theme.wcl\"\n",
+        "import \"theme.wcl\"\nimport <wdoc.wcl>\n",
+    ] {
+        let src = tmp.path().join("doc.wcl");
+        std::fs::write(
+            &src,
+            format!(
+                "{imports}site {{ default_template = :book }}\n\
+                 page index {{ p \"One.\" }}\n\
+                 page plain {{ template = :webpage\n p \"Two.\" }}\n"
+            ),
+        )
+        .expect("write document");
+        let out = tmp.path().join("_site");
+        build_ok(&src, &out);
+        let read = |page: &str| std::fs::read_to_string(out.join(page)).expect("read page");
+        assert!(read("index.html").contains("MY HEADER"), "{imports}");
+        assert!(read("plain.html").contains("MY WEBPAGE"), "{imports}");
+    }
+}
+
+/// Why building `body` fails, as printed.
+fn build_failure(body: &str) -> String {
+    let tmp = TempDir::new().expect("mkdir tempdir");
+    let src = tmp.path().join("doc.wcl");
+    write_fixture(&src, body);
+    build(&src, &tmp.path().join("_site"), None)
+        .expect_err("the build must fail")
+        .render_plain()
+}
+
+#[test]
+fn a_template_without_render_is_an_error() {
+    let message = build_failure(
+        "template bare { slot content: content }\npage index { template = :bare\n p \"Lost.\" }\n",
+    );
+    assert!(message.contains("\"bare\""), "{message}");
+    assert!(message.contains("no `render`"), "{message}");
+}
+
+#[test]
+fn two_authored_templates_with_one_name_are_an_error() {
+    let template = "template twin { render = fn(c: TemplateCtx) -> list<Html> [] }\n";
+    let message = build_failure(&format!("{template}{template}page index {{ p \"x\" }}\n"));
+    assert!(message.contains("declared more than once"), "{message}");
+}
+
+#[test]
+fn titles_in_the_page_chrome_are_escaped() {
+    let html = index_of(
+        r#"import <wdoc.wcl>
+site {
+  default_template = :book
+  title = "A <b>site</b>"
+  toc { chapter "Type list<T>" { page = index } }
+}
+page index {
+  title = "Type list<T>"
+  h2 "Use list<T>"
+  p "x"
+}
+"#,
+    );
+    let body = &html[html.find("<body").expect("a body")..];
+    assert!(!body.contains("list<T>"), "{body}");
+    assert!(!body.contains("<b>site</b>"), "{body}");
+    assert!(body.contains("list&lt;T&gt;"), "{body}");
+}

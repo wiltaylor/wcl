@@ -85,7 +85,7 @@ template site_main {
   slot content: content                                       // required
   slot hero:    content?                                      // optional
   slot shapes:  content<SvgBlock>                             // restricted to a block type
-  slot footer:  content = fn(c: SlotOwner) -> list<Html> [raw(c.title)]   // with a fallback
+  slot footer:  content = fn(c: SlotOwner) -> list<Html> [txt(c.title)]   // with a fallback
   render = fn(c: TemplateCtx) -> list<Html> …
 }
 ```
@@ -287,6 +287,7 @@ Html::Element { tag: "div", class: ["book-toc-row"], children: kids }
 | `el(tag, cls, kids)` | `<tag class>children</tag>` — the common shape. |
 | `ela(tag, cls, attrs, kids)` | The same, with attributes: a list of `[name, value]` pairs. |
 | `eli(tag, id, cls, kids)` | The same, with an explicit HTML id. |
+| `txt(text)` | Plain text, **escaped**, no inline patterns. Use it for a title or label. |
 | `raw(html)` | Verbatim, pre-rendered HTML. **Not escaped.** |
 | `css_style(:name)` | A named top-level `style` block, rendered in place as `<style>`. |
 | `inl(text)` | An inline prose run, fed through the inline-pattern engine. |
@@ -327,7 +328,11 @@ an id and attrs, a `Paragraph` with an id, a `Head`, a `Table`, a `Highlighted` 
 - **Parts resolve by bare name.** The parts, the `el` family and `page_metadata` are plain
   names reached through `import <wdoc.wcl>`. They are not `wdoc::`-qualified. Name your own
   `let`s clear of those families — a `let` called `wdoc_part_*`, `wdoc_*_layout`, `el`, `ela`,
-  `eli`, `raw`, `inl`, `icon` or `para` shadows the standard-library one.
+  `eli`, `raw`, `txt`, `inl`, `icon` or `para` replaces the standard-library one **everywhere**,
+  inside the library too, in any import order. That is also how you override a part on purpose.
+- **Your `template` replaces the library's of the same name**, in any import order. Two of your
+  own with one name fail the build (`declared more than once`), and so does a template with no
+  `render`.
 - A raw heredoc's closing delimiter must sit **alone on its line**. `HTML ) ],` on one line is
   an unterminated heredoc.
 - Keep `content*` for a layout you mean to be a collection template. It converts a page

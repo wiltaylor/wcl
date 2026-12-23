@@ -377,6 +377,9 @@ them. The full list is in the `wcl_lang` crate docs under "API stability".
   everything after it parsed as the block's body.
 - `wcl check` says `OK` for `n = error("boom")`. An evaluation failure during validation is
   skipped, not reported. `wcl check --eval` reports it and exits 3.
+- Two root `let`s with one name are not an error. The first in source order wins (the root
+  document, then its imports in order), except that an embedded library's (`<wdoc.wcl>`) always
+  comes last: yours beats it in any import order.
 - A `let` is not in the evaluated document. If you want it in the output, make it a field.
 - Editing and evaluating are separate parses. Re-open a file after writing to it.
 - A `get` path must end at a leaf and must address blocks by label.

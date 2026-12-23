@@ -19,7 +19,7 @@ site {
 // A "part" is just a function returning fundamentals. Templates call
 // it and embed the result — there's no special part syntax.
 let footer = fn(c: TemplateCtx) -> list<Html> [
-  el("footer", ["site-footer"], [raw(c.title)])
+  el("footer", ["site-footer"], [txt(c.title)])
 ]
 
 // A custom template: the stdlib nav + content, plus the footer part.

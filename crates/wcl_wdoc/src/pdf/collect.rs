@@ -261,6 +261,10 @@ fn walk_block_variant(
                 out.push(BlockNode::Paragraph { runs });
             }
         }
+        "text" => {
+            let runs = collect_runs(doc, std::slice::from_ref(value), patterns);
+            out.push(BlockNode::Paragraph { runs });
+        }
         // A block equation lowers to an `Html::Math` carrying a
         // self-contained `<svg>` (RaTeX) — embed it.
         "math" => out.push(BlockNode::Svg {
@@ -318,6 +322,10 @@ fn collect_runs(doc: &Document, children: &[Value], patterns: &InlinePatterns) -
                 let text = map_utf8_list(map, "spans").join("");
                 runs.extend(patterns.render_runs(doc, &text));
             }
+            "text" => runs.push(InlineRun::Text {
+                text: map_utf8(map, "value").unwrap_or_default(),
+                style: TextStyle::body(),
+            }),
             "element" => {
                 runs.extend(collect_runs(doc, map_list(map, "children"), patterns));
             }

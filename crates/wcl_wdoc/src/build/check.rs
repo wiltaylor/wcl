@@ -279,7 +279,8 @@ pub(crate) fn reserved_kind_errors(doc: &Document) -> Vec<Report> {
 /// a Rust-dispatched kind ([`reserved_kind_errors`]), a coherent rendering
 /// declaration on every block type ([`crate::native::native_errors`]), and no
 /// `//` line comment inside a CSS declaration body
-/// ([`crate::html::comment_errors`]).
+/// ([`crate::html::comment_errors`]), and no template that renders nothing or
+/// hides another ([`template_errors`]).
 ///
 /// The three entry points (HTML / Markdown / PDF) call this one
 /// function right after `schema_errors`, so a fourth cannot pick up half the
@@ -295,6 +296,52 @@ pub(crate) fn contract_errors(doc: &Document) -> Vec<Report> {
     let mut out = reserved_kind_errors(doc);
     out.extend(crate::native::native_errors(doc));
     out.extend(crate::html::comment_errors(doc));
+    out.extend(template_errors(doc));
+    out
+}
+
+/// Errors for a `template` that could only render an empty page, or that
+/// another one of the author's silently hides: one with no `render`, and
+/// two with one name. Replacing a library template is not an error.
+fn template_errors(doc: &Document) -> Vec<Report> {
+    let mut out = Vec::new();
+    let mut seen = HashSet::new();
+    for (origin, block) in doc.blocks_with_source() {
+        if block.kind() != "template" || wcl_lang::is_system_source(origin) {
+            continue;
+        }
+        let name = label_string(&block).unwrap_or_default();
+        let mut report = |code: &str, label: &str, message: String| {
+            // Only the root document's text is attached to these reports,
+            // so a template in an imported file is named by its path.
+            let span = block.span();
+            let labels = if origin.is_none() {
+                vec![miette::LabeledSpan::at(span.start..span.end, label)]
+            } else {
+                Vec::new()
+            };
+            let place = origin.map_or_else(String::new, |path| format!(" ({})", path.display()));
+            out.push(miette::miette!(
+                labels = labels,
+                code = code,
+                "template \"{name}\"{place} {message}"
+            ));
+        };
+        if block.field("render").is_none() {
+            report(
+                "wdoc::template_without_render",
+                "no `render` here",
+                "has no `render` function, so every page it wraps would be empty".into(),
+            );
+        }
+        if !seen.insert(name.clone()) {
+            report(
+                "wdoc::duplicate_template",
+                "declared again here",
+                "is declared more than once, and only the first would be used; rename one".into(),
+            );
+        }
+    }
     out
 }
 

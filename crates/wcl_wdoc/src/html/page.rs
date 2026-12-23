@@ -61,10 +61,20 @@ pub(crate) fn render_page(
     )
 }
 
-/// Find a `@block("template")` instance by its inline name.
+/// Find a `@block("template")` instance by its inline name. One the author
+/// wrote replaces the library's of the same name, wherever its import sits.
 pub(crate) fn find_template<'a>(doc: &'a Document, name: &str) -> Option<Block<'a>> {
-    doc.blocks()
-        .find(|b| b.kind() == "template" && label_string(b).as_deref() == Some(name))
+    let mut library = None;
+    for (origin, block) in doc.blocks_with_source() {
+        if block.kind() != "template" || label_string(&block).as_deref() != Some(name) {
+            continue;
+        }
+        if !wcl_lang::is_system_source(origin) {
+            return Some(block);
+        }
+        library.get_or_insert(block);
+    }
+    library
 }
 
 /// One node of a book's table of contents, read from the `site`

@@ -1011,3 +1011,24 @@ fn code_block_missing_source_file_fails_the_markdown_build() {
         err.render_plain()
     );
 }
+
+/// `txt(…)` is literal: its punctuation is escaped, where the prose beside
+/// it still goes through the inline patterns.
+#[test]
+fn plain_text_is_literal_beside_patterned_prose() {
+    let (_tmp, out) = build(
+        r#"
+@block("mixed")
+type Mixed extends ContentBlock {
+  lower = fn(b: Mixed) -> list<Html> [
+    el("p", [], [inl("**bold** "), txt("2 ** 3")]),
+    txt("a *b*"),
+  ]
+}
+page index { mixed { } }
+"#,
+    );
+    let md = read(&out, "index.md");
+    assert!(md.contains(r"**bold** 2 \*\* 3"), "{md}");
+    assert!(md.contains(r"a \*b\*"), "{md}");
+}

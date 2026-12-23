@@ -144,6 +144,7 @@ pub(crate) fn render_html_variant_with_blocks(
         "table" => render_table_payload(map),
         "element" => render_element_payload(doc, map, depth, patterns, block_renderer),
         "raw" => render_raw_payload(map),
+        "text" => escape_html(&map_utf8(map, "value").unwrap_or_default()),
         "style" => map
             .get("name")
             .and_then(|value| match value {

@@ -57,7 +57,7 @@ mod strict;
 mod types;
 mod validate;
 mod views;
-pub use imports::{SYSTEM_IMPORT_ROOT, system_import_key};
+pub use imports::{SYSTEM_IMPORT_ROOT, is_system_source, system_import_key};
 pub use loader::{FileLoader, Registry, canonical_path, disk_loader, overlay_loader, path_key};
 pub use types::{FieldShape, ResolvedType};
 pub use views::{
@@ -642,12 +642,20 @@ impl Document {
     /// the symbol index (they are composition helpers, not document
     /// data), so this scans source items directly. The value evaluates
     /// at document-root scope, so it can reference other top-level
-    /// lets / fields.
+    /// lets / fields. A name bound twice resolves to the first binding the
+    /// author wrote, and to an embedded library's only when there is none.
     pub(crate) fn root_let(&self, name: &str) -> Option<LetView<'_>> {
         let sources = self.all_sources();
         let index = self.root_let_index.get_or_init(|| {
             let mut map = HashMap::new();
-            for (si, src) in sources.iter().enumerate() {
+            // An embedded library's binding is a default: one the author
+            // wrote wins wherever its import sits, so the library comes
+            // last whatever the import order.
+            let (library, authored): (Vec<_>, Vec<_>) = sources
+                .iter()
+                .enumerate()
+                .partition(|(_, src)| is_system_source(src.path));
+            for (si, src) in authored.into_iter().chain(library) {
                 for (ii, (item, cells)) in src.items.iter().zip(src.cells.iter()).enumerate() {
                     if let (ast::Item::Let(l), ItemCellKind::Let(_)) = (item, &cells.kind)
                         && !map.contains_key(&l.name)

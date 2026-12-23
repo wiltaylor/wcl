@@ -509,6 +509,8 @@ union Html {
   // Verbatim, pre-rendered HTML — NOT escaped. Used to embed already-
   // rendered content (e.g. a page's `content` part) inside a template.
   Raw { html: utf8 }
+  // Plain text, escaped. No inline patterns apply: `**` stays `**`.
+  Text { value: utf8 }
   // A named structured `style` block rendered in place as `<style>…</style>`.
   // Unlike `Raw`, selectors and at-rules remain typed WCL blocks.
   Style { name: symbol }

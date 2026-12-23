@@ -848,7 +848,7 @@ fn apply_classes(mut style: TextStyle, classes: &[String]) -> TextStyle {
 /// left alone (CommonMark treats intraword `_` as literal, and snake_case
 /// identifiers are everywhere in this domain), so only the characters that
 /// open emphasis / code / links from word boundaries are escaped.
-fn escape_md(s: &str) -> String {
+pub(crate) fn escape_md(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for ch in s.chars() {
         if matches!(ch, '\\' | '`' | '*' | '[' | ']') {

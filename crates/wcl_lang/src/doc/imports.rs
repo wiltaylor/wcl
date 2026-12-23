@@ -233,6 +233,14 @@ pub(super) fn force_import<'c>(
 /// this prefix (see `Registry::loader`).
 pub const SYSTEM_IMPORT_ROOT: &str = "<wcl-system>";
 
+/// Whether `path` names a file of an embedded library rather than one the
+/// author wrote. A system import resolves under [`SYSTEM_IMPORT_ROOT`],
+/// which no real path starts with. `None`, the root document, is the
+/// author's.
+pub fn is_system_source(path: Option<&Path>) -> bool {
+    path.is_some_and(|path| path.starts_with(SYSTEM_IMPORT_ROOT))
+}
+
 /// Resolve an import path to the key used for loading + cycle detection,
 /// branching on whether it's a system (`import <...>`) or disk
 /// (`import "..."`) import.

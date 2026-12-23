@@ -48,7 +48,7 @@ template landing {
       [
         css_style(:landing_css),
         el("header", ["nav"], [
-          el("span", ["brand"], [raw(c.title)]),
+          el("span", ["brand"], [txt(c.title)]),
           el("nav", [], [raw("<a href=\"index.html\">Home</a>")]),
         ]),
         el("section", ["hero"], slot(c, :hero)),

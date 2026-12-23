@@ -412,7 +412,7 @@ style "webpage_css" {
 let home_link = fn(c: TemplateCtx, cls: utf8) -> list<Html>
   if c.home_href == "" { [] }
   else {
-    [ ela("a", [cls], [["href", c.home_href]], [raw(format("← {}", c.home_title))]) ]
+    [ ela("a", [cls], [["href", c.home_href]], [txt(format("← {}", c.home_title))]) ]
   }
 
 // One navbar menu entry: a click-toggle `<button>` when it has children
@@ -420,11 +420,11 @@ let home_link = fn(c: TemplateCtx, cls: utf8) -> list<Html>
 // `<span>` label otherwise. The current page's link carries `current`.
 let menu_entry = fn(m: MenuEntry, current_href: utf8) -> Html
   if len(m.children) > 0 {
-    ela("button", ["menu-toggle"], [["type", "button"]], [raw(m.label)])
+    ela("button", ["menu-toggle"], [["type", "button"]], [txt(m.label)])
   } else if m.href == "" {
-    el("span", ["menu-label"], [raw(m.label)])
+    el("span", ["menu-label"], [txt(m.label)])
   } else {
-    ela("a", ["menu-link", if m.href == current_href { "current" }], [["href", m.href]], [raw(m.label)])
+    ela("a", ["menu-link", if m.href == current_href { "current" }], [["href", m.href]], [txt(m.label)])
   }
 
 // Render menu entries as a nested `<ul class="menu">` — recursive, so
@@ -532,7 +532,7 @@ let wdoc_part_webpage_css = fn() -> list<Html> [
 
 // The site title header (`<header class="site-header">`).
 let wdoc_part_header = fn(c: TemplateCtx) -> list<Html> [
-  el("header", ["site-header"], [raw(c.title)]),
+  el("header", ["site-header"], [txt(c.title)]),
 ]
 
 // The top navigation bar (`<nav class="site-nav">`): the back-to-root link,
@@ -544,7 +544,7 @@ let wdoc_part_navbar = fn(c: TemplateCtx) -> list<Html> [
     wdoc_search_box(c.search),
     if len(c.menu) == 0 {
       map(c.pages, fn(p: PageRef) -> Html
-        ela("a", [], [["href", p.href]], [raw(p.name)]))
+        ela("a", [], [["href", p.href]], [txt(p.name)]))
     } else {
       site_menu(c.menu, format("{}.html", c.page_name))
     },
@@ -587,9 +587,9 @@ template webpage {
 // (empty href), otherwise an `<a>` link (with `current` highlighting).
 let book_toc_link = fn(e: TocEntry, current_href: utf8) -> Html
   if e.href == "" {
-    el("span", ["book-section"], [raw(e.title)])
+    el("span", ["book-section"], [txt(e.title)])
   } else {
-    ela("a", ["book-chapter", if e.href == current_href { "current" }], [["href", e.href]], [raw(e.title)])
+    ela("a", ["book-chapter", if e.href == current_href { "current" }], [["href", e.href]], [txt(e.title)])
   }
 
 // The expand/collapse affordance at the head of a TOC row. Always emitted
@@ -623,12 +623,12 @@ let book_pagenav = fn(m: PageMetadata) -> list<Html> {
     let prev = if m.previous != none {
       let p = m.previous;
       [ ela("a", ["book-nav", "book-nav-prev"], [["href", p.href]],
-          [raw(format("← {}", p.title))]) ]
+          [txt(format("← {}", p.title))]) ]
     } else { [] };
     let next = if m.next != none {
       let nx = m.next;
       [ ela("a", ["book-nav", "book-nav-next"], [["href", nx.href]],
-          [raw(format("{} →", nx.title))]) ]
+          [txt(format("{} →", nx.title))]) ]
     } else { [] };
     if len(prev) == 0 && len(next) == 0 { [] } else {
       [ el("nav", ["book-pagenav"], flatten([prev, next])) ]
@@ -770,7 +770,7 @@ let wdoc_part_book_css = fn() -> list<Html> [
 let book_footer_button = fn(b: FooterButton, current_href: utf8) -> Html
   ela("a", ["book-footer-btn", if b.href == current_href { "current" }],
     [["href", b.href], ["title", b.label], ["aria-label", b.label]],
-    if b.icon == "" { [raw(b.label)] } else { [raw(b.icon)] })
+    if b.icon == "" { [txt(b.label)] } else { [raw(b.icon)] })
 
 // The pinned sidebar footer (`<div class="book-sidebar-footer">`): one button
 // per `c.footer` entry. Empty (renders nothing) when the site declares no
@@ -790,7 +790,7 @@ let wdoc_part_sidebar_footer = fn(c: TemplateCtx) -> list<Html>
 // centres the current chapter.
 let wdoc_part_sidebar_with_metadata = fn(c: TemplateCtx, m: PageMetadata) -> list<Html> [
   el("nav", ["book-sidebar"], flatten([
-    [ el("div", ["book-title"], [raw(c.title)]) ],
+    [ el("div", ["book-title"], [txt(c.title)]) ],
     home_link(c, "book-home"),
     wdoc_search_box(c.search),
     if c.theme_toggle { book_theme_toggle } else { [] },
@@ -824,7 +824,7 @@ let wdoc_part_book_content = fn(c: TemplateCtx) -> list<Html>
 // indent. The title is pre-escaped HTML, embedded via `Raw`.
 let book_onpage_link = fn(h: OnPageHeading) -> Html
   ela("a", ["book-onpage-link", format("level-{}", h.level)],
-    [["href", format("#{}", h.id)]], [raw(h.title)])
+    [["href", format("#{}", h.id)]], [txt(h.title)])
 
 // Highlights the rail link whose section is currently in view, via an
 // IntersectionObserver over the heading anchors.
@@ -838,7 +838,7 @@ let wdoc_part_book_rail_with_metadata = fn(m: PageMetadata) -> list<Html>
   if len(m.headings) == 0 { [] }
   else {
     [ el("aside", ["book-rail"], flatten([
-        [ el("div", ["book-rail-title"], [raw("On this page")]) ],
+        [ el("div", ["book-rail-title"], [txt("On this page")]) ],
         [ el("nav", ["book-onpage"], map(m.headings, book_onpage_link)) ],
         [ book_rail_script ],
       ])) ]

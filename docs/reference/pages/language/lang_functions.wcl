@@ -127,7 +127,7 @@ CONSOLE
 
   p "**It is indexed.** The parser deliberately keeps a plain `let` out of the symbol index. That is what stops it leaking into a document's field list, or into `wcl get`. A `fn` item opts back in, as a function declaration. The language server reads that index. A `fn` item, and only a `fn` item, gets an outline entry, a hover card, and go-to-definition. See [The CLI](lang_cli) for `wcl lsp`."
 
-  p "The index has a second, sharper effect: **it catches a duplicate name.** Two `fn` items sharing a name are a parse error. Two `let` bindings sharing a name are not, and the first one silently wins."
+  p "The index has a second, sharper effect: **it catches a duplicate name.** Two `fn` items sharing a name are a parse error. Two `let` bindings sharing a name are not, and the first one silently wins. A binding you wrote also beats one from an embedded library such as `<wdoc.wcl>`, whichever import comes first."
 
   code console {
     source = <<'CONSOLE'

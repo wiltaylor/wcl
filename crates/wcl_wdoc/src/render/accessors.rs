@@ -374,6 +374,7 @@ pub(crate) fn gather_inline_text(children: &[Value]) -> String {
             match kind.as_str() {
                 "inline" => s.push_str(&map_utf8(map, "text").unwrap_or_default()),
                 "paragraph" => s.push_str(&map_utf8_list(map, "spans").join("")),
+                "text" => s.push_str(&map_utf8(map, "value").unwrap_or_default()),
                 "element" => s.push_str(&gather_inline_text(map_list(map, "children"))),
                 _ => {}
             }

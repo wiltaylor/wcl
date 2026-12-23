@@ -56,7 +56,7 @@ pub(super) struct SiteCss {
 /// real path can start with — so this is true of library files only, and
 /// stays false for the author's own `import "./pages/…"` files.
 pub(super) fn is_library_source(origin: Option<&Path>) -> bool {
-    origin.is_some_and(|path| path.starts_with(wcl_lang::SYSTEM_IMPORT_ROOT))
+    wcl_lang::is_system_source(origin)
 }
 
 /// Which families of bundled font files a site's output tree carries. The
