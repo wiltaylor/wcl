@@ -2,7 +2,8 @@ name: CI
 
 # Runs on pushes to main and release/*, and on version tags. Card branches and
 # next start no run: a card is validated on its target with `just ci::check`
-# before review (AGENTS.md). Pull requests start no run either.
+# before review (AGENTS.md). Pull requests start no run either, except
+# Dependabot's, which no card validates: see dependabot.yml beside this file.
 on:
   push:
     branches: [main, 'release/**']
@@ -365,7 +366,9 @@ jobs:
   # behind to poison the next version calculation.
   release:
     name: Create GitHub pre-release
-    needs: [version, build-cli, package-vscode]
+    # Every check gates the release, including those `build-cli` does not
+    # wait for.
+    needs: [version, build-cli, package-vscode, deny, docs-coverage, tree-sitter, fuzz]
     if: needs.version.outputs.do_release == 'true'
     runs-on: ubuntu-latest
     permissions:

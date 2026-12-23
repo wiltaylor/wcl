@@ -15,9 +15,11 @@ updates:
     ignore:
       - dependency-name: usvg
 
-  # The cargo-fuzz crate is its own workspace with its own Cargo.lock.
+  # Each cargo-fuzz crate is its own workspace with its own Cargo.lock.
   - package-ecosystem: cargo
-    directory: /crates/wcl_lang/fuzz
+    directories:
+      - /crates/wcl_lang/fuzz
+      - /crates/wcl_wdoc/fuzz
     schedule:
       interval: monthly
 
@@ -28,6 +30,11 @@ updates:
     groups:
       npm-minor:
         update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /editors/tree-sitter-wcl
+    schedule:
+      interval: monthly
 
   - package-ecosystem: github-actions
     directory: /

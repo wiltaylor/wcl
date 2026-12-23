@@ -1,5 +1,6 @@
 # cargo-deny policy (https://embarkstudios.github.io/cargo-deny/).
-# CI runs `cargo deny check` on every push to main and every pull request.
+# CI runs `cargo deny check` on every push to main and a release branch, and on
+# every Dependabot pull request.
 
 [graph]
 # The platforms release binaries ship for. Crates that only build for other
