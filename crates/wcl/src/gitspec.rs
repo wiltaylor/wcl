@@ -10,8 +10,15 @@ pub(crate) use crate::git::{materialize_rev, repo_rel};
 /// A parsed diff input: either a working-tree path or a git revision + path.
 #[derive(Debug, PartialEq)]
 pub(crate) enum Spec {
+    /// A file in the working tree.
     Working(PathBuf),
-    Git { rev: String, path: String },
+    /// A file as it was at a revision.
+    Git {
+        /// The revision, as git names one.
+        rev: String,
+        /// The path, relative to the current directory.
+        path: String,
+    },
 }
 
 /// Classify a diff argument. A real file on disk always wins (so a literal

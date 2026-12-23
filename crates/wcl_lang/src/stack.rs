@@ -50,6 +50,7 @@ fn remaining() -> Option<usize> {
 }
 
 #[cfg(target_os = "linux")]
+/// Where the main thread's stack ends, read from `/proc`.
 mod linux {
     use std::sync::OnceLock;
 
@@ -57,7 +58,9 @@ mod linux {
     /// `RLIMIT_STACK`, `None` when the limit is unlimited.
     #[derive(Clone, Copy, Debug, PartialEq)]
     pub(super) struct MainStack {
+        /// The highest address of the stack mapping.
         pub(super) top: usize,
+        /// The soft `RLIMIT_STACK` in bytes.
         pub(super) limit: Option<usize>,
     }
 

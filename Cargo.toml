@@ -46,15 +46,8 @@ stacker = "0.1"
 # canonical path still reads (and turns into a file URI) the way a user spells it.
 dunce = "1"
 
-# Documentation coverage is enabled workspace-wide but NOT yet gating: the
-# backlog when it was switched on was ~2550 undocumented items (wcl_lang 1409,
-# wcl_wdoc 842, wcl 99, wcl_lsp 66). `just workspace-lint` runs clippy with
-# `-D warnings`, so these two lints are explicitly `-A`'d there to keep the
-# rest of the lint gate meaningful while the backlog is worked through.
-# A plain local `cargo clippy` still surfaces them as warnings.
-#
-# When the backlog reaches zero, delete the two `-A` flags from
-# `.just/shared.just` and these lints start gating on their own.
+# Every item is documented, private ones included. `just workspace-lint` runs
+# clippy with `-D warnings`, so an undocumented item fails the gate.
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"

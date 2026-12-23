@@ -7,6 +7,7 @@
 
 use wcl_lang::Registry;
 
+/// The registry serving `import <scaffold.wcl>`.
 pub(crate) fn schema_registry() -> Registry {
     let mut r = Registry::new();
     r.register("scaffold.wcl", include_str!("lib/scaffold.wcl"));

@@ -1,3 +1,5 @@
+//! `wcl wdoc`: builds and the dev server, driven through the binary.
+
 use std::path::PathBuf;
 
 use assert_cmd::Command;

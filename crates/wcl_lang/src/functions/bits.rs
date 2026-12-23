@@ -28,10 +28,12 @@ fn index(v: &Value, name: &str) -> Result<u128, String> {
     }
 }
 
+/// Whether `v` is one of the integer types.
 fn is_integer(v: &Value) -> bool {
     v.is_numeric() && !matches!(v, Value::F32(_) | Value::F64(_))
 }
 
+/// The error for argument `name` when `v` is not an integer.
 fn not_integer(name: &str, v: &Value) -> String {
     format!("bits: {name} must be an integer, got {}", v.type_name())
 }

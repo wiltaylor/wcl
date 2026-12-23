@@ -27,15 +27,25 @@ pub(crate) struct Occurrence {
     pub declaration: bool,
     /// Selector preserved when a shorthand binding becomes explicit.
     pub replacement_prefix: String,
+    /// Text written after the new name: the closing quote of a literal
+    /// replaced whole, else nothing.
     pub replacement_suffix: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]
+/// What the surrounding schema says a value is, as far as occurrence
+/// collection needs it: enough to say which declaration a bare variant,
+/// symbol or record field belongs to.
 enum ContextType {
+    /// A declared type, union, interface or symbol set, by full name.
     Named(String),
+    /// A list or tensor of one element type.
     List(Box<ContextType>),
+    /// A function: its parameter types and its return type.
     Function(Vec<ContextType>, Box<ContextType>),
+    /// A record literal: its field names and types.
     Record(Vec<(String, ContextType)>),
+    /// Nothing is known, so no name is resolved through it.
     Unknown,
 }
 
@@ -124,8 +134,11 @@ struct Collector<'a> {
     bindings: Vec<(String, Identity)>,
     /// Item scopes used by explicit self and parent member accesses.
     item_scopes: Vec<HashMap<String, Identity>>,
+    /// What each binding is known to hold, latest entry last.
     binding_types: Vec<(Identity, ContextType)>,
+    /// The expression each binding was declared with.
     initializers: Vec<(Identity, Expr)>,
+    /// Bindings whose initializer is being walked, so a cycle stops.
     visiting: Vec<Identity>,
     /// The whole source lexed once, so locating names inside many nodes
     /// does not re-lex the text under each of them.
@@ -176,6 +189,7 @@ impl Collector<'_> {
         }
     }
 
+    /// This source's namespace, split into segments.
     fn namespace_parts(&self) -> Vec<String> {
         self.namespace
             .split('.')
@@ -184,6 +198,8 @@ impl Collector<'_> {
             .collect()
     }
 
+    /// The context for a resolved type, following aliases and references at
+    /// most `depth` levels.
     fn resolved_type(&self, ty: ResolvedType<'_>, depth: usize) -> ContextType {
         if depth == 0 {
             return ContextType::Unknown;
@@ -212,10 +228,12 @@ impl Collector<'_> {
         }
     }
 
+    /// The context for a type as written in this source.
     fn type_context(&self, ty: &TypeRef) -> ContextType {
         self.resolved_type(self.doc.resolve_in(ty, &self.namespace_parts()), 32)
     }
 
+    /// The context of field `name` of a value of type `owner`.
     fn field_context(&self, owner: &ContextType, name: &str) -> ContextType {
         match owner {
             ContextType::Named(owner) => self
@@ -233,6 +251,7 @@ impl Collector<'_> {
         }
     }
 
+    /// The context of a top-level field, from the `@document` schemas.
     fn root_field_context(&self, name: &str) -> ContextType {
         self.doc
             .type_decls()
@@ -244,6 +263,7 @@ impl Collector<'_> {
             .unwrap_or(ContextType::Unknown)
     }
 
+    /// The context recorded for the binding `id`.
     fn binding_type(&self, id: &Identity) -> ContextType {
         self.binding_types
             .iter()
@@ -253,6 +273,7 @@ impl Collector<'_> {
             .unwrap_or(ContextType::Unknown)
     }
 
+    /// The context `expr` evaluates to, as far as its shape shows.
     fn infer(&self, expr: &Expr) -> ContextType {
         match expr {
             Expr::Identifier(n, _) => self
@@ -294,6 +315,8 @@ impl Collector<'_> {
         }
     }
 
+    /// The union that declares variant `name`: `owner`, or a union it extends
+    /// within `depth` levels.
     fn variant_owner(&self, owner: &str, name: &str, depth: usize) -> Option<String> {
         if depth == 0 {
             return None;
@@ -313,6 +336,7 @@ impl Collector<'_> {
         })
     }
 
+    /// Record symbol `name` when `expected` is a symbol set that declares it.
     fn symbol(&mut self, name: &str, span: Span, expected: &ContextType) {
         if let ContextType::Named(owner) = expected
             && self
@@ -328,6 +352,9 @@ impl Collector<'_> {
         }
     }
 
+    /// Record the kind names in a string literal, or a list of them, as names
+    /// of `category` (`block` or `decorator`). `owner` is the declaring type
+    /// when the literal introduces the kind rather than referring to one.
     fn kind_strings(&mut self, expr: &Expr, span: Span, category: &str, owner: Option<&str>) {
         if let Expr::ListLit { elements, span, .. } = expr {
             let spans = self.argument_spans(*span);
@@ -403,6 +430,8 @@ impl Collector<'_> {
         matches!(previous, Some(TokenKind::LBrace | TokenKind::Comma))
     }
 
+    /// The span of each comma-separated argument within the brackets that
+    /// `span` covers.
     fn argument_spans(&self, span: Span) -> Vec<Span> {
         let mut spans = Vec::new();
         let mut depth = 0usize;
@@ -432,6 +461,8 @@ impl Collector<'_> {
         spans
     }
 
+    /// Record the kind name passed to a reflection builtin: its first
+    /// argument, or its second for a `decorator` kind.
     fn reflective_kind_string(&mut self, expr: &Expr, span: Span, category: &str) {
         let wanted = usize::from(category == "decorator");
         let mut depth = 0usize;
@@ -1055,6 +1086,7 @@ impl Collector<'_> {
         self.expr_with(expr, &ContextType::Unknown);
     }
 
+    /// Visit `expr`, which the surrounding schema expects to be `expected`.
     fn expr_with(&mut self, expr: &Expr, expected: &ContextType) {
         let depth = self.bindings.len();
         match expr {

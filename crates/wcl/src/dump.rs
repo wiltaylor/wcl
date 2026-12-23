@@ -37,7 +37,9 @@ pub(crate) struct Dump {
 /// is infallible). Errors met while dumping are kept alongside.
 #[derive(Default)]
 struct Out {
+    /// The tree text written so far.
     buf: String,
+    /// The evaluation errors met so far.
     errors: Vec<EvalError>,
     /// How many template bodies enclose the block being dumped. Non-zero
     /// means a failed value is deferred, not an error.
@@ -45,6 +47,7 @@ struct Out {
 }
 
 impl Out {
+    /// The finished dump.
     fn finish(self) -> Dump {
         Dump {
             text: self.buf,
@@ -64,6 +67,7 @@ impl Out {
         placeholder
     }
 
+    /// Write `depth` levels of indentation.
     fn indent(&mut self, depth: usize) {
         for _ in 0..depth {
             self.buf.push_str("  ");
@@ -96,15 +100,19 @@ impl Out {
     }
 }
 
+/// [`Out::line`] with `format!` arguments.
 macro_rules! line {
     ($o:expr, $d:expr, $($a:tt)*) => {{ $o.line($d, format_args!($($a)*)); }};
 }
+/// [`Out::frag`] with `format!` arguments.
 macro_rules! frag {
     ($o:expr, $d:expr, $($a:tt)*) => {{ $o.frag($d, format_args!($($a)*)); }};
 }
+/// [`Out::cont`] with `format!` arguments.
 macro_rules! cont {
     ($o:expr, $($a:tt)*) => {{ $o.cont(format_args!($($a)*)); }};
 }
+/// [`Out::endln`] with `format!` arguments.
 macro_rules! endln {
     ($o:expr, $($a:tt)*) => {{ $o.endln(format_args!($($a)*)); }};
 }
@@ -117,6 +125,7 @@ pub(crate) fn document(doc: &Document) -> Dump {
     out.finish()
 }
 
+/// Dump the declarations, then the fields, blocks and connections.
 fn dump_document(doc: &Document, out: &mut Out) {
     if !doc.namespace().is_empty() {
         line!(out, 0, "namespace {}", doc.namespace().join("."));
@@ -150,6 +159,7 @@ fn dump_document(doc: &Document, out: &mut Out) {
     }
 }
 
+/// Dump one `connection` declaration.
 fn dump_connection_decl(c: &ConnectionDecl<'_>, out: &mut Out) {
     line!(
         out,
@@ -162,6 +172,7 @@ fn dump_connection_decl(c: &ConnectionDecl<'_>, out: &mut Out) {
     );
 }
 
+/// Dump one `use` declaration.
 fn dump_use_decl(u: &UseDeclView<'_>, out: &mut Out) {
     let prefix = u.path().join(".");
     match u.form() {
@@ -182,6 +193,7 @@ fn dump_use_decl(u: &UseDeclView<'_>, out: &mut Out) {
     }
 }
 
+/// Dump one `symbol_set` and its entries.
 fn dump_symbol_set_decl(s: &SymbolSetDecl<'_>, out: &mut Out) {
     dump_decorators(s.decorators(), 0, out);
     line!(out, 0, "symbol_set {} {{", s.name_segments().join("."));
@@ -192,6 +204,7 @@ fn dump_symbol_set_decl(s: &SymbolSetDecl<'_>, out: &mut Out) {
     line!(out, 0, "}}");
 }
 
+/// Dump each decorator on a line of its own, with its evaluated arguments.
 fn dump_decorators<'a>(decs: impl Iterator<Item = Decorator<'a>>, depth: usize, out: &mut Out) {
     for d in decs {
         let name = d.full_name();
@@ -219,6 +232,7 @@ fn dump_decorators<'a>(decs: impl Iterator<Item = Decorator<'a>>, depth: usize, 
     }
 }
 
+/// Dump one `union` and its variants.
 fn dump_union_decl(u: &UnionDecl<'_>, out: &mut Out) {
     dump_decorators(u.decorators(), 0, out);
     line!(out, 0, "union {} {{", u.name_segments().join("."));
@@ -228,6 +242,7 @@ fn dump_union_decl(u: &UnionDecl<'_>, out: &mut Out) {
     line!(out, 0, "}}");
 }
 
+/// Dump one union variant in the form its body has.
 fn dump_variant(v: &UnionVariant<'_>, out: &mut Out) {
     dump_decorators(v.decorators(), 1, out);
     match v.body() {
@@ -255,6 +270,7 @@ fn dump_variant(v: &UnionVariant<'_>, out: &mut Out) {
     }
 }
 
+/// Dump one `type` and its fields.
 fn dump_type_decl(t: &TypeDecl<'_>, out: &mut Out) {
     dump_decorators(t.decorators(), 0, out);
     line!(out, 0, "type {} {{", t.name_segments().join("."));
@@ -267,6 +283,7 @@ fn dump_type_decl(t: &TypeDecl<'_>, out: &mut Out) {
     line!(out, 0, "}}");
 }
 
+/// Dump one field with its value, or the reference it holds.
 fn dump_field(f: &Field<'_>, depth: usize, out: &mut Out) {
     dump_decorators(f.decorators(), depth, out);
     frag!(out, depth, "{} = ", f.name());
@@ -289,6 +306,7 @@ fn dump_field(f: &Field<'_>, depth: usize, out: &mut Out) {
     }
 }
 
+/// How a reference prints: its kind, and a block's first label.
 fn dataref_label(dr: &wcl_lang::DataRef<'_>) -> String {
     if let Some(b) = dr.as_block()
         && let Ok(labels) = b.labels()
@@ -299,6 +317,7 @@ fn dataref_label(dr: &wcl_lang::DataRef<'_>) -> String {
     dr.kind().to_string()
 }
 
+/// Dump one block: labels, failed imports, fields, child blocks, tables.
 fn dump_block(b: &Block<'_>, depth: usize, out: &mut Out) {
     dump_decorators(b.decorators(), depth, out);
     frag!(out, depth, "{}", b.kind());
@@ -340,6 +359,7 @@ fn dump_block(b: &Block<'_>, depth: usize, out: &mut Out) {
     line!(out, depth, "}}");
 }
 
+/// Dump one table, a row to a line.
 fn dump_table(t: &wcl_lang::TableView<'_>, depth: usize, out: &mut Out) {
     line!(out, depth, "{}:", t.field_name());
     for r in t.rows() {
@@ -359,10 +379,12 @@ fn dump_table(t: &wcl_lang::TableView<'_>, depth: usize, out: &mut Out) {
     }
 }
 
+/// The profile `WCL_PROFILE` prints, as JSON.
 pub(crate) fn profile_to_json(p: &Profile) -> serde_json::Value {
     profile_node_to_json(p.root())
 }
 
+/// One profile node and its children as JSON.
 fn profile_node_to_json(n: &ProfileNode) -> serde_json::Value {
     serde_json::json!({
         "key": profile_key_to_json(&n.key),
@@ -379,6 +401,7 @@ fn profile_node_to_json(n: &ProfileNode) -> serde_json::Value {
     })
 }
 
+/// What a profile node measured, as JSON.
 fn profile_key_to_json(k: &ProfileKey) -> serde_json::Value {
     match k {
         ProfileKey::Root => serde_json::json!({ "kind": "root" }),

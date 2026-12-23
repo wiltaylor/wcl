@@ -162,6 +162,7 @@ impl Document {
 /// deduplication.
 #[derive(Default)]
 struct Forced {
+    /// The failures met so far, each with the source to render it against.
     out: CollectedSchemaErrors,
 }
 
@@ -178,6 +179,7 @@ impl Forced {
         }
     }
 
+    /// Force every argument of `decorators`.
     fn decorators<'a>(
         &mut self,
         decorators: impl Iterator<Item = Decorator<'a>>,
@@ -195,6 +197,7 @@ impl Forced {
         }
     }
 
+    /// Force a field's decorators, then its value or reference.
     fn field(&mut self, f: &Field<'_>, source: Option<&NamedSource<Arc<str>>>) {
         self.decorators(f.decorators(), source);
         // A `&T` field reads as the reference it resolves to, as
@@ -210,6 +213,9 @@ impl Forced {
         }
     }
 
+    /// Force everything a block evaluates in place, then its child blocks.
+    /// Template children and a contextual block's tables are skipped: they
+    /// evaluate only where the block expands.
     fn block(&mut self, b: &Block<'_>) {
         let source = b.named_source();
         // An in-block import that fails to load leaves its items out of
@@ -250,6 +256,7 @@ fn primary_span(error: &EvalError) -> (usize, usize) {
         .map_or((0, 0), |label| (label.offset(), label.len()))
 }
 
+/// What makes two failures the same report: code, message, file and span.
 fn failure_key(error: &EvalError, source: Option<&NamedSource<Arc<str>>>) -> FailureKey {
     let (offset, len) = primary_span(error);
     (
