@@ -16,6 +16,6 @@
     "test": "tree-sitter generate && tree-sitter test"
   },
   "devDependencies": {
-    "tree-sitter-cli": "^0.26.8"
+    "tree-sitter-cli": "^0.27.3"
   }
 }
