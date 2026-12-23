@@ -1,0 +1,187 @@
+================================================================================
+elements, attributes and text
+================================================================================
+
+page = html {
+  nav {
+    class = "top"
+    data-id = 3
+    a post.title { href = post.href; for = "x" }
+    br
+    ...rest
+    "text"
+    "x-card" { "on:click" = go() }
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (field
+    (identifier)
+    (markup_expression
+      (identifier)
+      (markup_body
+        (markup_element
+          (identifier)
+          (markup_body
+            (markup_attribute
+              (identifier)
+              (string))
+            (markup_attribute
+              (compound_identifier)
+              (number))
+            (markup_element
+              (identifier)
+              (member_expression
+                (identifier)
+                (identifier))
+              (markup_body
+                (markup_attribute
+                  (identifier)
+                  (member_expression
+                    (identifier)
+                    (identifier)))
+                (markup_attribute
+                  (identifier)
+                  (string))))
+            (markup_element
+              (identifier))
+            (markup_spread
+              (identifier))
+            (markup_text
+              (string))
+            (markup_element
+              (string)
+              (markup_body
+                (markup_attribute
+                  (string)
+                  (call_expression
+                    (identifier)
+                    (arguments)))))))))))
+
+================================================================================
+control flow
+================================================================================
+
+page = html {
+  let n = len(xs)
+  for x in xs { li x }
+  if n > 0 { p "some" } else if let y = z { p y } else { hr }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (field
+    (identifier)
+    (markup_expression
+      (identifier)
+      (markup_body
+        (markup_let
+          (identifier)
+          (call_expression
+            (identifier)
+            (arguments
+              (identifier))))
+        (markup_for
+          (identifier)
+          (identifier)
+          (markup_body
+            (markup_element
+              (identifier)
+              (identifier))))
+        (markup_if
+          (binary_expression
+            (identifier)
+            (number))
+          (markup_body
+            (markup_element
+              (identifier)
+              (string)))
+          (markup_if
+            (let_condition
+              (identifier)
+              (identifier))
+            (markup_body
+              (markup_element
+                (identifier)
+                (identifier)))
+            (markup_body
+              (markup_element
+                (identifier)))))))))
+
+================================================================================
+a condition before a brace is not markup
+================================================================================
+
+a = if open { 1 } else { 2 }
+b = match open { true => 1, _ => 2 }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (field
+    (identifier)
+    (if_expression
+      (identifier)
+      (block_expression
+        (number))
+      (block_expression
+        (number))))
+  (field
+    (identifier)
+    (match_expression
+      (identifier)
+      (match_arm
+        (boolean)
+        (number))
+      (match_arm
+        (wildcard_pattern)
+        (number)))))
+
+================================================================================
+css
+================================================================================
+
+sheet = css {
+  ".card, .tile" {
+    font-size = 1.5rem
+    "&:hover" { color = :red }
+  }
+  media "(max-width: 40rem)" { $".m-${n}" { margin = 0 } }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (field
+    (identifier)
+    (markup_expression
+      (identifier)
+      (markup_body
+        (markup_element
+          (string)
+          (markup_body
+            (markup_attribute
+              (compound_identifier)
+              (number))
+            (markup_element
+              (string)
+              (markup_body
+                (markup_attribute
+                  (identifier)
+                  (symbol))))))
+        (markup_element
+          (identifier)
+          (string)
+          (markup_body
+            (markup_element
+              (interpolated_string
+                (string_content)
+                (interpolation
+                  (identifier)))
+              (markup_body
+                (markup_attribute
+                  (identifier)
+                  (number))))))))))

@@ -9,6 +9,7 @@
     { "include": "#strings" },
     { "include": "#numbers" },
     { "include": "#symbols" },
+    { "include": "#markup" },
     { "include": "#keywords" },
     { "include": "#constants" },
     { "include": "#builtin-types" },
@@ -209,6 +210,33 @@
         "1": { "name": "punctuation.definition.symbol.wcl" },
         "2": { "name": "constant.other.symbol.wcl" }
       }
+    },
+    "markup": {
+      "patterns": [
+        {
+          "comment": "The vocabulary of a markup literal: html { … }",
+          "match": "(?<==|->|\\?|>|\\(|\\[|,)(\\s*)([A-Za-z_][A-Za-z0-9_]*)(?=\\s*\\{)",
+          "captures": {
+            "2": { "name": "support.function.markup.wcl" }
+          }
+        },
+        {
+          "match": "\\b(for)\\s+[A-Za-z_][A-Za-z0-9_]*\\s+(in)\\b",
+          "captures": {
+            "1": { "name": "keyword.control.loop.wcl" },
+            "2": { "name": "keyword.control.loop.wcl" }
+          }
+        },
+        {
+          "name": "keyword.operator.spread.wcl",
+          "match": "\\.\\.\\."
+        },
+        {
+          "comment": "A hyphenated attribute or element name: font-size",
+          "name": "variable.other.property.wcl",
+          "match": "\\b[A-Za-z_][A-Za-z0-9_]*(?:-[A-Za-z0-9_]+)+(?=\\s*(?:=|\\{))"
+        }
+      ]
     },
     "keywords": {
       "patterns": [

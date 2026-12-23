@@ -439,6 +439,9 @@ impl<'a> Parser<'a> {
             };
             return Ok((expr, tok.span));
         }
+        if self.at_markup()? {
+            return self.parse_markup();
+        }
         let kind = self.peek()?.kind.clone();
         match kind {
             TokenKind::If => self.parse_if_expr(),
@@ -459,7 +462,7 @@ impl<'a> Parser<'a> {
             self.bump()?; // 'let'
             let pattern = self.parse_pattern()?;
             self.expect(TokenKind::Eq, "expected '=' after pattern in 'if let'")?;
-            let (scrut, _) = self.parse_expr()?;
+            let (scrut, _) = self.parse_head_expr()?;
             let (then_block, then_span) = self.parse_block_expr()?;
             self.expect(TokenKind::Else, "'if let' requires an 'else' branch")?;
             let (else_block, else_span) = self.parse_if_or_block()?;
@@ -477,7 +480,7 @@ impl<'a> Parser<'a> {
         }
         // Plain `if cond { ... }`, with an optional `else` branch. Without
         // one the untaken branch is `none`.
-        let (cond, _) = self.parse_expr()?;
+        let (cond, _) = self.parse_head_expr()?;
         let (then_block, then_span) = self.parse_block_expr()?;
         let else_arm = if matches!(self.peek()?.kind, TokenKind::Else) {
             self.bump()?; // 'else'
@@ -527,7 +530,7 @@ impl<'a> Parser<'a> {
     fn parse_match_expr(&mut self) -> Result<(Expr, Span), ParseError> {
         let m_tok = self.bump()?; // 'match'
         let start = m_tok.span.start;
-        let (scrut, _) = self.parse_expr()?;
+        let (scrut, _) = self.parse_head_expr()?;
         self.expect(TokenKind::LBrace, "expected '{' after match scrutinee")?;
         let mut arms: Vec<MatchArm> = Vec::new();
         while !matches!(self.peek()?.kind, TokenKind::RBrace) {

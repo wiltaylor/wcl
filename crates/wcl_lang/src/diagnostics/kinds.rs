@@ -187,4 +187,10 @@ pub enum SchemaViolationKind {
     /// `schema_errors` — merging is a designed feature and existing
     /// documents must keep building.
     DocumentFieldShadow,
+    /// A markup literal names a vocabulary or an element that no
+    /// `@markup` / `@element` declares.
+    UnknownElement,
+    /// A markup element carries an attribute its declaration does not
+    /// have, or the same attribute twice.
+    UnknownAttribute,
 }

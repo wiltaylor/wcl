@@ -908,22 +908,27 @@ impl<'a> Parser<'a> {
                         "expected '}'",
                     ));
                 }
-                TokenKind::Ident(_) => {
+                // A keyword is a name here: `:none` is a symbol like any
+                // other, so a set can hold it.
+                TokenKind::Ident(_)
+                | TokenKind::None
+                | TokenKind::Bool(_)
+                | TokenKind::If
+                | TokenKind::Else
+                | TokenKind::Match => {
                     let tok = self.bump()?;
-                    if let TokenKind::Ident(entry_name) = tok.kind {
-                        symbols.push(SymbolEntry {
-                            name: entry_name,
-                            decorators: entry_decorators,
-                            span: tok.span,
-                            leading_trivia,
-                            trailing_comment: None,
-                        });
-                        // An inline comment after this entry trails it.
-                        if let Some(c) = self.take_same_line_comment()?
-                            && let Some(last) = symbols.last_mut()
-                        {
-                            last.trailing_comment = Some(c);
-                        }
+                    symbols.push(SymbolEntry {
+                        name: self.src[tok.span.start..tok.span.end].to_string(),
+                        decorators: entry_decorators,
+                        span: tok.span,
+                        leading_trivia,
+                        trailing_comment: None,
+                    });
+                    // An inline comment after this entry trails it.
+                    if let Some(c) = self.take_same_line_comment()?
+                        && let Some(last) = symbols.last_mut()
+                    {
+                        last.trailing_comment = Some(c);
                     }
                 }
                 other => {

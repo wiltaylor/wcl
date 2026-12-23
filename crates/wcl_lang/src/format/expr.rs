@@ -329,6 +329,7 @@ impl Printer {
             }
 
             Expr::Function(f) => self.print_function_literal(f),
+            Expr::Markup(markup) => self.print_markup(markup),
             Expr::Try {
                 body,
                 binder,

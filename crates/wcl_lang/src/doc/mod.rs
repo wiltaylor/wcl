@@ -46,6 +46,7 @@ mod forced;
 mod imports;
 mod loader;
 mod lookup;
+mod markup;
 mod match_pat;
 mod open;
 mod provenance;
@@ -211,6 +212,9 @@ pub struct Document {
     /// reference count. First occurrence wins, matching the scan order
     /// it replaces.
     root_let_index: std::sync::OnceLock<HashMap<String, (usize, usize)>>,
+    /// The markup vocabularies the document's `@markup` and `@element`
+    /// declarations make, by name. Built for the first markup literal.
+    vocabularies: std::sync::OnceLock<HashMap<String, markup::Vocabulary>>,
     /// Field and block address to the ordinal (in `all_sources` order)
     /// of the source declaring it, over the root source and eager
     /// imports. Provenance asks this for every field and block it
@@ -889,6 +893,7 @@ fn span_of(expr: &ast::Expr) -> Span {
         | E::None => Span::new(0, 0),
         E::Identifier(_, span) => *span,
         E::Function(f) => f.span,
+        E::Markup(markup) => markup.span,
         E::Call { span, .. }
         | E::Binary { span, .. }
         | E::Unary { span, .. }

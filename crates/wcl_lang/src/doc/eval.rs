@@ -69,7 +69,7 @@ impl<'a> EvalCtx<'a> {
     }
 
     /// Bind a local, with the type it was declared as when known.
-    fn bind(&mut self, name: String, value: Value, declared: Option<Declared>) {
+    pub(super) fn bind(&mut self, name: String, value: Value, declared: Option<Declared>) {
         // Captured locals enter `locals` without types; pad to keep the
         // two index-aligned.
         self.local_types.resize(self.locals.len(), None);
@@ -82,7 +82,7 @@ impl<'a> EvalCtx<'a> {
     /// `IfLet`, `Match`-arm bindings, and function-call frames so an
     /// early `return Err(...)` can't leak bindings into the parent
     /// frame.
-    fn push_frame(&mut self) -> LocalsFrame<'_, 'a> {
+    pub(super) fn push_frame(&mut self) -> LocalsFrame<'_, 'a> {
         let base = self.locals.len();
         LocalsFrame { ctx: self, base }
     }
@@ -449,7 +449,7 @@ impl Document {
     /// variants, symbols, `none`. Pulled out of `eval_in` to keep the
     /// big match focused on expressions that actually involve scope or
     /// recursion.
-    fn eval_value_literal(expr: &ast::Expr) -> Option<Value> {
+    pub(super) fn eval_value_literal(expr: &ast::Expr) -> Option<Value> {
         use ast::Expr as E;
         Some(match expr {
             E::Bool(b) => Value::Bool(*b),
@@ -491,7 +491,11 @@ impl Document {
     /// frame stays small: evaluation recurses once per tree level, and
     /// the parser's `MAX_EXPR_DEPTH` is sized against the frame cost
     /// here on a 2 MiB stack.
-    fn eval_in<'a>(&'a self, expr: &ast::Expr, ctx: &mut EvalCtx<'a>) -> Result<Value, EvalError> {
+    pub(super) fn eval_in<'a>(
+        &'a self,
+        expr: &ast::Expr,
+        ctx: &mut EvalCtx<'a>,
+    ) -> Result<Value, EvalError> {
         use ast::Expr as E;
         if let Some(v) = Self::eval_value_literal(expr) {
             return Ok(v);
@@ -536,6 +540,7 @@ impl Document {
             E::Block { lets, tail, .. } => self.eval_block(lets, tail, ctx),
             E::ListLit { elements, .. } => self.eval_list_lit(elements, ctx),
             E::Record { fields, .. } => self.eval_record_lit(fields, ctx),
+            E::Markup(markup) => self.eval_markup(markup, ctx),
             E::If {
                 cond,
                 then_block,
@@ -1000,7 +1005,7 @@ impl Document {
     /// declared as when its value holds a record literal: a variant's
     /// payload type, or the scrutinee's own for a name bound to the
     /// whole value.
-    fn bind_pattern<'a>(
+    pub(super) fn bind_pattern<'a>(
         &'a self,
         frame: &mut EvalCtx<'a>,
         pattern: &ast::Pattern,

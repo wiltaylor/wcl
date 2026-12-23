@@ -194,6 +194,13 @@ fn identifier_items(
     // the file does not hide the scopes around the cursor.
     let ast = parse_for_edit_recovering(source, uri).source;
     let scopes = walk::enclosing_scopes_at(&ast.items, offset);
+    if let Some(spot) = scopes.markup {
+        for doc in [root_doc, local_doc].into_iter().flatten() {
+            markup_items(doc, spot, &mut out, &mut seen);
+        }
+        // Only a name, a string or `...` can start a markup item.
+        return out;
+    }
     // Inner-most first so they outrank outer same-name entries.
     for p in scopes.params.iter().rev() {
         push_unique(
@@ -254,6 +261,35 @@ fn identifier_items(
     }
 
     out
+}
+
+/// The attributes of the element around the cursor, then every element.
+fn markup_items(
+    doc: &Document,
+    spot: walk::MarkupSpot<'_>,
+    out: &mut Vec<CompletionItem>,
+    seen: &mut HashSet<String>,
+) {
+    if let Some(element) = spot.element {
+        for (name, _) in doc.markup_attributes(spot.vocabulary, element) {
+            push_unique(
+                out,
+                seen,
+                name.to_string(),
+                CompletionItemKind::PROPERTY,
+                format!("{element} attribute"),
+            );
+        }
+    }
+    for name in doc.markup_elements(spot.vocabulary) {
+        push_unique(
+            out,
+            seen,
+            name.to_string(),
+            CompletionItemKind::CLASS,
+            format!("{} element", spot.vocabulary),
+        );
+    }
 }
 
 #[cfg(test)]
@@ -497,6 +533,48 @@ mod tests {
         assert!(labs.iter().any(|l| l == "helper"), "{labs:?}");
         assert!(labs.iter().any(|l| l == "host"), "{labs:?}");
         assert!(labs.iter().any(|l| l == "len"), "{labs:?}");
+    }
+
+    /// A vocabulary of two elements with one attribute.
+    const MARKUP: &str = "@markup(\"m\")\nunion M { Element { tag: utf8 attrs: list<list<utf8>>? children: list<M> } Text { value: utf8 } }\n@element(\"m\", [\"card\", \"row\"])\ntype MCard { tone: Tone? }\nsymbol_set Tone { soft loud }\n";
+
+    /// Completion labels at the first `needle` in `body`, after the
+    /// declarations of [`MARKUP`].
+    fn markup_labels(body: &str, needle: &str) -> Vec<String> {
+        let src = format!("{MARKUP}{body}");
+        let cursor = src.find(needle).expect("cursor") + needle.len();
+        labels(completions(
+            &Ctx::new(Default::default()),
+            &src,
+            "test.wcl",
+            cursor,
+            None,
+        ))
+    }
+
+    #[test]
+    fn a_markup_item_lists_the_attributes_and_elements() {
+        assert_eq!(
+            markup_labels("let f = m {\n  card {\n    ro\n  }\n}\n", "    ro"),
+            ["tone", "card", "row"]
+        );
+        // There is no element to give an attribute to at the root.
+        assert_eq!(
+            markup_labels("let f = m {\n  ro\n}\n", "  ro"),
+            ["card", "row"]
+        );
+    }
+
+    #[test]
+    fn a_markup_value_lists_what_is_in_scope() {
+        let labs = markup_labels(
+            "let f = fn(p: utf8) -> list<M> m {\n  let one = 1\n  for two in [1] { card { tone = tw } }\n}\n",
+            "tone = tw",
+        );
+        for name in ["p", "one", "two", "len"] {
+            assert!(labs.iter().any(|l| l == name), "{name}: {labs:?}");
+        }
+        assert!(!labs.iter().any(|l| l == "card"), "{labs:?}");
     }
 
     #[test]

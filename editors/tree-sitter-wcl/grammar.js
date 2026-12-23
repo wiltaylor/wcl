@@ -7,8 +7,9 @@
  * (plain, encoded, interpolated, heredoc) and numeric literals with type
  * or unit suffixes. Two constructs the Rust lexer decides by looking at
  * raw bytes live in `src/scanner.c`: heredoc bodies (the closer is a tag
- * chosen by the author) and the end of a body-less block, which the
- * Rust parser detects by a line break before the next token.
+ * chosen by the author) and the end of a body-less block or markup
+ * element, which the Rust parser detects by a line break before the next
+ * token.
  *
  * Where the Rust parser treats a word as a keyword only in context
  * (`type`, `use`, `slot`, `try`, `parent`, …), the grammar does the same:
@@ -50,6 +51,8 @@ module.exports = grammar({
   externals: $ => [
     $._block_end,
     $.heredoc,
+    $._element_end,
+    $._element_label,
     $._error_sentinel,
   ],
 
@@ -74,6 +77,8 @@ module.exports = grammar({
     [$._name, $.namespace_decl],
     [$._name, $.use_decl],
     [$._name, $.import_decl],
+    // `if x {` — the `{` opens the branch, not a markup literal `x { … }`.
+    [$._expression, $.markup_expression],
   ],
 
   rules: {
@@ -396,6 +401,7 @@ module.exports = grammar({
       $.match_expression,
       $.try_expression,
       $.function_expression,
+      $.markup_expression,
     ),
 
     parent: _ => 'parent',
@@ -537,6 +543,88 @@ module.exports = grammar({
       ':',
       field('type', $._type),
       optional($.optional_marker),
+    ),
+
+    // ── Markup ────────────────────────────────────────────────────
+
+    // `html { … }`. Where another reading of the `{` is possible (`if x {`,
+    // `li x {`), the Rust parser takes it, and so does the lower weight.
+    markup_expression: $ => prec.dynamic(-1, seq(
+      field('vocabulary', $.identifier),
+      field('body', $.markup_body),
+    )),
+    markup_body: $ => seq('{', repeat($._markup_item), '}'),
+
+    _markup_item: $ => seq(
+      choice(
+        $.markup_let,
+        $.markup_for,
+        $.markup_if,
+        $.markup_spread,
+        $.markup_attribute,
+        $.markup_element,
+        $.markup_text,
+      ),
+      optional(';'),
+    ),
+
+    // `font-size` is one name.
+    _markup_name: $ => choice($.identifier, $.compound_identifier),
+
+    markup_attribute: $ => seq(
+      // A `let` or `for` with an `=` after it is an attribute (a
+      // `label`'s `for`), as in the Rust parser.
+      field('name', choice(
+        $._markup_name,
+        alias(choice('let', 'for'), $.identifier),
+        $.string,
+        $.interpolated_string,
+      )),
+      '=',
+      field('value', $._expression),
+    ),
+    markup_element: $ => choice(
+      seq(
+        field('name', $._markup_name),
+        choice(
+          $._element_end,
+          field('body', $.markup_body),
+          prec.right(seq(
+            $._element_label,
+            field('label', $._expression),
+            optional(field('body', $.markup_body)),
+          )),
+        ),
+      ),
+      seq(
+        field('name', choice($.string, $.interpolated_string)),
+        field('body', $.markup_body),
+      ),
+    ),
+    markup_text: $ => choice($.string, $.interpolated_string, $.heredoc),
+    markup_spread: $ => seq('...', $._expression),
+
+    markup_let: $ => seq(
+      'let',
+      field('name', $.identifier),
+      '=',
+      field('value', $._expression),
+    ),
+    markup_for: $ => seq(
+      'for',
+      field('name', $.identifier),
+      'in',
+      field('value', $._expression),
+      field('body', $.markup_body),
+    ),
+    markup_if: $ => seq(
+      'if',
+      field('condition', choice($._expression, $.let_condition)),
+      field('consequence', $.markup_body),
+      optional(seq(
+        'else',
+        field('alternative', choice($.markup_body, $.markup_if)),
+      )),
     ),
 
     // ── Patterns ──────────────────────────────────────────────────

@@ -1,0 +1,10 @@
+let nav = html {
+#         ^^^^ function.macro
+  for p in pages {
+  # <- keyword.repeat
+  #     ^^ keyword.repeat
+    a p.name { href = p.href }
+    # <- tag
+    #          ^^^^ tag.attribute
+  }
+}

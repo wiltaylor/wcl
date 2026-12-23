@@ -17,6 +17,7 @@
 mod decls;
 mod expr;
 mod literals;
+mod markup;
 mod pattern;
 mod types;
 

@@ -1,0 +1,32 @@
+// The two decorators that declare a markup vocabulary. The language
+// injects them into every Environment, so no `import` is needed.
+//
+// A vocabulary is what makes `name { … }` an expression: `@markup("html")`
+// on a union names it, and each `@element("html", ["a"])` type says what one
+// of its elements takes. `wdoc` declares `html` and `css` this way.
+
+// On a union with an `Element` variant (`tag`, `attrs`, `children`, and
+// optionally `label`), and optionally a one-field `Text` variant.
+@applies_to(on = [:union])
+@decorator("markup")
+type MarkupDecorator {
+  // The name written before the `{`.
+  @inline(0) name: utf8
+  // Prefixes any attribute may start with, unchecked: `["data_"]`.
+  open: list<utf8>?
+  // Takes a string as written whatever type the attribute declares.
+  raw_strings: bool?
+  // Lets one element carry the same attribute more than once.
+  repeat: bool?
+}
+
+// On a type whose fields are the attributes the named elements take.
+@applies_to(on = [:type])
+@decorator("element", repeatable = true)
+type ElementDecorator {
+  @inline(0) vocabulary: utf8
+  // `"*"` is what a quoted name reads; without it those go unchecked.
+  @inline(1) names: list<utf8>
+  // The elements take no content (`br`, `img`).
+  void: bool?
+}

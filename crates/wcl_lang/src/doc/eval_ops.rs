@@ -79,6 +79,7 @@ pub(super) fn describe_expr(expr: &ast::Expr) -> &'static str {
         E::Variant { .. } => "variant constructor",
         E::Record { .. } => "record literal",
         E::UnitLiteral { .. } => "unit literal",
+        E::Markup(_) => "markup literal",
     }
 }
 

@@ -364,7 +364,7 @@ pub fn suggest_path(doc: &Document, needle: &str) -> Option<String> {
 }
 
 /// Edit distance between two strings, counted in characters.
-fn levenshtein(a: &str, b: &str) -> usize {
+pub(crate) fn levenshtein(a: &str, b: &str) -> usize {
     let a: Vec<char> = a.chars().collect();
     let b: Vec<char> = b.chars().collect();
     let (m, n) = (a.len(), b.len());

@@ -1,7 +1,7 @@
 /*
  * External scanner for tree-sitter-wcl.
  *
- * Two WCL constructs depend on raw bytes rather than tokens, so the
+ * Three WCL constructs depend on raw bytes rather than tokens, so the
  * generated lexer cannot see them:
  *
  * - Heredocs. `<<TAG`, `<<'TAG'`, `$<<TAG`, `ascii<<TAG`, `$utf16<<TAG`
@@ -15,8 +15,14 @@
  *   scanner emits the zero-width `_block_end` token in that position,
  *   and before a `}`, `@` or end of input on the same line.
  *
+ * - The end of a markup element that is only a name (`br`). A line break
+ *   ends it, as do `;`, `}` and a comment: `_element_end`, zero-width.
+ *   Anything else but the `{` of its body or the `=` of an attribute is
+ *   its label, announced by the zero-width `_element_label`.
+ *
  * Mirrors `crates/wcl_lang/src/lexer/strings.rs` (heredocs) and
- * `Parser::parse_block` (label loop) — keep the three in step.
+ * `Parser::parse_block` (label loop) and `Parser::parse_markup_named` —
+ * keep them in step.
  */
 
 #include "tree_sitter/parser.h"
@@ -27,6 +33,8 @@
 enum TokenType {
   BLOCK_END,
   HEREDOC,
+  ELEMENT_END,
+  ELEMENT_LABEL,
   ERROR_SENTINEL,
 };
 
@@ -203,7 +211,10 @@ bool tree_sitter_wcl_external_scanner_scan(void *payload, TSLexer *lexer,
   (void)payload;
   /* Error recovery marks every symbol valid; stay out of its way. */
   if (valid_symbols[ERROR_SENTINEL]) return false;
-  if (!valid_symbols[BLOCK_END] && !valid_symbols[HEREDOC]) return false;
+  if (!valid_symbols[BLOCK_END] && !valid_symbols[HEREDOC] &&
+      !valid_symbols[ELEMENT_END]) {
+    return false;
+  }
 
   bool saw_newline = false;
   while (!lexer->eof(lexer) &&
@@ -212,6 +223,19 @@ bool tree_sitter_wcl_external_scanner_scan(void *payload, TSLexer *lexer,
     skip(lexer);
   }
   lexer->mark_end(lexer);
+
+  if (valid_symbols[ELEMENT_END]) {
+    int32_t c = lexer->lookahead;
+    if (saw_newline || lexer->eof(lexer) || c == ';' || c == '}' || c == '#' || c == '/') {
+      lexer->result_symbol = ELEMENT_END;
+      return true;
+    }
+    if (c != '{' && c != '=') {
+      lexer->result_symbol = ELEMENT_LABEL;
+      return true;
+    }
+    return false;
+  }
 
   if (valid_symbols[BLOCK_END]) {
     int32_t c = lexer->lookahead;

@@ -34,6 +34,11 @@
 ] @keyword.conditional
 
 [
+  "for"
+  "in"
+] @keyword.repeat
+
+[
   "try"
   "catch"
 ] @keyword.exception
@@ -103,6 +108,15 @@
 (table name: (identifier) @property)
 (connection source: (identifier) @variable)
 (connection destination: (identifier) @variable)
+
+; ── Markup ──────────────────────────────────────────────────────
+
+(markup_expression vocabulary: (identifier) @function.macro)
+(markup_element name: (_) @tag)
+(markup_attribute name: (_) @tag.attribute)
+(markup_let name: (identifier) @variable)
+(markup_for name: (identifier) @variable)
+(markup_spread "..." @operator)
 
 ; ── Decorators ──────────────────────────────────────────────────
 

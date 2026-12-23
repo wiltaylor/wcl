@@ -1081,6 +1081,93 @@ impl Collector<'_> {
         }
     }
 
+    /// Visit a markup body. `element` is the name of the element around it,
+    /// whose attributes say what their values are.
+    fn markup(&mut self, body: &MarkupBody, vocabulary: &str, element: Option<&str>) {
+        let depth = self.bindings.len();
+        for item in &body.items {
+            match &item.kind {
+                MarkupKind::Node(node) => {
+                    let element = match &node.name {
+                        MarkupName::Known(name, _) => name.as_str(),
+                        MarkupName::Quoted(name, _) => {
+                            self.expr(name);
+                            "*"
+                        }
+                    };
+                    if let Some(label) = &node.label {
+                        self.expr(label);
+                    }
+                    if let Some(body) = &node.body {
+                        self.markup(body, vocabulary, Some(element));
+                    }
+                }
+                MarkupKind::Attr { name, value } => {
+                    let expected = match (name, element) {
+                        (MarkupName::Known(name, _), Some(element)) => {
+                            let name = name.replace('_', "-");
+                            self.doc
+                                .markup_attributes(vocabulary, element)
+                                .into_iter()
+                                .find(|(known, _)| *known == name)
+                                .map(|(_, ty)| self.resolved_type(ty, 32))
+                        }
+                        _ => None,
+                    };
+                    self.expr_with(value, &expected.unwrap_or(ContextType::Unknown));
+                }
+                MarkupKind::Let {
+                    name,
+                    name_span,
+                    value,
+                } => {
+                    self.expr(value);
+                    let ty = self.infer(value);
+                    let id = self.bind(name, *name_span, false);
+                    self.binding_types.push((id, ty));
+                }
+                MarkupKind::For {
+                    binder,
+                    binder_span,
+                    iter,
+                    body,
+                } => {
+                    self.expr(iter);
+                    let ty = match self.infer(iter) {
+                        ContextType::List(item) => *item,
+                        _ => ContextType::Unknown,
+                    };
+                    let outer = self.bindings.len();
+                    let id = self.bind(binder, *binder_span, false);
+                    self.binding_types.push((id, ty));
+                    self.markup(body, vocabulary, element);
+                    self.bindings.truncate(outer);
+                }
+                MarkupKind::If(branch) => self.markup_if(branch, vocabulary, element),
+                MarkupKind::Spread(expr) | MarkupKind::Text(expr) => self.expr(expr),
+                // A form this server does not know is skipped.
+                _ => {}
+            }
+        }
+        self.bindings.truncate(depth);
+    }
+
+    /// Visit a markup conditional.
+    fn markup_if(&mut self, branch: &MarkupIf, vocabulary: &str, element: Option<&str>) {
+        self.expr(&branch.cond);
+        let outer = self.bindings.len();
+        if let Some(pattern) = &branch.pattern {
+            self.pattern(pattern, &self.infer(&branch.cond));
+        }
+        self.markup(&branch.then_body, vocabulary, element);
+        self.bindings.truncate(outer);
+        match &branch.otherwise {
+            Some(MarkupElse::Body(body)) => self.markup(body, vocabulary, element),
+            Some(MarkupElse::If(branch)) => self.markup_if(branch, vocabulary, element),
+            None => {}
+        }
+    }
+
     /// Visit every expression child while retaining lexical shadowing.
     fn expr(&mut self, expr: &Expr) {
         self.expr_with(expr, &ContextType::Unknown);
@@ -1341,6 +1428,7 @@ impl Collector<'_> {
                     }
                 }
             }
+            Expr::Markup(markup) => self.markup(&markup.body, &markup.vocabulary, None),
             // Literals and `self`/`parent` name nothing, and an expression
             // form this server does not know is skipped.
             _ => {}
@@ -1406,6 +1494,26 @@ mod tests {
             matching(source, "x = x"),
             vec![("x".into(), true), ("x".into(), false)]
         );
+    }
+
+    #[test]
+    fn markup_binds_its_loops_lets_and_patterns() {
+        let vocabulary = "@markup(\"m\")\nunion M { Element { tag: utf8 attrs: list<list<utf8>>? children: list<M> } Text { value: utf8 } }\n@element(\"m\", [\"card\", \"row\"])\ntype MCard { tone: Tone? }\nsymbol_set Tone { soft loud }\n";
+        let source = format!(
+            "{vocabulary}let f = fn(x: utf8) -> list<M> m {{ card x {{ for x in [x] {{ row x }}; let y = x; if let x = y {{ row x }} else {{ row x }} }} }}\n"
+        );
+        // The parameter: its use as a label, as the list, in the `let`
+        // and in the `else`.
+        assert_eq!(matching(&source, "x: utf8").len(), 5);
+        assert_eq!(matching(&source, "x in [").len(), 2);
+        assert_eq!(matching(&source, "y = x").len(), 2);
+        assert_eq!(matching(&source, "x = y").len(), 2);
+    }
+
+    #[test]
+    fn a_symbol_in_a_markup_attribute_belongs_to_its_set() {
+        let source = "@markup(\"m\")\nunion M { Element { tag: utf8 attrs: list<list<utf8>>? children: list<M> } Text { value: utf8 } }\n@element(\"m\", [\"card\", \"row\"])\ntype MCard { tone: Tone? }\nsymbol_set Tone { soft loud }\nlet f = m { card { tone = :loud } }\n";
+        assert_eq!(matching(source, "loud }\nlet").len(), 2);
     }
 
     #[test]

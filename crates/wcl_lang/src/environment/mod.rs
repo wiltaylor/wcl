@@ -26,7 +26,7 @@ use crate::doc::Block;
 use crate::functions::BuiltinFn;
 
 pub use builder::{BuiltType, DecoratorBuilder, TypeBuilder, TypeFieldBuilder};
-use stdlib::{builtin_decorator_schemas, decorator_position_set, stdlib_unit_types};
+use stdlib::{builtin_decorator_schemas, decorator_position_set, embedded_types};
 
 /// Host callback that expands a `@contextual` block into the blocks it
 /// generates.
@@ -91,7 +91,7 @@ impl Environment {
         let mut env = Self::empty();
         env.types.extend(builtin_decorator_schemas());
         env.symbol_sets.push(decorator_position_set());
-        env.types.extend(stdlib_unit_types());
+        env.types.extend(embedded_types());
         crate::functions::register(&mut env);
         env
     }

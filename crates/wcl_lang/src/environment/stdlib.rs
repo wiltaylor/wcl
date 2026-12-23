@@ -9,34 +9,36 @@
 //! a user decorator by the same path — a decorator the language defines
 //! has no powers a document could not declare for itself.
 //!
-//! The built-in unit types come from the embedded `lib/units.wcl`,
-//! parsed once and cloned in; the decorator-position vocabulary is a
+//! The built-in unit types and the markup decorators come from WCL source
+//! embedded from `lib/`, parsed once and cloned in; the decorator-position vocabulary is a
 //! `symbol_set` for the same reason the schemas are types.
 
 use crate::ast;
 use crate::ast::{BuiltinType, TypeRef};
 use crate::ast::{synthetic_decorator, synthetic_field, synthetic_span};
 
-/// The always-on built-in unit types (`std.ByteSize`, `std.Distance`,
-/// `std.Duration`), parsed once from the embedded `lib/units.wcl` and
-/// cloned into every [`Environment::new`]. They are plain type aliases
-/// carrying `@unit` decorators, injected as synthetic types so a literal
-/// unit (`5MiB`) resolves with no `import`.
-pub(super) fn stdlib_unit_types() -> Vec<ast::TypeDecl> {
-    static UNITS: std::sync::LazyLock<Vec<ast::TypeDecl>> = std::sync::LazyLock::new(|| {
-        const SRC: &str = include_str!("../../lib/units.wcl");
-        let source =
-            crate::parse_for_edit(SRC, "<wcl-units>").expect("built-in lib/units.wcl must parse");
-        source
-            .items
-            .into_iter()
-            .filter_map(|item| match item {
-                ast::Item::TypeDecl(t) => Some(t),
+/// The declarations the language ships as WCL source, parsed once each and
+/// cloned into every [`Environment::new`]: the built-in unit types
+/// (`std.ByteSize`, `std.Distance`, `std.Duration`), plain type aliases
+/// carrying `@unit` so a literal unit (`5MiB`) resolves with no `import`,
+/// and the schemas of `@markup` and `@element`.
+pub(super) fn embedded_types() -> Vec<ast::TypeDecl> {
+    static TYPES: std::sync::LazyLock<Vec<ast::TypeDecl>> = std::sync::LazyLock::new(|| {
+        let mut types = Vec::new();
+        for (source, name) in [
+            (include_str!("../../lib/units.wcl"), "<wcl-units>"),
+            (include_str!("../../lib/markup.wcl"), "<wcl-markup>"),
+        ] {
+            let parsed =
+                crate::parse_for_edit(source, name).expect("the embedded declarations must parse");
+            types.extend(parsed.items.into_iter().filter_map(|item| match item {
+                ast::Item::TypeDecl(declaration) => Some(declaration),
                 _ => None,
-            })
-            .collect()
+            }));
+        }
+        types
     });
-    UNITS.clone()
+    TYPES.clone()
 }
 
 /// Every decorator schema the language declares for itself — the

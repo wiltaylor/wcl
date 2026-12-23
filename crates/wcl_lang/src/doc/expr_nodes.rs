@@ -1,8 +1,10 @@
-//! A walk over every `let` item and function literal a source holds.
+//! A walk over every `let` item, function literal and markup literal a
+//! source holds.
 //!
-//! Two passes need the same reach: provenance indexes each node's
+//! Three passes need the same reach: provenance indexes each node's
 //! address to find the file that holds it, and the open-time
-//! declaration checks resolve every function signature's types. The
+//! declaration checks resolve every function signature's types, and the
+//! schema checks hold each markup literal to its vocabulary. The
 //! walk descends nested blocks, tables, decorator arguments, declared
 //! field defaults and every expression form that can contain a
 //! function literal.
@@ -16,6 +18,8 @@ pub(super) enum ExprNode<'a> {
     Let(&'a ast::LetItem),
     /// A function literal, at any depth.
     Function(&'a ast::FunctionLit),
+    /// A markup literal, at any depth.
+    Markup(&'a ast::MarkupLit),
 }
 
 impl ExprNode<'_> {
@@ -27,6 +31,7 @@ impl ExprNode<'_> {
         match self {
             ExprNode::Let(binding) => std::ptr::from_ref(binding) as usize,
             ExprNode::Function(function) => std::sync::Arc::as_ptr(&function.body) as usize,
+            ExprNode::Markup(markup) => std::ptr::from_ref(markup) as usize,
         }
     }
 }
@@ -185,6 +190,12 @@ fn visit_expr<'a>(expr: &'a ast::Expr, visit: &mut impl FnMut(ExprNode<'a>)) {
         E::Try { body, handler, .. } => {
             visit_expr(body, visit);
             visit_expr(handler, visit);
+        }
+        E::Markup(markup) => {
+            visit(ExprNode::Markup(markup));
+            markup
+                .body
+                .for_each_expr(&mut |inner| visit_expr(inner, visit));
         }
         E::Record { fields, .. } => fields.iter().for_each(|arg| visit_expr(&arg.value, visit)),
         _ => {}

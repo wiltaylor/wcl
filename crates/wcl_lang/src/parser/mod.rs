@@ -1,5 +1,6 @@
 mod decls;
 mod expr;
+mod markup;
 mod pattern;
 mod types;
 
@@ -93,6 +94,12 @@ pub struct Parser<'a> {
     /// being bitwise or; one inside a bracket opened since is an
     /// operator again. `None` outside a table cell.
     table_cell_depth: Option<usize>,
+    /// While an expression that a `{` follows is being parsed (an `if`
+    /// condition, a `match` scrutinee), how many brackets were open when
+    /// it began. A `{` met at that depth opens the branch, so a name
+    /// before it does not start a markup literal; inside a bracket
+    /// opened since it may. `None` elsewhere.
+    head_depth: Option<usize>,
 }
 
 /// An opening bracket, as tracked by `Parser::open_delims`.
@@ -190,6 +197,7 @@ impl<'a> Parser<'a> {
             open_delims: Vec::new(),
             last_end: 0,
             table_cell_depth: None,
+            head_depth: None,
         }
     }
 
@@ -662,6 +670,8 @@ impl<'a> Parser<'a> {
         // build their Item, so the source printer can re-emit
         // comments at their original positions.
         self.current_item_trivia = self.peek()?.leading_trivia.clone();
+        // An item that failed inside a head leaves its mark behind.
+        self.head_depth = None;
         // Collect any leading @decorators first.
         let decorators = self.parse_decorators()?;
 

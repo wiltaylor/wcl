@@ -21,6 +21,7 @@
 //!
 //! - `expr` / `pattern` / `types` — the expression language, the
 //!   patterns that destructure it, and the types that describe it.
+//! - `markup` — the elements a markup literal (`html { … }`) holds.
 //! - `items` / `decls` / `decorators` — what a file is made of: the
 //!   data items, the declarations that give them a schema, and the
 //!   annotations attached to either.
@@ -32,6 +33,7 @@ mod decls;
 mod decorators;
 mod expr;
 mod items;
+mod markup;
 mod pattern;
 mod span;
 mod synthetic;
@@ -49,6 +51,9 @@ pub use expr::{
     TemplatePart, UNARY_BP, UnaryOp, VariantArgs,
 };
 pub use items::{Block, ConnectionStmt, Field, Item, LetItem, Row, SlotDecl, Source, TableItem};
+pub use markup::{
+    MarkupBody, MarkupElse, MarkupIf, MarkupItem, MarkupKind, MarkupLit, MarkupName, MarkupNode,
+};
 pub use pattern::{Pattern, VariantPatArgs};
 pub use span::Span;
 pub(crate) use synthetic::{synthetic_decorator, synthetic_field, synthetic_span};

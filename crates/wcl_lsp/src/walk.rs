@@ -10,8 +10,9 @@
 
 use wcl_lang::Span;
 use wcl_lang::ast::{
-    Expr, Field, FunctionLit, Item, LetBinding, Parameter, Pattern, TemplatePart, TypeField,
-    UnionVariant, VariantArgs, VariantBody, VariantPatArgs,
+    Expr, Field, FunctionLit, Item, LetBinding, MarkupBody, MarkupElse, MarkupIf, MarkupKind,
+    MarkupName, Parameter, Pattern, TemplatePart, TypeField, UnionVariant, VariantArgs,
+    VariantBody, VariantPatArgs,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -131,6 +132,18 @@ pub(crate) struct EnclosingScopes<'a> {
     /// the offset, as `(name, declaration-span)`. Distinct from `lets`
     /// because pattern bindings aren't `LetBinding`s.
     pub bindings: Vec<(&'a str, Span)>,
+    /// The markup body whose next item would start at the offset.
+    pub markup: Option<MarkupSpot<'a>>,
+}
+
+/// A place in a markup literal where an element or an attribute can go.
+#[derive(Clone, Copy)]
+pub(crate) struct MarkupSpot<'a> {
+    /// The literal's vocabulary (`html`).
+    pub vocabulary: &'a str,
+    /// The element around the offset, `None` at the root of the literal.
+    /// A quoted element is `*`, the name its declaration goes by.
+    pub element: Option<&'a str>,
 }
 
 /// Collect every local binding in scope at `offset`.
@@ -147,6 +160,7 @@ pub(crate) fn enclosing_scopes_at<'a>(items: &'a [Item], offset: usize) -> Enclo
 fn walk_item<'a>(item: &'a Item, offset: usize, out: &mut EnclosingScopes<'a>) {
     match item {
         Item::Field(f) => walk_field(f, offset, out),
+        Item::Let(l) => walk_expr(&l.value, offset, out),
         Item::Block(b) => {
             if !contains(b.span, offset) {
                 return;
@@ -353,8 +367,114 @@ fn walk_expr<'a>(expr: &'a Expr, offset: usize, out: &mut EnclosingScopes<'a>) {
                 }
             }
         }
+        // The body checks the offset against its own braces.
+        Expr::Markup(markup) => {
+            let spot = MarkupSpot {
+                vocabulary: &markup.vocabulary,
+                element: None,
+            };
+            walk_markup(&markup.body, spot, offset, out);
+        }
         // Atoms — no sub-expressions to descend into.
         _ => {}
+    }
+}
+
+/// Descend into a markup body, whose items belong to `spot`.
+fn walk_markup<'a>(
+    body: &'a MarkupBody,
+    spot: MarkupSpot<'a>,
+    offset: usize,
+    out: &mut EnclosingScopes<'a>,
+) {
+    if offset <= body.span.start || offset >= body.span.end {
+        return;
+    }
+    out.markup = Some(spot);
+    for item in &body.items {
+        // A binding is visible to the items after it.
+        if let MarkupKind::Let {
+            name, name_span, ..
+        } = &item.kind
+            && item.span.end <= offset
+        {
+            out.bindings.push((name, *name_span));
+        }
+        if !contains(item.span, offset) {
+            continue;
+        }
+        match &item.kind {
+            MarkupKind::Node(node) => {
+                if contains(node.name.span(), offset) {
+                    continue;
+                }
+                out.markup = None;
+                if let Some(label) = &node.label {
+                    walk_expr(label, offset, out);
+                }
+                if let Some(body) = &node.body {
+                    let element = Some(match &node.name {
+                        MarkupName::Known(name, _) => name.as_str(),
+                        MarkupName::Quoted(..) => "*",
+                    });
+                    walk_markup(body, MarkupSpot { element, ..spot }, offset, out);
+                }
+            }
+            MarkupKind::Attr { name, value } => {
+                if !contains(name.span(), offset) {
+                    out.markup = None;
+                    walk_expr(value, offset, out);
+                }
+            }
+            MarkupKind::Let { value, .. } => {
+                out.markup = None;
+                walk_expr(value, offset, out);
+            }
+            MarkupKind::For {
+                binder,
+                binder_span,
+                iter,
+                body,
+            } => {
+                out.markup = None;
+                walk_expr(iter, offset, out);
+                if contains(body.span, offset) {
+                    out.bindings.push((binder, *binder_span));
+                }
+                walk_markup(body, spot, offset, out);
+            }
+            MarkupKind::If(branch) => {
+                out.markup = None;
+                walk_markup_if(branch, spot, offset, out);
+            }
+            MarkupKind::Spread(expr) | MarkupKind::Text(expr) => {
+                out.markup = None;
+                walk_expr(expr, offset, out);
+            }
+            // A form this server does not know holds nothing it can offer.
+            _ => {}
+        }
+    }
+}
+
+/// Descend into a markup conditional.
+fn walk_markup_if<'a>(
+    branch: &'a MarkupIf,
+    spot: MarkupSpot<'a>,
+    offset: usize,
+    out: &mut EnclosingScopes<'a>,
+) {
+    walk_expr(&branch.cond, offset, out);
+    if let Some(pattern) = &branch.pattern
+        && contains(branch.then_body.span, offset)
+    {
+        push_pattern_bindings(pattern, out);
+    }
+    walk_markup(&branch.then_body, spot, offset, out);
+    match &branch.otherwise {
+        Some(MarkupElse::Body(body)) => walk_markup(body, spot, offset, out),
+        Some(MarkupElse::If(branch)) => walk_markup_if(branch, spot, offset, out),
+        None => {}
     }
 }
 
@@ -416,6 +536,7 @@ fn expr_span(expr: &Expr) -> wcl_lang::ast::Span {
         Expr::SelfKw(s) | Expr::ParentKw(s) => *s,
         Expr::Function(f) => f.span,
         Expr::Identifier(_, s) => *s,
+        Expr::Markup(m) => m.span,
         _ => Span::new(0, 0),
     }
 }

@@ -5,7 +5,7 @@
 //! here rather than in either of them, so the two cannot disagree about
 //! precedence.
 
-use super::{Comment, ElemTrivia, Pattern, Span, Trivia, TypeRef};
+use super::{Comment, ElemTrivia, MarkupLit, Pattern, Span, Trivia, TypeRef};
 
 /// An expression: everything that can appear on the right of an `=`.
 ///
@@ -260,6 +260,9 @@ pub enum Expr {
         /// Source span including both braces.
         span: Span,
     },
+    /// A markup literal, `html { … }`: the list of nodes its elements
+    /// build. Boxed like [`Expr::Function`], to keep `Expr` small.
+    Markup(Box<MarkupLit>),
 }
 
 /// One segment of an interpolated string literal.

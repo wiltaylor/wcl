@@ -19,7 +19,7 @@ To check a file: `tree-sitter parse path/to/file.wcl`.
 ## Layout
 
 - `grammar.js` — the grammar.
-- `src/scanner.c` — external scanner for the two constructs the Rust lexer decides from raw bytes: heredoc bodies (`<<TAG`, `<<'TAG'`, `$<<TAG`, `ascii<<TAG`) and the end of a body-less block, which ends at a line break (`hr` on its own line).
+- `src/scanner.c` — external scanner for the constructs the Rust lexer decides from raw bytes: heredoc bodies (`<<TAG`, `<<'TAG'`, `$<<TAG`, `ascii<<TAG`) and the end of a body-less block, which ends at a line break (`hr` on its own line) — or a markup element (`br`).
 - `queries/highlights.scm` — highlight captures in the common nvim-treesitter / Helix / Zed vocabulary.
 - `test/corpus/` — parse tests, one file per area, using snippets from `examples/`.
 - `test/highlight/` — highlight assertions.
@@ -31,6 +31,7 @@ To check a file: `tree-sitter parse path/to/file.wcl`.
 - Decorators with positional and named arguments.
 - Types: named and dotted, generic `T<…>`, `&T`, `fn(…) -> T`, `tensor<T, [dims]>`, optional `?` and repeated `*` markers.
 - Expressions: every binary operator including `??`, unary `-` / `!`, member access (including numeric segments), calls, lists, records, block expressions with `let` bindings, `if` / `else if` / `if let`, `match` with guards and alternation, `try … catch`, function literals, variant construction, `parent` and `self`.
+- Markup literals (`html { … }`, `css { … }`): elements with a label and a body, attributes, quoted names, text, `let`, `for`, `if` / `else`, and `...` splices.
 - Patterns: wildcard, bindings, `name @ pattern`, qualified and unqualified variants, record patterns with `..`, literals.
 - Literals: numbers in every base with type suffixes and literal units (`5MiB`, `30s`), booleans, `none`, symbols, plain and encoded strings, interpolated strings with `${…}` parsed as expressions, heredocs.
 

@@ -308,6 +308,11 @@ impl Document {
         // Walk every source (the main file + every eagerly-imported
         // file). Each source's items are validated against the merged
         // `@document` schema for that source's namespace, if any.
+        out.extend(
+            self.markup_errors()
+                .into_iter()
+                .map(|(error, source)| sourced(error, &source)),
+        );
         for src in self.all_sources() {
             let mut errors = Vec::new();
             let schemas = self.doc_schemas_for_ns(src.file_ns);
