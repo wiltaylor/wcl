@@ -7,7 +7,7 @@
 //! `@media (prefers-color-scheme: light)` for the light palette, and per
 //! explicit `:root[data-theme=…]` (the book toggle), then appends the
 //! structured rules in `lib/theme-rules.wcl`.
-//! `build.rs::site_css` splices the result between the library `class`
+//! `build/css.rs::site_css` splices the result between the library `class`
 //! rules and the user ones, so a theme overrides the built-in defaults
 //! (chart palette, syntax tokens) while user `class` blocks still win. Rust
 //! only generates selectors whose declarations come from palette/site data.

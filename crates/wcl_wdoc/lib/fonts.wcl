@@ -4,7 +4,7 @@
 // (IBM Plex Sans), `--wdoc-font-body` (Source Serif 4) and
 // `--wdoc-font-mono` (JetBrains Mono). The faces are embedded in the
 // binary and written to `_wdoc/` with the other shared assets (see
-// `build.rs::write_book_font_assets`), so the `@font-face` rules below
+// `build/assets.rs::write_book_font_assets`), so the `@font-face` rules below
 // resolve when served / hosted — they are not opened directly from disk.
 //
 // Only the `@font-face` rules live here (no `--wdoc-*`, so a site-less doc

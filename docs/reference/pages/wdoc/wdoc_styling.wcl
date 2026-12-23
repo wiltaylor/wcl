@@ -7,7 +7,7 @@
 // too, but they are written for this chapter, not captured from one. The
 // palette numbers were extracted from `crates/wcl_wdoc/lib/theme.wcl`, and the
 // emission order from `crates/wcl_wdoc/src/render/theme.rs` +
-// `src/build.rs::site_css`.
+// `src/build/css.rs::site_css`.
 
 // Two live classes for the demos below. They are declared at the top level of
 // this file, which is what makes them site-wide: a `class` is a document

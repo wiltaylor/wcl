@@ -173,373 +173,708 @@ pub(crate) fn layout(
     embedder: &SvgEmbedder,
     geom: &Geometry,
 ) -> (Vec<LaidOutPage>, Vec<usize>) {
-    let content_w = geom.content_width();
-    let content_h = geom.content_height();
-    let left = geom.content_left();
-    let top = geom.content_top();
-
-    let mut pages: Vec<LaidOutPage> = vec![LaidOutPage::default()];
+    let mut flow = Flow {
+        book,
+        embedder,
+        pages: vec![LaidOutPage::default()],
+        cy: 0.0,
+        at_page_top: true,
+        left: geom.content_left(),
+        top: geom.content_top(),
+        content_w: geom.content_width(),
+        content_h: geom.content_height(),
+    };
     let mut section_starts: Vec<usize> = Vec::with_capacity(sections.len());
-    let mut cy = 0.0_f32;
-    let mut at_page_top = true;
 
     for (si, section) in sections.iter().enumerate() {
         if si > 0 {
-            pages.push(LaidOutPage::default());
-            cy = 0.0;
-            at_page_top = true;
+            flow.new_page();
         }
-        section_starts.push(pages.len() - 1);
-
-        place_blocks(
-            section,
-            book,
-            embedder,
-            &mut pages,
-            &mut cy,
-            &mut at_page_top,
-            left,
-            top,
-            content_w,
-            content_h,
-        );
+        section_starts.push(flow.pages.len() - 1);
+        flow.place_blocks(section);
     }
 
-    (pages, section_starts)
+    (flow.pages, section_starts)
 }
 
-/// Place a run of blocks into `pages`, flowing + paginating from `cy`. Shared by
-/// the top-level section loop and the card sub-layout (which calls it with a
-/// card-local geometry and an unbounded height so it never paginates).
-#[allow(clippy::too_many_arguments)]
-fn place_blocks(
-    blocks: &[BlockNode],
-    book: &mut FontBook,
-    embedder: &SvgEmbedder,
-    pages: &mut Vec<LaidOutPage>,
-    cy: &mut f32,
-    at_page_top: &mut bool,
+/// The page being filled: where the next block goes, and the fonts and SVG
+/// options every block needs to measure itself. Each `place_*` method puts one
+/// block at the cursor, then moves the cursor below it.
+struct Flow<'a, 'o> {
+    /// Fonts, for shaping text.
+    book: &'a mut FontBook,
+    /// SVG parsing options, for diagrams and icons.
+    embedder: &'a SvgEmbedder<'o>,
+    /// The pages so far. The last one is being filled.
+    pages: Vec<LaidOutPage>,
+    /// Distance from the top of the content box to the next block.
+    cy: f32,
+    /// Whether the current page is still empty. A block that is taller than an
+    /// empty page overflows it, because another page would not help.
+    at_page_top: bool,
+    /// Left edge of the content box.
     left: f32,
+    /// Top edge of the content box.
     top: f32,
+    /// Width of the content box.
     content_w: f32,
+    /// Height of the content box. `f32::MAX` turns pagination off.
     content_h: f32,
-) {
-    for block in blocks {
-        if let BlockNode::Svg { svg } = block {
-            place_svg(
-                svg,
-                embedder,
-                pages,
-                cy,
-                at_page_top,
-                left,
-                top,
-                content_w,
-                content_h,
-            );
-            continue;
+}
+
+impl Flow<'_, '_> {
+    /// Start an empty page and move the cursor to its top.
+    fn new_page(&mut self) {
+        self.pages.push(LaidOutPage::default());
+        self.cy = 0.0;
+        self.at_page_top = true;
+    }
+
+    /// Start a new page if `height` does not fit below the cursor. An empty page
+    /// is kept: a block that is too tall overflows rather than loops.
+    fn break_before(&mut self, height: f32) {
+        if self.cy + height > self.content_h && !self.at_page_top {
+            self.new_page();
         }
-        if let BlockNode::Diagram {
-            svg,
-            viewbox,
-            cards,
-        } = block
-        {
-            place_diagram(
+    }
+
+    /// Leave the space above a block-level figure, except at the top of a page.
+    fn gap_before(&mut self) {
+        if !self.at_page_top {
+            self.cy += SPACE_AROUND_SVG;
+        }
+    }
+
+    /// Place a run of blocks into `pages`, flowing + paginating from `cy`. Shared by
+    /// the top-level section loop and the card sub-layout (which calls it with a
+    /// card-local geometry and an unbounded height so it never paginates).
+    fn place_blocks(&mut self, blocks: &[BlockNode]) {
+        for block in blocks {
+            if let BlockNode::Svg { svg } = block {
+                self.place_svg(svg);
+                continue;
+            }
+            if let BlockNode::Diagram {
                 svg,
-                *viewbox,
+                viewbox,
                 cards,
-                book,
-                embedder,
-                pages,
-                cy,
-                at_page_top,
-                left,
-                top,
-                content_w,
-                content_h,
-            );
-            continue;
-        }
-        if let BlockNode::Code { lines } = block {
-            place_code(
-                lines,
-                book,
-                pages,
-                cy,
-                at_page_top,
-                left,
-                top,
-                content_w,
-                content_h,
-            );
-            continue;
-        }
-        if let BlockNode::Image {
-            bytes,
-            disp_w,
-            disp_h,
-        } = block
-        {
-            place_image(
+            } = block
+            {
+                self.place_diagram(svg, *viewbox, cards);
+                continue;
+            }
+            if let BlockNode::Code { lines } = block {
+                self.place_code(lines);
+                continue;
+            }
+            if let BlockNode::Image {
                 bytes,
-                *disp_w,
-                *disp_h,
-                pages,
-                cy,
-                at_page_top,
-                left,
-                top,
-                content_w,
-                content_h,
-            );
-            continue;
-        }
-        if let BlockNode::List { lines } = block {
-            place_list(
-                lines,
-                book,
-                embedder,
-                pages,
-                cy,
-                at_page_top,
-                left,
-                top,
-                content_w,
-                content_h,
-            );
-            continue;
-        }
-        if let BlockNode::Table { header, rows } = block {
-            place_table(
-                header,
-                rows,
-                book,
-                embedder,
-                pages,
-                cy,
-                at_page_top,
-                left,
-                top,
-                content_w,
-                content_h,
-            );
-            continue;
-        }
-        if let BlockNode::Toc { entries } = block {
-            place_toc(
-                entries,
-                book,
-                pages,
-                cy,
-                at_page_top,
-                left,
-                top,
-                content_w,
-                content_h,
-            );
-            continue;
-        }
-        if let BlockNode::Callout {
-            accent,
-            icon,
-            heading,
-            body,
-        } = block
-        {
-            place_callout(
-                *accent,
-                icon.as_deref(),
+                disp_w,
+                disp_h,
+            } = block
+            {
+                self.place_image(bytes, *disp_w, *disp_h);
+                continue;
+            }
+            if let BlockNode::List { lines } = block {
+                self.place_list(lines);
+                continue;
+            }
+            if let BlockNode::Table { header, rows } = block {
+                self.place_table(header, rows);
+                continue;
+            }
+            if let BlockNode::Toc { entries } = block {
+                self.place_toc(entries);
+                continue;
+            }
+            if let BlockNode::Callout {
+                accent,
+                icon,
                 heading,
                 body,
-                book,
-                embedder,
-                pages,
-                cy,
-                at_page_top,
-                left,
-                top,
-                content_w,
-                content_h,
-            );
-            continue;
+            } = block
+            {
+                self.place_callout(*accent, icon.as_deref(), heading, body);
+                continue;
+            }
+
+            let (runs, size, line_height, space_before, space_after) = match block {
+                BlockNode::Heading { level, runs } => (
+                    runs,
+                    heading_size(*level),
+                    HEADING_LINE_HEIGHT,
+                    SPACE_BEFORE_HEADING,
+                    SPACE_AFTER_HEADING,
+                ),
+                BlockNode::Paragraph { runs } => (
+                    runs,
+                    BODY_SIZE,
+                    BODY_LINE_HEIGHT,
+                    0.0,
+                    SPACE_AFTER_PARAGRAPH,
+                ),
+                BlockNode::Svg { .. }
+                | BlockNode::Diagram { .. }
+                | BlockNode::Code { .. }
+                | BlockNode::List { .. }
+                | BlockNode::Table { .. }
+                | BlockNode::Toc { .. }
+                | BlockNode::Callout { .. }
+                | BlockNode::Image { .. } => unreachable!("handled above"),
+            };
+
+            if !self.at_page_top {
+                self.cy += space_before;
+            }
+
+            let shaped =
+                self.book
+                    .shape_paragraph(runs, self.content_w, size, line_height, self.embedder);
+            let mut placed = vec![false; shaped.objects.len()];
+            for line in &shaped.lines {
+                // Break before a line that would overflow — unless the page is empty
+                // (a single oversized line overflows rather than loops).
+                self.break_before(line.height);
+                let baseline = self.top + self.cy + line.ascent;
+                let page = self.pages.last_mut().expect("at least one page");
+                place_line(
+                    page,
+                    &line.glyphs,
+                    &shaped.hrefs,
+                    &shaped.objects,
+                    &mut placed,
+                    self.left,
+                    baseline,
+                    size,
+                );
+                self.cy += line.height;
+                self.at_page_top = false;
+            }
+
+            self.cy += space_after;
+        }
+    }
+
+    /// Place a diagram and overlay its cards: embed the SVG (which draws the card
+    /// boxes), map each card's viewBox rect to the SVG's PDF placement, and lay the
+    /// card body out natively in card-local coordinates for the paint pass to scale
+    /// + clip into the box.
+    fn place_diagram(&mut self, svg: &str, viewbox: (f32, f32, f32, f32), cards: &[CardSpec]) {
+        let Some((px, py, scale)) = self.place_svg(svg) else {
+            return;
+        };
+        const CARD_PAD: f32 = 6.0;
+        let (min_x, min_y, _, _) = viewbox;
+        for card in cards {
+            let (cx, cyv, cw, ch) = card.rect;
+            let card_x = px + (cx - min_x) * scale;
+            let card_y = py + (cyv - min_y) * scale;
+            // Lay the body out at full size into a card-local box; paint scales it.
+            let mut sub = Flow {
+                book: &mut *self.book,
+                embedder: self.embedder,
+                pages: vec![LaidOutPage::default()],
+                cy: 0.0,
+                at_page_top: true,
+                left: CARD_PAD,
+                top: CARD_PAD,
+                content_w: (cw - 2.0 * CARD_PAD).max(1.0),
+                content_h: f32::MAX,
+            };
+            sub.place_blocks(&card.body);
+            let content = sub.pages.into_iter().next().unwrap_or_default();
+            self.pages
+                .last_mut()
+                .expect("at least one page")
+                .card_overlays
+                .push(CardOverlay {
+                    content,
+                    x: card_x,
+                    y: card_y,
+                    scale,
+                    w: cw,
+                    h: ch,
+                });
+        }
+    }
+
+    /// Embed, scale-to-fit, paginate, and centre one SVG block. Returns the
+    /// placement `(page_x, page_y, scale)` (top-left + viewBox→points scale) so a
+    /// caller can map the SVG's internal coordinates onto the page (card overlays).
+    fn place_svg(&mut self, svg: &str) -> Option<(f32, f32, f32)> {
+        let (tree, (tw, th)) = self.embedder.embed(svg)?;
+        if tw <= 0.0 || th <= 0.0 {
+            return None;
+        }
+        // Fit the content width (never upscale), then a full page if still too tall.
+        let mut scale = (self.content_w / tw).min(1.0);
+        if th * scale > self.content_h {
+            scale = self.content_h / th;
+        }
+        let dw = tw * scale;
+        let dh = th * scale;
+
+        self.gap_before();
+        self.break_before(dh);
+        let svg_x = self.left + (self.content_w - dw) / 2.0;
+        let svg_y = self.top + self.cy;
+        let page = self.pages.last_mut().expect("at least one page");
+        page.svgs.push(PlacedSvg {
+            tree,
+            x: svg_x,
+            y: svg_y,
+            w: dw,
+            h: dh,
+        });
+        self.cy += dh + SPACE_AROUND_SVG;
+        self.at_page_top = false;
+        Some((svg_x, svg_y, scale))
+    }
+
+    /// Embed, size, paginate, and centre a raster image. Natural size is the pixel
+    /// size at 96 dpi unless an explicit display width/height is given.
+    fn place_image(&mut self, bytes: &[u8], disp_w: Option<f32>, disp_h: Option<f32>) {
+        let Some(image) = build_image(bytes) else {
+            return;
+        };
+        let (pw, ph) = image.size();
+        if pw == 0 || ph == 0 {
+            return;
+        }
+        let aspect = ph as f32 / pw as f32;
+        // px → pt at 96 dpi.
+        let natural_w = pw as f32 * 0.75;
+        let mut w = disp_w.unwrap_or(natural_w).min(self.content_w);
+        let mut h = disp_h.unwrap_or(w * aspect);
+        if h > self.content_h {
+            let s = self.content_h / h;
+            w *= s;
+            h *= s;
         }
 
-        let (runs, size, line_height, space_before, space_after) = match block {
-            BlockNode::Heading { level, runs } => (
-                runs,
-                heading_size(*level),
-                HEADING_LINE_HEIGHT,
-                SPACE_BEFORE_HEADING,
-                SPACE_AFTER_HEADING,
-            ),
-            BlockNode::Paragraph { runs } => (
-                runs,
+        self.gap_before();
+        self.break_before(h);
+        let page = self.pages.last_mut().expect("at least one page");
+        page.images.push(PlacedImage {
+            image,
+            x: self.left + (self.content_w - w) / 2.0,
+            y: self.top + self.cy,
+            w,
+            h,
+        });
+        self.cy += h + SPACE_AROUND_SVG;
+        self.at_page_top = false;
+    }
+
+    /// Place a code block: an inset background box with syntax-coloured monospace
+    /// text, splitting across pages at line boundaries (a fresh box per page).
+    fn place_code(&mut self, lines: &[Vec<CodeSpan>]) {
+        let size = CODE_SIZE;
+        let lh = size * CODE_LINE_HEIGHT;
+        let pad = CODE_PAD;
+
+        self.gap_before();
+
+        let mut i = 0;
+        while i < lines.len() {
+            self.break_before(pad + lh);
+            let seg_page = self.pages.len() - 1;
+            let seg_top = self.top + self.cy;
+            self.cy += pad;
+            // Always take at least one line at the top of a page — a single line
+            // taller than the page overflows rather than loops (mirrors the
+            // paragraph break rule; without this, a content box shorter than one
+            // padded code line would push blank self.pages forever).
+            while i < lines.len() && (self.at_page_top || self.cy + lh + pad <= self.content_h) {
+                let page = self.pages.last_mut().expect("at least one page");
+                draw_code_line(
+                    page,
+                    self.book,
+                    &lines[i],
+                    self.left + pad,
+                    self.top + self.cy,
+                    size,
+                );
+                self.cy += lh;
+                self.at_page_top = false;
+                i += 1;
+            }
+            self.cy += pad;
+            let seg_h = (self.top + self.cy) - seg_top;
+            self.pages[seg_page].rects.push(RectFill {
+                x: self.left,
+                y: seg_top,
+                w: self.content_w,
+                h: seg_h,
+                color: CODE_BG,
+            });
+            if i < lines.len() {
+                self.new_page();
+            }
+        }
+        self.cy += SPACE_AROUND_SVG;
+    }
+
+    /// Place a flattened list: each line indented by its depth, with a marker on
+    /// the first wrapped line and inline content (links included) following.
+    fn place_list(&mut self, lines: &[ListLine]) {
+        const INDENT: f32 = 16.0;
+        const MARKER_GAP: f32 = 18.0;
+        const ITEM_SPACE: f32 = 2.0;
+
+        self.gap_before();
+
+        for line in lines {
+            let indent = f32::from(line.depth) * INDENT;
+            let marker = self
+                .book
+                .shape_label(&line.marker, TextStyle::body(), BODY_SIZE);
+            // Reserve at least MARKER_GAP, but more when the marker (e.g. "2.1.")
+            // is wider, so the text never collides with it.
+            let gap = (marker.width + 5.0).max(MARKER_GAP);
+            let text_x = self.left + indent + gap;
+            let text_w = (self.content_w - indent - gap).max(40.0);
+            let shaped = self.book.shape_paragraph(
+                &line.runs,
+                text_w,
                 BODY_SIZE,
                 BODY_LINE_HEIGHT,
-                0.0,
-                SPACE_AFTER_PARAGRAPH,
-            ),
-            BlockNode::Svg { .. }
-            | BlockNode::Diagram { .. }
-            | BlockNode::Code { .. }
-            | BlockNode::List { .. }
-            | BlockNode::Table { .. }
-            | BlockNode::Toc { .. }
-            | BlockNode::Callout { .. }
-            | BlockNode::Image { .. } => unreachable!("handled above"),
-        };
+                self.embedder,
+            );
+            let mut placed = vec![false; shaped.objects.len()];
 
-        if !*at_page_top {
-            *cy += space_before;
-        }
-
-        let shaped = book.shape_paragraph(runs, content_w, size, line_height, embedder);
-        let mut placed = vec![false; shaped.objects.len()];
-        for line in &shaped.lines {
-            // Break before a line that would overflow — unless the page is empty
-            // (a single oversized line overflows rather than loops).
-            if *cy + line.height > content_h && !*at_page_top {
-                pages.push(LaidOutPage::default());
-                *cy = 0.0;
+            for (li, wl) in shaped.lines.iter().enumerate() {
+                self.break_before(wl.height);
+                let baseline = self.top + self.cy + wl.ascent;
+                let page = self.pages.last_mut().expect("at least one page");
+                if li == 0 {
+                    for g in &marker.glyphs {
+                        page.glyphs.push(PlacedGlyph {
+                            font: g.font.clone(),
+                            glyph_id: g.glyph_id,
+                            x: self.left + indent + g.x,
+                            y: baseline + g.dy,
+                            size: BODY_SIZE,
+                            color: TEXT_COLOR,
+                            cluster: g.cluster.clone(),
+                        });
+                    }
+                }
+                place_line(
+                    page,
+                    &wl.glyphs,
+                    &shaped.hrefs,
+                    &shaped.objects,
+                    &mut placed,
+                    text_x,
+                    baseline,
+                    BODY_SIZE,
+                );
+                self.cy += wl.height;
+                self.at_page_top = false;
             }
-            let baseline = top + *cy + line.ascent;
-            let page = pages.last_mut().expect("at least one page");
+            self.cy += ITEM_SPACE;
+        }
+        self.cy += SPACE_AROUND_SVG;
+    }
+
+    /// Place a callout: a tinted box with a coloured left border, a bold
+    /// accent-coloured heading, and body text. Rendered as a single unit (taller
+    /// than a page overflows rather than splitting).
+    fn place_callout(
+        &mut self,
+        accent: (u8, u8, u8),
+        icon: Option<&str>,
+        heading: &[crate::pdf::ir::InlineRun],
+        body: &[crate::pdf::ir::InlineRun],
+    ) {
+        const BORDER_W: f32 = 4.0;
+        const PAD: f32 = 8.0;
+        const GAP: f32 = 3.0;
+        const BG: (u8, u8, u8) = (247, 247, 248);
+        /// The glyph beside the heading, sized like the web's `1.15em`.
+        const ICON: f32 = BODY_SIZE * 1.15;
+        /// Space between that glyph and the heading text.
+        const ICON_GAP: f32 = 4.0;
+
+        self.gap_before();
+        let inner_x = self.left + BORDER_W + PAD;
+        let inner_w = (self.content_w - BORDER_W - 2.0 * PAD).max(40.0);
+        // The glyph sits on the heading line and indents only that line, the
+        // way `.callout-heading` lays it out on the web. A glyph that fails to
+        // parse is dropped rather than reserving empty space.
+        let icon_tree = icon
+            .and_then(|svg| self.embedder.embed(svg))
+            .map(|(tree, _)| tree);
+        let head_indent = if icon_tree.is_some() {
+            ICON + ICON_GAP
+        } else {
+            0.0
+        };
+        let head = self.book.shape_paragraph(
+            heading,
+            (inner_w - head_indent).max(20.0),
+            BODY_SIZE,
+            BODY_LINE_HEIGHT,
+            self.embedder,
+        );
+        let bod =
+            self.book
+                .shape_paragraph(body, inner_w, BODY_SIZE, BODY_LINE_HEIGHT, self.embedder);
+        let mut placed = vec![false; bod.objects.len()];
+        let head_h: f32 = head.lines.iter().map(|l| l.height).sum();
+        let bod_h: f32 = bod.lines.iter().map(|l| l.height).sum();
+        let gap = if head_h > 0.0 && bod_h > 0.0 {
+            GAP
+        } else {
+            0.0
+        };
+        let box_h = PAD + head_h + gap + bod_h + PAD;
+
+        self.break_before(box_h);
+        let box_top = self.top + self.cy;
+        let page = self.pages.last_mut().expect("at least one page");
+        page.rects.push(RectFill {
+            x: self.left,
+            y: box_top,
+            w: self.content_w,
+            h: box_h,
+            color: BG,
+        });
+        page.rects.push(RectFill {
+            x: self.left,
+            y: box_top,
+            w: BORDER_W,
+            h: box_h,
+            color: accent,
+        });
+
+        let mut yy = PAD;
+        // The glyph is centred on the first heading line, so it reads as part
+        // of the heading rather than floating above it.
+        if let Some(tree) = icon_tree {
+            let line_h = head.lines.first().map_or(ICON, |l| l.height);
+            page.svgs.push(PlacedSvg {
+                tree,
+                x: inner_x,
+                y: box_top + yy + (line_h - ICON) / 2.0,
+                w: ICON,
+                h: ICON,
+            });
+        }
+        for wl in &head.lines {
+            let baseline = box_top + yy + wl.ascent;
+            for g in &wl.glyphs {
+                page.glyphs.push(PlacedGlyph {
+                    font: g.font.clone(),
+                    glyph_id: g.glyph_id,
+                    x: inner_x + head_indent + g.x,
+                    y: baseline + g.dy,
+                    size: BODY_SIZE,
+                    color: accent,
+                    cluster: g.cluster.clone(),
+                });
+            }
+            yy += wl.height;
+        }
+        yy += gap;
+        for wl in &bod.lines {
+            let baseline = box_top + yy + wl.ascent;
             place_line(
                 page,
-                &line.glyphs,
-                &shaped.hrefs,
-                &shaped.objects,
+                &wl.glyphs,
+                &bod.hrefs,
+                &bod.objects,
                 &mut placed,
-                left,
+                inner_x,
                 baseline,
-                size,
+                BODY_SIZE,
             );
-            *cy += line.height;
-            *at_page_top = false;
+            yy += wl.height;
         }
 
-        *cy += space_after;
+        self.cy += box_h + SPACE_AROUND_SVG;
+        self.at_page_top = false;
     }
-}
 
-/// Place a diagram and overlay its cards: embed the SVG (which draws the card
-/// boxes), map each card's viewBox rect to the SVG's PDF placement, and lay the
-/// card body out natively in card-local coordinates for the paint pass to scale
-/// + clip into the box.
-#[allow(clippy::too_many_arguments)]
-fn place_diagram(
-    svg: &str,
-    viewbox: (f32, f32, f32, f32),
-    cards: &[CardSpec],
-    book: &mut FontBook,
-    embedder: &SvgEmbedder,
-    pages: &mut Vec<LaidOutPage>,
-    cy: &mut f32,
-    at_page_top: &mut bool,
-    left: f32,
-    top: f32,
-    content_w: f32,
-    content_h: f32,
-) {
-    let Some((px, py, scale)) = place_svg(
-        svg,
-        embedder,
-        pages,
-        cy,
-        at_page_top,
-        left,
-        top,
-        content_w,
-        content_h,
-    ) else {
-        return;
-    };
-    const CARD_PAD: f32 = 6.0;
-    let (min_x, min_y, _, _) = viewbox;
-    for card in cards {
-        let (cx, cyv, cw, ch) = card.rect;
-        let card_x = px + (cx - min_x) * scale;
-        let card_y = py + (cyv - min_y) * scale;
-        // Lay the body out at full size into a card-local box; paint scales it.
-        let mut sub = vec![LaidOutPage::default()];
-        let mut scy = 0.0_f32;
-        let mut stop = true;
-        place_blocks(
-            &card.body,
-            book,
-            embedder,
-            &mut sub,
-            &mut scy,
-            &mut stop,
-            CARD_PAD,
-            CARD_PAD,
-            (cw - 2.0 * CARD_PAD).max(1.0),
-            f32::MAX,
-        );
-        let content = sub.into_iter().next().unwrap_or_default();
-        pages
-            .last_mut()
-            .expect("at least one page")
-            .card_overlays
-            .push(CardOverlay {
-                content,
-                x: card_x,
-                y: card_y,
-                scale,
-                w: cw,
-                h: ch,
+    /// Place a table: equal-width columns, an optional shaded header row, and a
+    /// hairline rule under each row. Rows paginate (a row that won't fit starts a
+    /// new page; the header is not repeated).
+    fn place_table(&mut self, header: &[Cell], rows: &[Row]) {
+        let cols = header
+            .len()
+            .max(rows.iter().map(Vec::len).max().unwrap_or(0))
+            .max(1);
+        let col_w = self.content_w / cols as f32;
+
+        self.gap_before();
+        if !header.is_empty() {
+            self.draw_table_row(header, true, cols, col_w);
+        }
+        for row in rows {
+            self.draw_table_row(row, false, cols, col_w);
+        }
+        self.cy += SPACE_AROUND_SVG;
+    }
+
+    /// Lay out one table row, returning the height it consumed.
+    fn draw_table_row(&mut self, cells: &[Cell], is_header: bool, cols: usize, col_w: f32) {
+        let empty: Cell = Vec::new();
+        let mut paras = Vec::with_capacity(cols);
+        let mut tallest = 0.0_f32;
+        for c in 0..cols {
+            let runs = cells.get(c).unwrap_or(&empty);
+            let para = self.book.shape_paragraph(
+                runs,
+                col_w - 2.0 * TABLE_PAD,
+                TABLE_SIZE,
+                TABLE_LINE_HEIGHT,
+                self.embedder,
+            );
+            let h: f32 = para.lines.iter().map(|l| l.height).sum();
+            tallest = tallest.max(h);
+            paras.push(para);
+        }
+        let row_h = tallest + 2.0 * TABLE_PAD;
+
+        self.break_before(row_h);
+        let row_top = self.top + self.cy;
+        let page = self.pages.last_mut().expect("at least one page");
+        if is_header {
+            page.rects.push(RectFill {
+                x: self.left,
+                y: row_top,
+                w: self.content_w,
+                h: row_h,
+                color: TABLE_HEADER_BG,
             });
+        }
+        for (c, para) in paras.iter().enumerate() {
+            let cx = self.left + c as f32 * col_w + TABLE_PAD;
+            let mut yy = TABLE_PAD;
+            let mut placed = vec![false; para.objects.len()];
+            for wl in &para.lines {
+                let baseline = row_top + yy + wl.ascent;
+                place_line(
+                    page,
+                    &wl.glyphs,
+                    &para.hrefs,
+                    &para.objects,
+                    &mut placed,
+                    cx,
+                    baseline,
+                    TABLE_SIZE,
+                );
+                yy += wl.height;
+            }
+        }
+        page.rects.push(RectFill {
+            x: self.left,
+            y: row_top + row_h - 0.6,
+            w: self.content_w,
+            h: 0.6,
+            color: TABLE_BORDER,
+        });
+        self.cy += row_h;
+        self.at_page_top = false;
     }
-}
 
-/// Embed, scale-to-fit, paginate, and centre one SVG block. Returns the
-/// placement `(page_x, page_y, scale)` (top-left + viewBox→points scale) so a
-/// caller can map the SVG's internal coordinates onto the page (card overlays).
-#[allow(clippy::too_many_arguments)]
-fn place_svg(
-    svg: &str,
-    embedder: &SvgEmbedder,
-    pages: &mut Vec<LaidOutPage>,
-    cy: &mut f32,
-    at_page_top: &mut bool,
-    left: f32,
-    top: f32,
-    content_w: f32,
-    content_h: f32,
-) -> Option<(f32, f32, f32)> {
-    let (tree, (tw, th)) = embedder.embed(svg)?;
-    if tw <= 0.0 || th <= 0.0 {
-        return None;
-    }
-    // Fit the content width (never upscale), then a full page if still too tall.
-    let mut scale = (content_w / tw).min(1.0);
-    if th * scale > content_h {
-        scale = content_h / th;
-    }
-    let dw = tw * scale;
-    let dh = th * scale;
+    /// Place a printed table-of-contents: one line per entry — an indented title,
+    /// right-aligned page number, and leader dots filling the gap — with the whole
+    /// row a clickable jump to the named page. Entries are single-line; the list
+    /// paginates per row.
+    fn place_toc(&mut self, entries: &[TocLine]) {
+        const INDENT: f32 = 16.0;
+        const GAP: f32 = 4.0;
+        const ENTRY_SPACE: f32 = 4.0;
+        let lh = BODY_SIZE * BODY_LINE_HEIGHT;
+        let dot_w = self
+            .book
+            .shape_label(".", TextStyle::body(), BODY_SIZE)
+            .width
+            .max(1.0);
 
-    if !*at_page_top {
-        *cy += SPACE_AROUND_SVG;
+        self.gap_before();
+
+        for entry in entries {
+            self.break_before(lh);
+            let indent = f32::from(entry.depth) * INDENT;
+            // Chapters (depth 0) are bold; nested entries regular — echoes the
+            // weight the HTML self.book sidebar gives self.top-level chapters.
+            let title_style = TextStyle {
+                bold: entry.depth == 0,
+                ..TextStyle::body()
+            };
+            let title = self.book.shape_label(&entry.title, title_style, BODY_SIZE);
+            let number = self
+                .book
+                .shape_label(&entry.number, TextStyle::body(), BODY_SIZE);
+
+            let baseline = self.top + self.cy + title.ascent;
+            let title_x = self.left + indent;
+            let number_x = self.left + self.content_w - number.width;
+
+            // Shape the leader dots (right-aligned against the number) before
+            // borrowing the page, so the page borrow doesn't overlap `self.book`.
+            let dots = if entry.number.is_empty() {
+                None
+            } else {
+                let dots_start = title_x + title.width + GAP;
+                let dots_end = number_x - GAP;
+                let count = if dots_end > dots_start {
+                    ((dots_end - dots_start) / dot_w).floor() as i32
+                } else {
+                    0
+                };
+                (count > 0).then(|| {
+                    let shaped = self.book.shape_label(
+                        &".".repeat(count as usize),
+                        TextStyle::body(),
+                        BODY_SIZE,
+                    );
+                    let x = dots_end - shaped.width;
+                    (shaped, x)
+                })
+            };
+
+            let page = self.pages.last_mut().expect("at least one page");
+            let push_run =
+                |page: &mut LaidOutPage, line: &ShapedLine, x0: f32, color: (u8, u8, u8)| {
+                    for g in &line.glyphs {
+                        page.glyphs.push(PlacedGlyph {
+                            font: g.font.clone(),
+                            glyph_id: g.glyph_id,
+                            x: x0 + g.x,
+                            y: baseline + g.dy,
+                            size: BODY_SIZE,
+                            color,
+                            cluster: g.cluster.clone(),
+                        });
+                    }
+                };
+            push_run(page, &title, title_x, TEXT_COLOR);
+            if !entry.number.is_empty() {
+                push_run(page, &number, number_x, TEXT_COLOR);
+                if let Some((shaped, x)) = &dots {
+                    push_run(page, shaped, *x, TOC_DOT_COLOR);
+                }
+            }
+            // The whole row jumps to the page (internal `<page>.html` → destination).
+            if let Some(name) = &entry.page {
+                page.links.push(LinkBox {
+                    x: title_x,
+                    y: baseline - title.ascent,
+                    w: self.content_w - indent,
+                    h: lh,
+                    href: format!("{name}.html"),
+                });
+            }
+            self.cy += lh + ENTRY_SPACE;
+            self.at_page_top = false;
+        }
+        self.cy += SPACE_AROUND_SVG;
     }
-    if *cy + dh > content_h && !*at_page_top {
-        pages.push(LaidOutPage::default());
-        *cy = 0.0;
-    }
-    let svg_x = left + (content_w - dw) / 2.0;
-    let svg_y = top + *cy;
-    let page = pages.last_mut().expect("at least one page");
-    page.svgs.push(PlacedSvg {
-        tree,
-        x: svg_x,
-        y: svg_y,
-        w: dw,
-        h: dh,
-    });
-    *cy += dh + SPACE_AROUND_SVG;
-    *at_page_top = false;
-    Some((svg_x, svg_y, scale))
 }
 
 /// Decode raster bytes into a krilla image by sniffing the magic bytes.
@@ -557,119 +892,6 @@ fn build_image(bytes: &[u8]) -> Option<krilla::image::Image> {
     } else {
         None
     }
-}
-
-/// Embed, size, paginate, and centre a raster image. Natural size is the pixel
-/// size at 96 dpi unless an explicit display width/height is given.
-#[allow(clippy::too_many_arguments)]
-fn place_image(
-    bytes: &[u8],
-    disp_w: Option<f32>,
-    disp_h: Option<f32>,
-    pages: &mut Vec<LaidOutPage>,
-    cy: &mut f32,
-    at_page_top: &mut bool,
-    left: f32,
-    top: f32,
-    content_w: f32,
-    content_h: f32,
-) {
-    let Some(image) = build_image(bytes) else {
-        return;
-    };
-    let (pw, ph) = image.size();
-    if pw == 0 || ph == 0 {
-        return;
-    }
-    let aspect = ph as f32 / pw as f32;
-    // px → pt at 96 dpi.
-    let natural_w = pw as f32 * 0.75;
-    let mut w = disp_w.unwrap_or(natural_w).min(content_w);
-    let mut h = disp_h.unwrap_or(w * aspect);
-    if h > content_h {
-        let s = content_h / h;
-        w *= s;
-        h *= s;
-    }
-
-    if !*at_page_top {
-        *cy += SPACE_AROUND_SVG;
-    }
-    if *cy + h > content_h && !*at_page_top {
-        pages.push(LaidOutPage::default());
-        *cy = 0.0;
-    }
-    let page = pages.last_mut().expect("at least one page");
-    page.images.push(PlacedImage {
-        image,
-        x: left + (content_w - w) / 2.0,
-        y: top + *cy,
-        w,
-        h,
-    });
-    *cy += h + SPACE_AROUND_SVG;
-    *at_page_top = false;
-}
-
-/// Place a code block: an inset background box with syntax-coloured monospace
-/// text, splitting across pages at line boundaries (a fresh box per page).
-#[allow(clippy::too_many_arguments)]
-fn place_code(
-    lines: &[Vec<CodeSpan>],
-    book: &mut FontBook,
-    pages: &mut Vec<LaidOutPage>,
-    cy: &mut f32,
-    at_page_top: &mut bool,
-    left: f32,
-    top: f32,
-    content_w: f32,
-    content_h: f32,
-) {
-    let size = CODE_SIZE;
-    let lh = size * CODE_LINE_HEIGHT;
-    let pad = CODE_PAD;
-
-    if !*at_page_top {
-        *cy += SPACE_AROUND_SVG;
-    }
-
-    let mut i = 0;
-    while i < lines.len() {
-        if *cy + pad + lh > content_h && !*at_page_top {
-            pages.push(LaidOutPage::default());
-            *cy = 0.0;
-            *at_page_top = true;
-        }
-        let seg_page = pages.len() - 1;
-        let seg_top = top + *cy;
-        *cy += pad;
-        // Always take at least one line at the top of a page — a single line
-        // taller than the page overflows rather than loops (mirrors the
-        // paragraph break rule; without this, a content box shorter than one
-        // padded code line would push blank pages forever).
-        while i < lines.len() && (*at_page_top || *cy + lh + pad <= content_h) {
-            let page = pages.last_mut().expect("at least one page");
-            draw_code_line(page, book, &lines[i], left + pad, top + *cy, size);
-            *cy += lh;
-            *at_page_top = false;
-            i += 1;
-        }
-        *cy += pad;
-        let seg_h = (top + *cy) - seg_top;
-        pages[seg_page].rects.push(RectFill {
-            x: left,
-            y: seg_top,
-            w: content_w,
-            h: seg_h,
-            color: CODE_BG,
-        });
-        if i < lines.len() {
-            pages.push(LaidOutPage::default());
-            *cy = 0.0;
-            *at_page_top = true;
-        }
-    }
-    *cy += SPACE_AROUND_SVG;
 }
 
 /// Draw one code line's coloured spans left-to-right in monospace.
@@ -703,210 +925,6 @@ fn draw_code_line(
     }
 }
 
-/// Place a flattened list: each line indented by its depth, with a marker on
-/// the first wrapped line and inline content (links included) following.
-#[allow(clippy::too_many_arguments)]
-fn place_list(
-    lines: &[ListLine],
-    book: &mut FontBook,
-    embedder: &SvgEmbedder,
-    pages: &mut Vec<LaidOutPage>,
-    cy: &mut f32,
-    at_page_top: &mut bool,
-    left: f32,
-    top: f32,
-    content_w: f32,
-    content_h: f32,
-) {
-    const INDENT: f32 = 16.0;
-    const MARKER_GAP: f32 = 18.0;
-    const ITEM_SPACE: f32 = 2.0;
-
-    if !*at_page_top {
-        *cy += SPACE_AROUND_SVG;
-    }
-
-    for line in lines {
-        let indent = f32::from(line.depth) * INDENT;
-        let marker = book.shape_label(&line.marker, TextStyle::body(), BODY_SIZE);
-        // Reserve at least MARKER_GAP, but more when the marker (e.g. "2.1.")
-        // is wider, so the text never collides with it.
-        let gap = (marker.width + 5.0).max(MARKER_GAP);
-        let text_x = left + indent + gap;
-        let text_w = (content_w - indent - gap).max(40.0);
-        let shaped =
-            book.shape_paragraph(&line.runs, text_w, BODY_SIZE, BODY_LINE_HEIGHT, embedder);
-        let mut placed = vec![false; shaped.objects.len()];
-
-        for (li, wl) in shaped.lines.iter().enumerate() {
-            if *cy + wl.height > content_h && !*at_page_top {
-                pages.push(LaidOutPage::default());
-                *cy = 0.0;
-            }
-            let baseline = top + *cy + wl.ascent;
-            let page = pages.last_mut().expect("at least one page");
-            if li == 0 {
-                for g in &marker.glyphs {
-                    page.glyphs.push(PlacedGlyph {
-                        font: g.font.clone(),
-                        glyph_id: g.glyph_id,
-                        x: left + indent + g.x,
-                        y: baseline + g.dy,
-                        size: BODY_SIZE,
-                        color: TEXT_COLOR,
-                        cluster: g.cluster.clone(),
-                    });
-                }
-            }
-            place_line(
-                page,
-                &wl.glyphs,
-                &shaped.hrefs,
-                &shaped.objects,
-                &mut placed,
-                text_x,
-                baseline,
-                BODY_SIZE,
-            );
-            *cy += wl.height;
-            *at_page_top = false;
-        }
-        *cy += ITEM_SPACE;
-    }
-    *cy += SPACE_AROUND_SVG;
-}
-
-/// Place a callout: a tinted box with a coloured left border, a bold
-/// accent-coloured heading, and body text. Rendered as a single unit (taller
-/// than a page overflows rather than splitting).
-#[allow(clippy::too_many_arguments)]
-fn place_callout(
-    accent: (u8, u8, u8),
-    icon: Option<&str>,
-    heading: &[crate::pdf::ir::InlineRun],
-    body: &[crate::pdf::ir::InlineRun],
-    book: &mut FontBook,
-    embedder: &SvgEmbedder,
-    pages: &mut Vec<LaidOutPage>,
-    cy: &mut f32,
-    at_page_top: &mut bool,
-    left: f32,
-    top: f32,
-    content_w: f32,
-    content_h: f32,
-) {
-    const BORDER_W: f32 = 4.0;
-    const PAD: f32 = 8.0;
-    const GAP: f32 = 3.0;
-    const BG: (u8, u8, u8) = (247, 247, 248);
-    /// The glyph beside the heading, sized like the web's `1.15em`.
-    const ICON: f32 = BODY_SIZE * 1.15;
-    /// Space between that glyph and the heading text.
-    const ICON_GAP: f32 = 4.0;
-
-    if !*at_page_top {
-        *cy += SPACE_AROUND_SVG;
-    }
-    let inner_x = left + BORDER_W + PAD;
-    let inner_w = (content_w - BORDER_W - 2.0 * PAD).max(40.0);
-    // The glyph sits on the heading line and indents only that line, the
-    // way `.callout-heading` lays it out on the web. A glyph that fails to
-    // parse is dropped rather than reserving empty space.
-    let icon_tree = icon
-        .and_then(|svg| embedder.embed(svg))
-        .map(|(tree, _)| tree);
-    let head_indent = if icon_tree.is_some() {
-        ICON + ICON_GAP
-    } else {
-        0.0
-    };
-    let head = book.shape_paragraph(
-        heading,
-        (inner_w - head_indent).max(20.0),
-        BODY_SIZE,
-        BODY_LINE_HEIGHT,
-        embedder,
-    );
-    let bod = book.shape_paragraph(body, inner_w, BODY_SIZE, BODY_LINE_HEIGHT, embedder);
-    let mut placed = vec![false; bod.objects.len()];
-    let head_h: f32 = head.lines.iter().map(|l| l.height).sum();
-    let bod_h: f32 = bod.lines.iter().map(|l| l.height).sum();
-    let gap = if head_h > 0.0 && bod_h > 0.0 {
-        GAP
-    } else {
-        0.0
-    };
-    let box_h = PAD + head_h + gap + bod_h + PAD;
-
-    if *cy + box_h > content_h && !*at_page_top {
-        pages.push(LaidOutPage::default());
-        *cy = 0.0;
-    }
-    let box_top = top + *cy;
-    let page = pages.last_mut().expect("at least one page");
-    page.rects.push(RectFill {
-        x: left,
-        y: box_top,
-        w: content_w,
-        h: box_h,
-        color: BG,
-    });
-    page.rects.push(RectFill {
-        x: left,
-        y: box_top,
-        w: BORDER_W,
-        h: box_h,
-        color: accent,
-    });
-
-    let mut yy = PAD;
-    // The glyph is centred on the first heading line, so it reads as part
-    // of the heading rather than floating above it.
-    if let Some(tree) = icon_tree {
-        let line_h = head.lines.first().map_or(ICON, |l| l.height);
-        page.svgs.push(PlacedSvg {
-            tree,
-            x: inner_x,
-            y: box_top + yy + (line_h - ICON) / 2.0,
-            w: ICON,
-            h: ICON,
-        });
-    }
-    for wl in &head.lines {
-        let baseline = box_top + yy + wl.ascent;
-        for g in &wl.glyphs {
-            page.glyphs.push(PlacedGlyph {
-                font: g.font.clone(),
-                glyph_id: g.glyph_id,
-                x: inner_x + head_indent + g.x,
-                y: baseline + g.dy,
-                size: BODY_SIZE,
-                color: accent,
-                cluster: g.cluster.clone(),
-            });
-        }
-        yy += wl.height;
-    }
-    yy += gap;
-    for wl in &bod.lines {
-        let baseline = box_top + yy + wl.ascent;
-        place_line(
-            page,
-            &wl.glyphs,
-            &bod.hrefs,
-            &bod.objects,
-            &mut placed,
-            inner_x,
-            baseline,
-            BODY_SIZE,
-        );
-        yy += wl.height;
-    }
-
-    *cy += box_h + SPACE_AROUND_SVG;
-    *at_page_top = false;
-}
-
 /// Table text size in points.
 const TABLE_SIZE: f32 = 10.0;
 /// Table line advance.
@@ -918,256 +936,8 @@ const TABLE_BORDER: (u8, u8, u8) = (205, 205, 210);
 /// Header row background, as RGB.
 const TABLE_HEADER_BG: (u8, u8, u8) = (238, 238, 241);
 
-/// Place a table: equal-width columns, an optional shaded header row, and a
-/// hairline rule under each row. Rows paginate (a row that won't fit starts a
-/// new page; the header is not repeated).
-#[allow(clippy::too_many_arguments)]
-fn place_table(
-    header: &[Cell],
-    rows: &[Row],
-    book: &mut FontBook,
-    embedder: &SvgEmbedder,
-    pages: &mut Vec<LaidOutPage>,
-    cy: &mut f32,
-    at_page_top: &mut bool,
-    left: f32,
-    top: f32,
-    content_w: f32,
-    content_h: f32,
-) {
-    let cols = header
-        .len()
-        .max(rows.iter().map(Vec::len).max().unwrap_or(0))
-        .max(1);
-    let col_w = content_w / cols as f32;
-
-    if !*at_page_top {
-        *cy += SPACE_AROUND_SVG;
-    }
-    if !header.is_empty() {
-        draw_table_row(
-            header,
-            true,
-            cols,
-            col_w,
-            book,
-            embedder,
-            pages,
-            cy,
-            at_page_top,
-            left,
-            top,
-            content_w,
-            content_h,
-        );
-    }
-    for row in rows {
-        draw_table_row(
-            row,
-            false,
-            cols,
-            col_w,
-            book,
-            embedder,
-            pages,
-            cy,
-            at_page_top,
-            left,
-            top,
-            content_w,
-            content_h,
-        );
-    }
-    *cy += SPACE_AROUND_SVG;
-}
-
-#[allow(clippy::too_many_arguments)]
-/// Lay out one table row, returning the height it consumed.
-fn draw_table_row(
-    cells: &[Cell],
-    is_header: bool,
-    cols: usize,
-    col_w: f32,
-    book: &mut FontBook,
-    embedder: &SvgEmbedder,
-    pages: &mut Vec<LaidOutPage>,
-    cy: &mut f32,
-    at_page_top: &mut bool,
-    left: f32,
-    top: f32,
-    content_w: f32,
-    content_h: f32,
-) {
-    let empty: Cell = Vec::new();
-    let mut paras = Vec::with_capacity(cols);
-    let mut tallest = 0.0_f32;
-    for c in 0..cols {
-        let runs = cells.get(c).unwrap_or(&empty);
-        let para = book.shape_paragraph(
-            runs,
-            col_w - 2.0 * TABLE_PAD,
-            TABLE_SIZE,
-            TABLE_LINE_HEIGHT,
-            embedder,
-        );
-        let h: f32 = para.lines.iter().map(|l| l.height).sum();
-        tallest = tallest.max(h);
-        paras.push(para);
-    }
-    let row_h = tallest + 2.0 * TABLE_PAD;
-
-    if *cy + row_h > content_h && !*at_page_top {
-        pages.push(LaidOutPage::default());
-        *cy = 0.0;
-    }
-    let row_top = top + *cy;
-    let page = pages.last_mut().expect("at least one page");
-    if is_header {
-        page.rects.push(RectFill {
-            x: left,
-            y: row_top,
-            w: content_w,
-            h: row_h,
-            color: TABLE_HEADER_BG,
-        });
-    }
-    for (c, para) in paras.iter().enumerate() {
-        let cx = left + c as f32 * col_w + TABLE_PAD;
-        let mut yy = TABLE_PAD;
-        let mut placed = vec![false; para.objects.len()];
-        for wl in &para.lines {
-            let baseline = row_top + yy + wl.ascent;
-            place_line(
-                page,
-                &wl.glyphs,
-                &para.hrefs,
-                &para.objects,
-                &mut placed,
-                cx,
-                baseline,
-                TABLE_SIZE,
-            );
-            yy += wl.height;
-        }
-    }
-    page.rects.push(RectFill {
-        x: left,
-        y: row_top + row_h - 0.6,
-        w: content_w,
-        h: 0.6,
-        color: TABLE_BORDER,
-    });
-    *cy += row_h;
-    *at_page_top = false;
-}
-
 /// Muted leader-dot colour for the contents page.
 const TOC_DOT_COLOR: (u8, u8, u8) = (140, 140, 150);
-
-/// Place a printed table-of-contents: one line per entry — an indented title,
-/// right-aligned page number, and leader dots filling the gap — with the whole
-/// row a clickable jump to the named page. Entries are single-line; the list
-/// paginates per row.
-#[allow(clippy::too_many_arguments)]
-fn place_toc(
-    entries: &[TocLine],
-    book: &mut FontBook,
-    pages: &mut Vec<LaidOutPage>,
-    cy: &mut f32,
-    at_page_top: &mut bool,
-    left: f32,
-    top: f32,
-    content_w: f32,
-    content_h: f32,
-) {
-    const INDENT: f32 = 16.0;
-    const GAP: f32 = 4.0;
-    const ENTRY_SPACE: f32 = 4.0;
-    let lh = BODY_SIZE * BODY_LINE_HEIGHT;
-    let dot_w = book
-        .shape_label(".", TextStyle::body(), BODY_SIZE)
-        .width
-        .max(1.0);
-
-    if !*at_page_top {
-        *cy += SPACE_AROUND_SVG;
-    }
-
-    for entry in entries {
-        if *cy + lh > content_h && !*at_page_top {
-            pages.push(LaidOutPage::default());
-            *cy = 0.0;
-        }
-        let indent = f32::from(entry.depth) * INDENT;
-        // Chapters (depth 0) are bold; nested entries regular — echoes the
-        // weight the HTML book sidebar gives top-level chapters.
-        let title_style = TextStyle {
-            bold: entry.depth == 0,
-            ..TextStyle::body()
-        };
-        let title = book.shape_label(&entry.title, title_style, BODY_SIZE);
-        let number = book.shape_label(&entry.number, TextStyle::body(), BODY_SIZE);
-
-        let baseline = top + *cy + title.ascent;
-        let title_x = left + indent;
-        let number_x = left + content_w - number.width;
-
-        // Shape the leader dots (right-aligned against the number) before
-        // borrowing the page, so the page borrow doesn't overlap `book`.
-        let dots = if entry.number.is_empty() {
-            None
-        } else {
-            let dots_start = title_x + title.width + GAP;
-            let dots_end = number_x - GAP;
-            let count = if dots_end > dots_start {
-                ((dots_end - dots_start) / dot_w).floor() as i32
-            } else {
-                0
-            };
-            (count > 0).then(|| {
-                let shaped =
-                    book.shape_label(&".".repeat(count as usize), TextStyle::body(), BODY_SIZE);
-                let x = dots_end - shaped.width;
-                (shaped, x)
-            })
-        };
-
-        let page = pages.last_mut().expect("at least one page");
-        let push_run = |page: &mut LaidOutPage, line: &ShapedLine, x0: f32, color: (u8, u8, u8)| {
-            for g in &line.glyphs {
-                page.glyphs.push(PlacedGlyph {
-                    font: g.font.clone(),
-                    glyph_id: g.glyph_id,
-                    x: x0 + g.x,
-                    y: baseline + g.dy,
-                    size: BODY_SIZE,
-                    color,
-                    cluster: g.cluster.clone(),
-                });
-            }
-        };
-        push_run(page, &title, title_x, TEXT_COLOR);
-        if !entry.number.is_empty() {
-            push_run(page, &number, number_x, TEXT_COLOR);
-            if let Some((shaped, x)) = &dots {
-                push_run(page, shaped, *x, TOC_DOT_COLOR);
-            }
-        }
-        // The whole row jumps to the page (internal `<page>.html` → destination).
-        if let Some(name) = &entry.page {
-            page.links.push(LinkBox {
-                x: title_x,
-                y: baseline - title.ascent,
-                w: content_w - indent,
-                h: lh,
-                href: format!("{name}.html"),
-            });
-        }
-        *cy += lh + ENTRY_SPACE;
-        *at_page_top = false;
-    }
-    *cy += SPACE_AROUND_SVG;
-}
 
 /// Place one line's glyphs, colour links, overlay inline objects, and
 /// accumulate link rectangles by grouping runs of glyphs that share a link

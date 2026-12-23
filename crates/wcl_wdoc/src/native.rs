@@ -15,7 +15,7 @@
 //! 1. **[`NATIVE_DISPATCH`]** — the registry: every natively-rendered kind
 //!    with the backends whose dispatch handles it.
 //! 2. **[`native_errors`]** — the schema-time cross-check, reached through
-//!    [`crate::build::contract_errors`] by all three entry points. It
+//!    [`crate::build::check::contract_errors`] by all three entry points. It
 //!    reads both directions: a declared target with no Rust implementation,
 //!    and a Rust implementation no type declares, are equally errors — the
 //!    second is how the last stub `lower` got in.
@@ -516,7 +516,7 @@ mod tests {
     }
 
     fn assert_missing_stdlib(src: &str) {
-        let errs = crate::build::contract_errors(&open_raw(src));
+        let errs = crate::build::check::contract_errors(&open_raw(src));
         assert_eq!(errs.len(), 1, "{errs:#?}");
         assert!(
             errs[0].to_string().contains("import <wdoc.wcl>"),
@@ -549,7 +549,7 @@ mod tests {
     #[test]
     fn the_stdlib_declares_every_decorator_it_uses() {
         let doc = open_wdoc("");
-        let errs: Vec<_> = crate::build::schema_errors(&doc)
+        let errs: Vec<_> = crate::build::check::schema_errors(&doc)
             .into_iter()
             .filter(|error| {
                 matches!(
@@ -667,7 +667,7 @@ mod tests {
             loader,
         )
         .expect("open stdlib with one missing native declaration");
-        let errs: Vec<String> = crate::build::contract_errors(&doc)
+        let errs: Vec<String> = crate::build::check::contract_errors(&doc)
             .iter()
             .map(|r| r.to_string())
             .collect();

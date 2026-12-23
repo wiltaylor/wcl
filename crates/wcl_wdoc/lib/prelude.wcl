@@ -3,7 +3,7 @@
 // The public entry point is `wdoc.wcl`, which a user opts into with
 // `import <wdoc.wcl>`; that imports this file, which pulls in every part
 // of the schema. The parts are embedded in the binary and resolved
-// through the registry (see `crates/wcl_wdoc/src/build.rs`); the
+// through the registry (see `crates/wcl_wdoc/src/build/mod.rs`); the
 // angle-bracket paths are importer-relative, so `import <core.wcl>` here
 // resolves to `wdoc/core.wcl`.
 //
