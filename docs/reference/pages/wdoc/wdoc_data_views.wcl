@@ -519,6 +519,49 @@ WCL
 
   p "A repeater also composes with itself and with components in any order. A repeater inside a component body, a component instance inside a repeater body, a repeater inside a repeater: all ordinary. Diagram shapes are where that composition pays off most. See [Connections and routing](wdoc_diagram_connections) for a graph whose nodes and edges both come from one list."
 
+  h2 "Pages from pages"
+
+  p "The pages of a document are data too. `site_pages(:post)` answers one record for each `post` page, so a repeater can list them. Declare the page kind first, as [Page kinds of your own](wdoc_sites#page-kinds-of-your-own) shows. Then sort the list as you want it:"
+
+  code wcl {
+    source = <<'WCL'
+let posts = reverse(sort_by(site_pages(:post), fn(p: PageRef) -> utf8 p.data.date))
+
+page index {
+  h1 "All posts"
+  wdoc_repeater { each = posts  as = :p
+    p $"${p.data.date} [${p.title}](${p.name})"
+  }
+}
+WCL
+  }
+
+  p "Each record is a `PageRef`. `name` is the target of a link, `title` is the text for it, and `data` is the page block with the fields of its type. WCL has no date type. Write a date as `2026-01-02`, and the text sorts in date order."
+
+  p "`page_terms` groups the pages by a list that each page carries, such as its tags. It answers one record for each term, with the term's `name` and its `pages`. A repeater at the document root then makes one page for each tag:"
+
+  code wcl {
+    source = <<'WCL'
+wdoc_repeater {
+  each = page_terms(posts, fn(p: PageRef) -> list<utf8> p.data.tags)
+  as   = :t
+  page $"tags/${t.name}" {
+    h1 $"Posts about ${t.name}"
+    wdoc_repeater { each = t.pages  as = :p
+      p $"[${p.title}](${p.name})"
+    }
+  }
+}
+WCL
+  }
+
+  p "A tag becomes part of a page name here, so it must follow the rules of a [route](wdoc_sites#page-names-are-routes)."
+
+  callout "Only the pages you wrote" {
+    kind = :note
+    body  = "`site_pages` lists the pages written in the document, and not the pages a repeater generates. The tag pages above are therefore not in it. A template sees the generated pages also, in `c.pages`."
+  }
+
   h2 "Choosing the component from data"
 
   p "Writing a component's name as a block fixes the choice in the source. `wdoc_instance` instead renders the component named by the **value** of its `component` field, so each element of a list can pick its own:"

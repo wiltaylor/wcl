@@ -5,10 +5,11 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use wcl_lang::Document;
+use wcl_lang::{Document, Value};
 
 use super::css::is_library_source;
 use super::sites::page_name;
+use crate::pages::is_page;
 
 /// Decide whether a set of `changed` source files can be served by
 /// re-rendering only the page(s) they touch, returning those page names —
@@ -59,7 +60,7 @@ pub(super) fn affected_pages(
         }
         matched.insert(origin_canon);
         match block.kind() {
-            "page" => {
+            _ if is_page(&block) => {
                 targets.insert(page_name(&block)?);
             }
             // Any non-page top-level block sharing a changed file could shift
@@ -84,14 +85,28 @@ pub(super) const NAV_MANIFEST: &str = "pages.json";
 /// the auto contents, the page list, prev/next — so a change to any of
 /// them reaches pages whose own source did not change.
 ///
-/// The `shared` entry covers everything else a page can read from outside
+/// The `data` entry covers the other facts in a `PageRef`: a listing shows a
+/// date or a tag of a page that is not its own. The `shared` entry covers everything else a page can read from outside
 /// its own source; see [`shared_fingerprint`].
-pub(super) fn nav_manifest(doc: &Document, pages: &[(String, String, String)]) -> String {
+pub(super) fn nav_manifest(
+    doc: &Document,
+    pages: &[(String, String, String)],
+    refs: &Value,
+) -> String {
     let entries: Vec<serde_json::Value> = pages
         .iter()
         .map(|(name, _, title)| serde_json::json!([name, title]))
         .collect();
-    serde_json::json!({ "pages": entries, "shared": shared_fingerprint(doc) }).to_string()
+    serde_json::json!({ "pages": entries, "data": digest(&refs.to_string()), "shared": shared_fingerprint(doc) }).to_string()
+}
+
+/// A short stand-in for `text`, equal between two builds by one binary only
+/// when the text is.
+fn digest(text: &str) -> String {
+    use std::hash::{DefaultHasher, Hash as _, Hasher as _};
+    let mut hasher = DefaultHasher::new();
+    text.hash(&mut hasher);
+    format!("{:016x}", hasher.finish())
 }
 
 /// A digest of every top-level declaration the author wrote that is not a
@@ -101,10 +116,15 @@ pub(super) fn nav_manifest(doc: &Document, pages: &[(String, String, String)]) -
 /// since it cannot change between two builds by one binary.
 pub(super) fn shared_fingerprint(doc: &Document) -> String {
     use std::hash::{DefaultHasher, Hash as _, Hasher as _};
+    let page_kinds: HashSet<&str> = doc
+        .blocks()
+        .filter(is_page)
+        .map(|block| block.kind())
+        .collect();
     let mut hasher = DefaultHasher::new();
     for (origin, item) in doc.items_with_source() {
         if is_library_source(origin)
-            || matches!(item, wcl_lang::ast::Item::Block(b) if b.kind == "page")
+            || matches!(item, wcl_lang::ast::Item::Block(b) if page_kinds.contains(b.kind.as_str()))
         {
             continue;
         }

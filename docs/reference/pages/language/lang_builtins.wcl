@@ -16,7 +16,7 @@ page lang_builtins {
     version      = "wcl 0.33.2-alpha"
   }
 
-  p "A **builtin** is a function the language already knows. You do not import it, declare it or define it. You call it. There are exactly a hundred and one, and the `wcl` CLI adds two more of wdoc's own, for the 103 this chapter counts."
+  p "A **builtin** is a function the language already knows. You do not import it, declare it or define it. You call it. There are exactly a hundred and one, and the `wcl` CLI adds three more of wdoc's own, for the 104 this chapter counts."
 
   p "The bulk of this chapter is a catalogue. Each entry carries one builtin's signature, its parameters, its return value, and an example whose printed answer came from a real run."
 
@@ -122,7 +122,7 @@ WCL
   code console {
     source = <<'CONSOLE'
 $ wcl get catalogue.wcl count
-103usize
+104usize
 $ wcl get catalogue.wcl first
 ["__wdoc_slot", "abs", "acos"]
 $ wcl get catalogue.wcl sig
@@ -130,14 +130,14 @@ $ wcl get catalogue.wcl sig
 CONSOLE
   }
 
-  p "The count is 103 rather than 101, and the first name is one you did not write, because the environment a builtin lives in belongs to the **host**, not to the language. The `wcl` CLI is a wdoc-aware host: it registers wdoc's two builtins into every document it opens, whether or not the document imports wdoc. The bare language registers a hundred and one. `wcl repl` uses the same host environment, with or without a file:"
+  p "The count is 104 rather than 101, and the first name is one you did not write, because the environment a builtin lives in belongs to the **host**, not to the language. The `wcl` CLI is a wdoc-aware host: it registers wdoc's three builtins into every document it opens, whether or not the document imports wdoc. The bare language registers a hundred and one. `wcl repl` uses the same host environment, with or without a file:"
 
   code console {
     source = <<'CONSOLE'
 $ echo 'len(builtin_names())' | wcl repl
-103
+104
 $ echo 'len(builtin_names())' | wcl repl release.wcl
-103
+104
 CONSOLE
   }
 
@@ -152,7 +152,7 @@ CONSOLE
       | "`reflect`" | "12" | "[Reflection](#reflection)" |
       | "`paths`" | "3" | "[Paths and globs](#paths-and-globs)" |
       | "`units`" | "2" | "[Units](#units)" |
-      | "wdoc, via the host" | "2" | "[Builtins the host adds](#builtins-the-host-adds)" |
+      | "wdoc, via the host" | "3" | "[Builtins the host adds](#builtins-the-host-adds)" |
   }
 
   h2 "Choosing between the near-twins"
@@ -178,7 +178,7 @@ CONSOLE
 
   h2 "Every builtin, A to Z"
 
-  p "All 103 of them, alphabetically, each linked to its entry. The sections after this one group by what a builtin operates on, which is the right order to read the chapter in and the wrong one to look a name up in."
+  p "All 104 of them, alphabetically, each linked to its entry. The sections after this one group by what a builtin operates on, which is the right order to read the chapter in and the wrong one to look a name up in."
 
   table {
     rows:
@@ -206,9 +206,9 @@ CONSOLE
       | "[`decl_info`](#decl-info)" | "[`hypot`](#hypot)" | "[`repeat`](#repeat)" | "[`type_fields`](#type-fields)" |
       | "[`decorator_arg`](#decorator-arg)" | "[`index_of`](#index-of)" | "[`replace`](#replace)" | "[`unique`](#unique)" |
       | "[`decorator_names`](#decorator-names)" | "[`join`](#join)" | "[`reverse`](#reverse)" | "[`values`](#values)" |
-      | "[`decorators_for_kind`](#decorators-for-kind)" | "[`keys`](#keys)" | "[`round`](#round)" | "[`__wdoc_slot`](#wdoc-slot)" |
+      | "[`decorators_for_kind`](#decorators-for-kind)" | "[`keys`](#keys)" | "[`round`](#round)" | "[`site_pages`](#site-pages)" |
       | "[`degrees`](#degrees)" | "[`len`](#len)" | "[`sign`](#sign)" | "[`zip`](#zip)" |
-      | "[`doc_comment`](#doc-comment)" | "[`list_contains`](#list-contains)" | "[`sin`](#sin)" | "" |
+      | "[`doc_comment`](#doc-comment)" | "[`list_contains`](#list-contains)" | "[`sin`](#sin)" | "[`__wdoc_slot`](#wdoc-slot)" |
   }
 
   h2 "How to read an entry"
@@ -2574,7 +2574,7 @@ SRC
   code console {
     source = <<'CONSOLE'
 $ wcl get schema.wcl builtins
-103usize
+104usize
 CONSOLE
   }
 
@@ -3034,7 +3034,7 @@ SRC
 
   h2 "Builtins the host adds"
 
-  p "The two the `wcl` CLI registers on wdoc's behalf. They are not part of the language, they are not in `wcl_lang`, and a host embedding WCL without wdoc will not have them. But `builtin_names()` reports them under the CLI, so they are catalogued here rather than left unexplained."
+  p "The three the `wcl` CLI registers on wdoc's behalf. They are not part of the language, they are not in `wcl_lang`, and a host embedding WCL without wdoc will not have them. But `builtin_names()` reports them under the CLI, so they are catalogued here rather than left unexplained."
 
   p "Nothing stops you adding your own. A host registers a Rust closure against a name and it becomes callable from every document that host opens. See the `wcl_lang` crate docs for `Environment::add_builtin` and `from_fn`."
 
@@ -3062,6 +3062,31 @@ SRC
   }
 
   p "wdoc's, not the language's. It reads the current template context and answers the page's reading order, neighbours, active TOC path and heading outline. The site index is memoised and no page body is lowered. See [Templates and layouts](wdoc_templates)."
+
+  h3 "site_pages"
+
+  code text {
+    source = <<'SRC'
+fn(kind: symbol) -> list<PageRef>
+SRC
+  }
+
+  p "Every page the document writes out as a block, in document order, whose kind is `kind` or is derived from it: `:page` is all of them. A page that a `wdoc_repeater` generates is not in the list, so a repeater can read the list to generate pages. Inside a template, `c.pages` has the generated ones too."
+
+  table {
+    rows:
+      | "Parameter" | "Type" | "Meaning" |
+      | "`kind`" | "`symbol`" | "A page kind: `:page`, or the kind of a type that extends `Page`. Types that extend that type count too." |
+      | "**Returns**" | "`list<PageRef>`" | "One `PageRef` for each page, in source order." |
+  }
+
+  code wcl {
+    source = <<'SRC'
+site_pages(:post)   # → every `post` page of the document, as data
+SRC
+  }
+
+  p "wdoc's, not the language's. See [Pages from pages](wdoc_data_views#pages-from-pages)."
 
   h3 "__wdoc_slot"
 

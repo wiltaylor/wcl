@@ -16,7 +16,7 @@ use crate::html::{
     render_template,
 };
 use crate::inline::InlinePatterns;
-use crate::render::{field_bool, field_symbol, field_utf8, label_string};
+use crate::render::{field_bool, field_utf8};
 use crate::routes::{depth, page_href, relativize_html};
 
 /// Which interactive players a site uses, so each page loads only the
@@ -245,16 +245,6 @@ pub(super) fn collection_site_fills<'a>(
     (content, named.into_iter().collect())
 }
 
-/// A page's first authored top-level heading, used anywhere a human-facing
-/// title is needed without rendering and then searching HTML. Both `h1` and
-/// `chapter_header` carry their title in the inline label.
-pub(super) fn page_heading_title(page: &Block<'_>) -> Option<String> {
-    page.blocks()
-        .find(|b| matches!(b.kind(), "h1" | "chapter_header"))
-        .and_then(|b| label_string(&b))
-        .filter(|title| !title.is_empty())
-}
-
 /// Render one ordinary page to its own file. Returns the page's
 /// search-index entry when the site has `search = true`.
 pub(super) fn build_normal_page(
@@ -286,7 +276,7 @@ pub(super) fn build_normal_page(
     // child names matching its declarations are fills, while everything else
     // belongs to the reserved implicit `content` slot.
     let template_name =
-        field_symbol(page, "template").or_else(|| ctx.default_template.map(str::to_string));
+        crate::pages::page_template(page).or_else(|| ctx.default_template.map(str::to_string));
     let resolved_template = template_name
         .as_deref()
         .and_then(|name| find_template(ctx.doc, name));
@@ -359,7 +349,7 @@ pub(super) fn build_normal_page(
         None => crate::html::Rendered {
             body: content.clone(),
             head: String::new(),
-            page_heading: page_heading_title(page),
+            page_heading: crate::pages::heading_title(page),
             duplicate_id: None,
         },
     };

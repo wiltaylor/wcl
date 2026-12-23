@@ -55,7 +55,7 @@ UNIVERSAL_FLAGS = {"--help", "--version"}
 # Reachable only from a host that installs them, so no chapter documents them
 # as a builtin of the language. `Builtins the host adds` covers the pair in
 # prose instead.
-HOST_INSTALLED = {"page_metadata", "__wdoc_slot"}
+HOST_INSTALLED = {"page_metadata", "site_pages", "__wdoc_slot"}
 
 # `help` is clap's own, and `wcl wdoc` is a group whose two leaves the manual
 # documents individually.

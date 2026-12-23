@@ -180,22 +180,6 @@ pub(crate) fn toc_to_value(nodes: &[TocNode]) -> Value {
     )
 }
 
-/// Reify a site's pages as document data, so a template can iterate
-/// them.
-pub(crate) fn pages_to_value(pages: &[(String, String, String)]) -> Value {
-    Value::list(
-        pages
-            .iter()
-            .map(|(name, href, _)| {
-                let mut fields = BTreeMap::new();
-                fields.insert("name".to_string(), Value::Utf8(name.clone()));
-                fields.insert("href".to_string(), Value::Utf8(href.clone()));
-                Value::record(vec!["PageRef".to_string()], fields)
-            })
-            .collect(),
-    )
-}
-
 /// Reify a flat page list as a contents structure, for sites that
 /// declare no explicit `toc`.
 pub(crate) fn flat_toc_to_value(pages: &[(String, String, String)]) -> Value {
@@ -640,6 +624,7 @@ pub(crate) fn render_template<'a>(
     );
     ctx.insert("title".to_string(), Value::Utf8(title.to_string()));
     ctx.insert("page_name".to_string(), Value::Utf8(page_name.to_string()));
+    ctx.insert("page".to_string(), current_page(pages, page_name));
     ctx.insert("pages".to_string(), pages.clone());
     ctx.insert("members".to_string(), members);
     ctx.insert("toc".to_string(), toc.clone());
@@ -740,6 +725,22 @@ pub(crate) fn render_template<'a>(
     rendered
 }
 
+/// The `PageRef` of the page called `name`; `none` in a collection template,
+/// which has no one current page.
+fn current_page(pages: &Value, name: &str) -> Value {
+    let Value::List(pages) = pages else {
+        return Value::None;
+    };
+    pages
+        .iter()
+        .find(|page| {
+            matches!(page, Value::Record { fields, .. }
+                if matches!(fields.get("name"), Some(Value::Utf8(n)) if n == name))
+        })
+        .cloned()
+        .unwrap_or(Value::None)
+}
+
 /// Walk emitted markup for an `id` already claimed on this page,
 /// returning the first duplicate found.
 fn collect_emitted_duplicate_id(block: &Block<'_>, seen: &mut HashSet<String>) -> Option<String> {
@@ -820,7 +821,7 @@ fn page_handle_value<'a>(
     fields.insert("href".to_string(), Value::Utf8(page_href(name)));
     fields.insert(
         "title".to_string(),
-        Value::Utf8(field_utf8(page, "title").unwrap_or_else(|| name.to_string())),
+        Value::Utf8(crate::pages::page_title(page)),
     );
     fields.insert("slots".to_string(), Value::list(slots));
     fields.insert("owner".to_string(), Value::Utf8(name.to_string()));
@@ -948,7 +949,7 @@ fn block_handle_value<'a>(
 /// Children have their own `BlockHandle` tree; asking the ordinary record
 /// reifier for them here would eagerly evaluate a contextual body's raw AST
 /// before its repeater/component bindings exist.
-fn authored_block_value(block: &Block<'_>) -> Value {
+pub(crate) fn authored_block_value(block: &Block<'_>) -> Value {
     let Some(schema) = block.schema() else {
         let fields = block
             .fields()

@@ -414,7 +414,7 @@ pub(crate) fn schema_errors(doc: &Document) -> Vec<EvalError> {
         .collect();
     let mut fill_spans = HashSet::new();
     for block in doc.blocks() {
-        if block.kind() == "page" {
+        if crate::pages::is_page(&block) {
             mark_layout_fills(&block, &layout_names, &mut fill_spans);
         }
         mark_component_fills(doc, &block, &mut fill_spans);

@@ -11,11 +11,48 @@
 // block handles via `wdoc_blocks`. There is no built-in menu — a
 // template builds navigation itself from `ctx.pages`.
 
-// Reference to a page, for building navigation. `href` is the page's
-// output file (`<name>.html`).
 namespace wdoc
 
-type PageRef { name: utf8  href: utf8 }
+// One page as data: what navigation, a listing or a feed reads about it.
+// `href` is its output file (`<name>.html`), from the site's folder. `title`
+// is the page's `title`, else its first heading, else its name. `kind` is the
+// block kind (`:page`, or the kind of a type that extends `Page`), and `data`
+// is the page block itself without its content, so a field a page type adds
+// is `p.data.date`.
+type PageRef {
+  name:  utf8
+  href:  utf8
+  title: utf8
+  kind:  symbol
+  data:  &SitePage
+}
+
+// The pages of one kind: `pages_of(c.pages, :post)`.
+let pages_of = fn(pages: list<PageRef>, kind: symbol) -> list<PageRef>
+  filter(pages, fn(p: PageRef) -> bool p.kind == kind)
+
+// The page after `p` in `pages`, and the one before it; `none` at the ends and
+// when `p` is not in the list.
+let page_after = fn(pages: list<PageRef>, p: PageRef) -> PageRef? page_beside(pages, p, 1)
+let page_before = fn(pages: list<PageRef>, p: PageRef) -> PageRef? page_beside(pages, p, -1)
+
+let page_beside = fn(pages: list<PageRef>, p: PageRef, step: i64) -> PageRef? {
+  let i = index_of(map(pages, fn(q: PageRef) -> utf8 q.name), p.name);
+  if i < 0 || i + step < 0 || i + step >= len(pages) { none } else { at(pages, i + step) }
+}
+
+// One term of a taxonomy, such as a tag, and the pages that carry it.
+type PageTerm {
+  name:  utf8
+  pages: list<PageRef>
+}
+
+// Every term that `of` reads off the pages, in alphabetical order:
+// `page_terms(posts, fn(p: PageRef) -> list<utf8> p.data.tags)`.
+let page_terms = fn(pages: list<PageRef>, of: fn(PageRef) -> list<utf8>) -> list<PageTerm>
+  map(sort(unique(flatten(map(pages, of)))), fn(term: utf8) -> PageTerm {
+    { name: term, pages: filter(pages, fn(p: PageRef) -> bool list_contains(of(p), term)) }
+  })
 
 // Anything that owns resolved template slots. `TemplateCtx` owns the
 // site-level slots of a collection (or all slots of an ordinary page), while
@@ -100,6 +137,8 @@ type TemplateCtx extends SlotOwner {
   content:      list<BlockHandle>
   @doc("The current page's name.")
   page_name:    utf8
+  @doc("The current page, as listed in `pages`; `none` in a collection template.")
+  page:         PageRef?
   @doc("Every page in the current site, in source order (for building navigation).")
   pages:        list<PageRef>
   @doc("Typed, lazily rendered page members. Non-empty only for a collection template.")

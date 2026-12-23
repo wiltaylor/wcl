@@ -160,7 +160,8 @@ on the site declares.
 | `title` | `utf8` | The site title. |
 | `owner` | `utf8?` | The owning member, for a collection template. |
 | `page_name` | `utf8` | The current page's name. |
-| `pages` | `list<PageRef>` | Every page in this site, in source order. Each has `name` and `href`. |
+| `pages` | `list<PageRef>` | Every page in this site, in source order, generated pages included. |
+| `page` | `PageRef?` | The current page, as in `pages`. `none` in a collection template. |
 | `members` | `list<PageHandle>` | The lazily rendered member pages. Non-empty only for a collection template. |
 | `toc` | `list<TocEntry>` | The chapter tree. Flat, one entry per page, when the site declares no `toc`. |
 | `menu` | `list<MenuEntry>` | The navbar tree. Empty when the site declares no `menu`. |
@@ -173,6 +174,11 @@ on the site declares.
 
 `TocEntry` is `{ title, href, children }`. `href` is empty for a grouping heading.
 `MenuEntry` is `{ label, href, children }`. `FooterButton` is `{ label, href, icon }`.
+
+`PageRef` is `{ name, href, title, kind, data }`. `title` falls back to the first heading, then
+the name. `data` is the page block, so a field of a [page kind](wdoc_sites.md) is
+`c.page.data.date`. Helpers: `pages_of(c.pages, :post)`, `page_after(list, p)` /
+`page_before(list, p)` (`none` at the ends), `page_terms(list, of)`.
 
 ### Authored blocks are handles, not HTML
 

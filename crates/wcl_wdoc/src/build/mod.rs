@@ -27,10 +27,11 @@ use wcl_lang::{Block, Document, Environment, Registry, Value, disk_loader, from_
 use crate::css_lint::ClassScan;
 use crate::html::{
     DeckSectionNode, FooterButtonNode, MenuNode, TocNode, find_template, flat_toc_to_value,
-    footer_to_value, menu_to_value, pages_to_value, read_deck, read_menu, read_sidebar_footer,
-    read_toc, render_page, toc_to_value,
+    footer_to_value, menu_to_value, read_deck, read_menu, read_sidebar_footer, read_toc,
+    render_page, toc_to_value,
 };
 use crate::inline::InlinePatterns;
+use crate::pages::{page_ref, page_title};
 use crate::render::{Warnings, escape_html, field_bool, field_symbol, field_utf8, field_utf8_list};
 use crate::routes::{other_site_href, page_href};
 use assets::{
@@ -44,7 +45,7 @@ use incremental::{
 };
 use page::{
     PageRenderCtx, PlayerScripts, SearchEntry, build_collection_page, build_normal_page,
-    page_heading_title, write_html_page,
+    write_html_page,
 };
 use sites::{deck_missing_slide, footer_missing_page, menu_missing_page, toc_missing_page};
 use slots::{declared_slots, declares_collection, validate_slot_contracts};
@@ -177,6 +178,7 @@ pub fn wdoc_environment() -> Environment {
     // `slot name: Type`. A component's derived schema reads both.
     env.add_param_kind_alias("slot", "wdoc_slot");
     crate::page_metadata::register(&mut env);
+    crate::pages::register(&mut env);
     env.add_builtin(
         "__wdoc_slot",
         from_fn(|slots: Value, requested: Value, field: Value| -> Result<Value, String> {
@@ -857,7 +859,7 @@ fn build_site(
         .iter()
         .filter_map(|p| {
             page_name(p).map(|n| {
-                let title = page_heading_title(p).unwrap_or_else(|| n.clone());
+                let title = page_title(p);
                 (n.clone(), page_href(&n), title)
             })
         })
@@ -881,7 +883,9 @@ fn build_site(
     // prior full build's manifest and bail to a full rebuild. A full build
     // drops the manifest first and writes it only once every page is out,
     // so one that fails part-way leaves nothing for a later match.
-    let manifest = nav_manifest(doc, &pages);
+    // Immutable site facts are one Arc-backed value shared by every page.
+    let pages_value = Value::list(spec.pages.iter().map(page_ref).collect());
+    let manifest = nav_manifest(doc, &pages, &pages_value);
     if target.is_some() {
         if !nav_manifest_matches(out_dir, &manifest) {
             return Ok(SiteBuild {
@@ -998,9 +1002,7 @@ fn build_site(
         }
     }
 
-    // Immutable site facts are one Arc-backed value shared by every page.
     // The TOC's shared identity is the memoisation key for page_metadata.
-    let pages_value = pages_to_value(&pages);
     let toc_value = if toc_nodes.is_empty() {
         flat_toc_to_value(&pages)
     } else {

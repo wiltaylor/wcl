@@ -106,6 +106,26 @@ page setup {
 | `frontmatter` | child block | Free `key = value` pairs. The Markdown target emits them as a YAML header. HTML and PDF pass over them. |
 | body | `ContentBlock`s | The page content. |
 
+### Page kinds of your own
+
+Extend `Page` to make a page kind with typed fields. It is legal wherever `page` is: the root,
+a `site`, a `wdoc_repeater`.
+
+```wcl
+@block("post")
+type Post extends Page {
+  @default(:post) template: symbol     // the kind's own layout
+  date: utf8                           // ISO text: WCL has no date type
+  @default([]) tags: list<utf8>
+}
+
+post "blog/first" { date = "2026-01-02"  tags = ["news"]  title = "First"  p "Hello." }
+```
+
+One page per file plus `import "./posts/*.wcl"` makes a new file a new page. Read the fields
+with `c.page.data.date` in a template and `site_pages(:post)` elsewhere
+([`wdoc_data_views.md`](wdoc_data_views.md)).
+
 ### Site membership
 
 In a **single-site** document, omit `sites` everywhere.

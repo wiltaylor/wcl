@@ -19,7 +19,7 @@ type Site {
   @children("keyframes")      keyframes:   list<Keyframes>
   @children("style")          styles:      list<Style>
   @children("stylesheet")     stylesheets: list<Stylesheet>
-  @children("page")           pages:       list<Page>
+  @children(SitePage)         pages:       list<SitePage>
   @children("inline_pattern") patterns:    list<InlinePattern>
   @children("template")       templates:   list<Template>
   @children("iconset")        iconsets:    list<IconSet>
@@ -197,8 +197,20 @@ symbol_set IconPos { center top_left top_right bottom_left bottom_right left rig
 //   icon_pos   — placement (default :left)
 //   icon_class — classes on the icon (theming via the class system)
 
+// Every page kind: `page`, and any block whose type extends `Page`. A
+// derived type adds typed fields of its own, and may give `template` a
+// default, so a kind of page brings its layout with it:
+//
+//   @block("post")
+//   type Post extends Page {
+//     @default(:post) template: symbol
+//     date: utf8
+//     @default([]) tags: list<utf8>
+//   }
+interface SitePage {}
+
 @block("page")
-type Page {
+type Page extends SitePage {
   @doc("The page name (the inline label); becomes the output path (`<name>.html` / `.md`). A `/` puts the page in a folder: `page \"blog/first\"`.")
   @inline(0) name: identifier
   @doc("Optional explicit HTML id.")

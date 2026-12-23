@@ -7,6 +7,7 @@ use wcl_lang::{Block, Document, Value};
 
 use super::check::BuildError;
 use crate::html::{DeckSectionNode, FooterButtonNode, MenuNode, TocNode};
+use crate::pages::is_page;
 use crate::render::{
     MAX_LOWER_DEPTH, expand_repeater_children, field_bool, field_id, field_symbol_list_opt,
 };
@@ -217,7 +218,7 @@ pub(super) fn collect_pages_into<'a>(
 ) {
     for b in blocks {
         match b.kind() {
-            "page" => out.push(b),
+            _ if is_page(&b) => out.push(b),
             // Stop runaway expansion (mirrors the HTML / diagram guards);
             // then expand this repeater's `page` (and nested repeater)
             // children once per element of `each`.

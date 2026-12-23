@@ -8,6 +8,7 @@ use wcl_lang::{Block, DeclName, Document, TypeRef};
 use super::check::BuildError;
 use super::sites::{SiteSpec, block_in_site, page_name};
 use crate::html::find_template;
+use crate::pages::{is_page, type_template};
 use crate::render::{MAX_LOWER_DEPTH, expand_repeater_children, label_string};
 
 #[derive(Clone)]
@@ -76,7 +77,7 @@ pub(super) fn validate_slot_contracts(
     // repeaters *inside* a page are inspected structurally as possible fills.
     let authored_pages: Vec<Block<'_>> = doc
         .blocks()
-        .filter(|block| block.kind() == "page")
+        .filter(is_page)
         .filter(|page| block_in_site(page, spec.name.as_deref()))
         .collect();
     for page in &authored_pages {
@@ -85,6 +86,8 @@ pub(super) fn validate_slot_contracts(
                 continue;
             };
             name.to_string()
+        } else if let Some(name) = type_template(page) {
+            name
         } else if let Some(field) = spec
             .block
             .as_ref()
@@ -330,12 +333,9 @@ pub(super) fn site_declared_slot_names(doc: &Document, spec: &SiteSpec<'_>) -> H
         templates.insert(name.to_string());
     }
     for page in &spec.pages {
-        if let Some(name) = page
-            .field("template")
-            .and_then(|field| field.literal_symbol())
-        {
-            templates.insert(name.to_string());
-        }
+        let own = page.field("template");
+        let own = own.as_ref().and_then(|field| field.literal_symbol());
+        templates.extend(own.map(str::to_string).or_else(|| type_template(page)));
     }
     templates
         .into_iter()
@@ -441,7 +441,7 @@ pub(super) fn validate_component_slot_contracts(doc: &Document) -> Result<(), Bu
     }
 
     for root in doc.blocks() {
-        if root.kind() == "page" || root.kind() == "wdoc_repeater" {
+        if is_page(&root) || root.kind() == "wdoc_repeater" {
             visit(doc, &root, 0)?;
         }
     }

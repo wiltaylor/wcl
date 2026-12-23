@@ -118,13 +118,14 @@ type WdocRepeater extends ContentBlock {
   @schemaless each: list<WdocItem>
   as: symbol
   @children(ContentBlock)    children: list<ContentBlock>
-  @children("page")       pages:    list<Page>
+  @children(SitePage)     pages:    list<SitePage>
   @children("chapter")    chapters: list<Chapter>
   @children("class")      classes:  list<Class>
   @children("base")       bases:    list<Base>
   @children("font_face")  fonts:    list<FontFace>
   @children("media")      media:    list<Media>
   @children("keyframes")  keyframes: list<Keyframes>
+  @children("stylesheet") stylesheets: list<Stylesheet>
 }
 
 // Opaque element type for a repeater's `each` list. The renderer reads

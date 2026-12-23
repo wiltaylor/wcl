@@ -176,7 +176,8 @@ CONSOLE
       | "`slots`"        | "`list<TemplateSlot>`" | "The resolved slot table. Read it through `slot` or `slot_blocks`" |
       | "`title`"        | "`utf8`"              | "The site title" |
       | "`page_name`"    | "`utf8`"              | "The current page's name (its output file is `<name>.html`, so `blog/first` is a page in a folder)" |
-      | "`pages`"        | "`list<PageRef>`"     | "Every page of this site in source order, with `name` and `href`" |
+      | "`pages`"        | "`list<PageRef>`"     | "Every page of this site in source order. See [Pages as data](#pages-as-data)" |
+      | "`page`"         | "`PageRef?`"          | "The current page, as it is in `pages`. `none` in a collection template" |
       | "`toc`"          | "`list<TocEntry>`"    | "The resolved chapter tree. Flat, one entry per page, when the site declares no `toc`" |
       | "`menu`"         | "`list<MenuEntry>`"   | "The resolved navbar tree. Empty when the site declares no `menu`" |
       | "`footer`"       | "`list<FooterButton>`" | "The pinned sidebar buttons. Empty when the site declares no `sidebar_footer`" |
@@ -191,6 +192,41 @@ CONSOLE
   p "Note what is **not** there: no current chapter, no previous page, no next page, no heading list. Those are derived, not carried, and the next section is why."
 
   p "The context is also per-**site**, not per-document. `c.pages` and `c.toc` describe the site the current page belongs to. A document declaring three sites calls `render` with three different contexts."
+
+  h3 "Pages as data"
+
+  p "A `PageRef` is one page without its content. `c.page` is the current one, `c.pages` holds all of them, and [`site_pages`](wdoc_data_views#pages-from-pages) answers the same record outside a template."
+
+  table {
+    rows:
+      | "Field"   | "Holds" |
+      | "`name`"  | "The page name, such as `blog/first`" |
+      | "`href`"  | "Its output file, `blog/first.html`" |
+      | "`title`" | "The page's `title`, else its first heading, else its name" |
+      | "`kind`"  | "The block kind: `:page`, or a [kind of your own](wdoc_sites#page-kinds-of-your-own)" |
+      | "`data`"  | "The page block itself. A field that your page type adds is `c.page.data.date`" |
+  }
+
+  p "`pages_of(c.pages, :post)` keeps the pages of one kind. `page_before(list, page)` and `page_after(list, page)` answer the neighbours of a page in any list you sorted, or `none` at its ends. Here is a complete template for a blog post:"
+
+  code wcl {
+    source = <<'WCL'
+let posts = sort_by(site_pages(:post), fn(p: PageRef) -> utf8 p.data.date)
+
+template post {
+  slot content: content
+  render = fn(c: TemplateCtx) -> list<Html> html {
+    article {
+      h1 c.page.title
+      time c.page.data.date
+      ...slot(c, :content)
+    }
+    let newer = page_after(posts, c.page)
+    if newer != none { a newer.title { rel = :next; href = newer.href } }
+  }
+}
+WCL
+  }
 
   h3 "Slots in a collection template"
 

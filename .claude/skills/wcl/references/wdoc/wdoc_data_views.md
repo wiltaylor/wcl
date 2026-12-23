@@ -159,6 +159,34 @@ names of `A-Za-z0-9_-` separated by `/`, and be unique within the site. Build a 
 Components and repeaters compose in both directions: a repeater may sit in a component body
 and iterate a list-valued slot, and a component may be instantiated in a repeater body.
 
+### Lists of pages, and tag pages
+
+`site_pages(kind)` answers `list<PageRef>` for the authored pages of a kind.
+`page_terms(pages, of)` groups pages by a `list<utf8>`: `list<PageTerm { name, pages }>`, sorted
+by name.
+
+```wcl
+let posts = reverse(sort_by(site_pages(:post), fn(p: PageRef) -> utf8 p.data.date))
+
+page index {
+  wdoc_repeater { each = posts  as = :p
+    p $"${p.data.date} [${p.title}](${p.name})"
+  }
+}
+wdoc_repeater {
+  each = page_terms(posts, fn(p: PageRef) -> list<utf8> p.data.tags)
+  as   = :t
+  page $"tags/${t.name}" {
+    wdoc_repeater { each = t.pages  as = :p
+      p $"[${p.title}](${p.name})"
+    }
+  }
+}
+```
+
+`site_pages` leaves out generated pages (the tag pages above), so a page repeater can read it
+without a cycle. `TemplateCtx.pages` has them.
+
 ## Render by reference — `wdoc_instance`
 
 `wdoc_instance` renders the component named by the **value** of its `component` field, so one

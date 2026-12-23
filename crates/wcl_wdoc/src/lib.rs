@@ -54,6 +54,7 @@ mod inline;
 mod markdown;
 mod native;
 mod page_metadata;
+mod pages;
 pub mod pdf;
 mod render;
 mod routes;

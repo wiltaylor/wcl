@@ -184,10 +184,38 @@ CONSOLE
       | "The name"                  | "Where it is written"                | "What it drives" |
       | "The route"                 | "the page's label"                   | "The filename and every `[…](page)` link" |
       | "`title`"                   | "the page's `title` field"           | "The browser tab. `<title>` is `<page title> — <site title>`. The build drops the suffix when the site sets no title, or sets the same one" |
-      | "The first `h1`"            | "the page body"                      | "The label the built-in navigation shows for the page when no `toc` names it" |
+      | "The first `h1`"            | "the page body"                      | "The label the built-in navigation shows for the page when no `toc` names it, and the page's name in a list of pages when it has no `title`" |
   }
 
   p "Run the difference. Give a page `title = \"Deploy (tab)\"` and `h1 \"Deploying a release\"`, in a `book` site with no `toc`: the browser tab reads `Deploy (tab) — Handbook`, and the sidebar entry reads `Deploying a release`. Add a `toc`, and the sidebar reads neither. It reads the `chapter` label, a fourth piece of text under the site's control rather than the page's. That is the point of a `toc`: the book decides how it lists its own chapters."
+
+  h3 "Page kinds of your own"
+
+  p "A page is a block like any other, so you can declare a kind of page that carries fields of its own. Extend `Page`, and give the new type a block name:"
+
+  code wcl {
+    source = <<'WCL'
+@block("post")
+type Post extends Page {
+  @default(:post) template: symbol
+  date: utf8
+  @default([]) tags: list<utf8>
+}
+
+post "blog/first" {
+  date  = "2026-01-02"
+  tags  = ["news"]
+  title = "First"
+  p "Hello."
+}
+WCL
+  }
+
+  p "A `post` goes wherever a `page` goes: at the document root, in a `site`, and in a `wdoc_repeater`. It takes every field of `Page` and all page content. `wcl check` checks the new fields, so a post with no `date` is an error on the line of that post."
+
+  p "The default of `template` gives the kind its own layout. Every post uses the `post` template, and no post has to name it. A template reads the fields through `c.page.data`, as [Pages as data](wdoc_templates#pages-as-data) shows. A list of posts, or one page for each tag, comes from [Pages from pages](wdoc_data_views#pages-from-pages)."
+
+  p "Put one page in each file and import the folder with `import \"./posts/*.wcl\"`. A new file is then a new page, and no list needs a change."
 
   h3 "Front matter"
 
