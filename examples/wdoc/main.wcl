@@ -25,24 +25,22 @@ import <wdoc.wcl>
 // theme's accent hue (`var(--wdoc-accent)`) rather than a fixed colour,
 // so it stays bright and readable on every site's theme (a hardcoded
 // dark blue turned to mud on the dark themes).
-class accent {
-  css = "color:var(--wdoc-accent);font-weight:bold;"
-}
+stylesheet {
+  rules = css {
+    ".accent" { color = theme_var(:accent); font-weight = :bold }
 
-class boxed {
-  css = "padding:0.5rem;border:1px solid #999;"
-}
+    ".boxed" { padding = 0.5rem; border = [1px, :solid, "#999"] }
 
-class badge {
-  css = "color:#444;font-family:sans-serif;"
-}
+    ".badge" { color = "#444"; font-family = :sans_serif }
 
-// Recolour icons through the class system. Icons paint with
-// `currentColor`, so a `color` here themes any icon carrying the class
-// (in a diagram directly, or inline via an iconset / icon_def `class`).
-class "icon-accent" {
-  css = "color:#5e81ac;"
-  dark  { css = "color:#88c0d0;" }
+    // Recolour icons through the class system. Icons paint with
+    // `currentColor`, so a `color` here themes any icon carrying the class
+    // (in a diagram directly, or inline via an iconset / icon_def `class`).
+    ".icon-accent" {
+      color = "#5e81ac"
+      dark { color = "#88c0d0" }
+    }
+  }
 }
 
 // The `lucide` and `bootstrap` packs are built in (declared in the wdoc
@@ -120,7 +118,15 @@ site docs {
 // the docs book title takes the accent hue (the theme leaves it at the
 // body colour). Demonstrates that themes set the baseline and classes
 // fine-tune on top.
-class "book-title" { sites = [:docs]  css = "color:#88c0d0;"  light { css = "color:#5e81ac;" } }
+stylesheet {
+  sites = [:docs]
+  rules = css {
+    ".book-title" {
+      color = "#88c0d0"
+      light { color = "#5e81ac" }
+    }
+  }
+}
 
 // A blog: the `webpage` template again, with its own posts and the
 // Gruvbox theme — so all three sites in this document look distinct.

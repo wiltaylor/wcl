@@ -65,49 +65,51 @@ type Callout extends ContentBlock {
   }
 }
 
-// Default callout styling. The per-type accent rides a CSS custom
-// property so it colours only the heading, the left border, and the
-// (currentColor) icon — never the body text. The background is a
-// theme-neutral translucent grey so callouts read on light + dark pages.
-// Built on `var()`, compound `.callout.note/…`, and `:first/last-child`,
-// so it can't be a bare `class`.
-class "callout" { css = "--callout-accent: #888; margin: 1rem 0; padding: 0.6rem 0.9rem; border-left: 4px solid var(--callout-accent); border-radius: 4px; background: rgba(127,127,127,0.08);" }
-class "callout-heading" { css = "display: flex; align-items: center; gap: 0.45rem; font-weight: 600; color: var(--callout-accent);" }
-class "callout-title" { css = "margin: 0;" }
 // The icon slot the renderer stamps beside the heading. Deliberately
 // unstyled: the icon paints from `--callout-accent` on the heading, and
 // the class is the hook a document restyles it through.
 class "callout-icon" {}
-class "callout-heading" {
-  nest "svg.wdoc-icon" { css = "width: 1.15em; height: 1.15em;" }
-}
-class "callout-body" {
-  nest "> :first-child" { css = "margin-top: 0;" }
-}
-class "callout-body" {
-  nest "> :last-child" { css = "margin-bottom: 0;" }
-}
-// One hue per kind, all six distinct. `note` and `info` used to share a
-// blue and `tip` used to borrow the cyan `info` now owns; `tip` moved to
-// purple so `success` can keep the green that "it worked" means
-// everywhere. These are the *unthemed* defaults — a selected theme
-// repoints each to its own hue ring in `theme-rules.wcl`.
-class "callout" {
-  nest "&.note" { css = "--callout-accent: #5e81ac;" }
-}
-class "callout" {
-  nest "&.info" { css = "--callout-accent: #88c0d0;" }
-}
-class "callout" {
-  nest "&.tip" { css = "--callout-accent: #b48ead;" }
-}
-class "callout" {
-  nest "&.warning" { css = "--callout-accent: #d08770;" }
-}
-class "callout" {
-  nest "&.error" { css = "--callout-accent: #bf616a;" }
-}
-class "callout" {
-  nest "&.success" { css = "--callout-accent: #a3be8c;" }
+
+// Default callout styling. The per-type accent rides a CSS custom
+// property so it colours only the heading, the left border, and the
+// (currentColor) icon — never the body text. The background is a
+// theme-neutral translucent grey so callouts read on light + dark pages.
+stylesheet {
+  rules = css {
+    ".callout" {
+      "--callout-accent" = "#888"
+      margin = [1rem, 0]
+      padding = [0.6rem, 0.9rem]
+      border-left = [4px, :solid, "var(--callout-accent)"]
+      border-radius = 4px
+      background = "rgba(127,127,127,0.08)"
+    }
+    ".callout-heading" {
+      display = :flex
+      align-items = :center
+      gap = 0.45rem
+      font-weight = 600
+      color = "var(--callout-accent)"
+    }
+    ".callout-title" { margin = 0 }
+    ".callout-heading" { "svg.wdoc-icon" { width = 1.15em; height = 1.15em } }
+    ".callout-body" {
+      "> :first-child" { margin-top = 0 }
+      "> :last-child" { margin-bottom = 0 }
+    }
+    // One hue per kind, all six distinct. `note` and `info` used to share a
+    // blue and `tip` used to borrow the cyan `info` now owns; `tip` moved to
+    // purple so `success` can keep the green that "it worked" means
+    // everywhere. These are the *unthemed* defaults — a selected theme
+    // repoints each to its own hue ring in `theme-rules.wcl`.
+    ".callout" {
+      "&.note" { "--callout-accent" = "#5e81ac" }
+      "&.info" { "--callout-accent" = "#88c0d0" }
+      "&.tip" { "--callout-accent" = "#b48ead" }
+      "&.warning" { "--callout-accent" = "#d08770" }
+      "&.error" { "--callout-accent" = "#bf616a" }
+      "&.success" { "--callout-accent" = "#a3be8c" }
+    }
+  }
 }
 

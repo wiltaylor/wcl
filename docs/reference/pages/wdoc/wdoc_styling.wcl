@@ -14,14 +14,16 @@
 // item, not a page item. The `ch19-` prefix keeps them out of the way of the
 // book's own styling, and the bare hyphenated labels are legal exactly as
 // written.
-class ch19-var {
-  css = "color:var(--wdoc-accent);font-weight:700;"
-}
+stylesheet {
+  rules = css {
+    ".ch19-var" { color = theme_var(:accent); font-weight = 700 }
 
-class ch19-mode {
-  css = "font-weight:700;"
-  dark { css = "color:#88c0d0;" }
-  light { css = "color:#5e81ac;" }
+    ".ch19-mode" {
+      font-weight = 700
+      dark { color = "#88c0d0" }
+      light { color = "#5e81ac" }
+    }
+  }
 }
 
 page wdoc_styling {
@@ -34,7 +36,7 @@ page wdoc_styling {
     version      = "wcl 0.33.2-alpha"
   }
 
-  p "A wdoc site has no stylesheet on disk. The build computes everything it looks like from two kinds of block, and this chapter covers the first. A **`theme`** is a pair of colour palettes, up to three font stacks and a type scale. The second kind — the **structured CSS blocks** `class`, `base`, `nest`, `media`, `keyframes`, `font_face` and `style` — is [Styling rules](wdoc_css), the chapter after this one. Read this one first: the cascade the two layers form is described here, and the rules chapter assumes it."
+  p "You ship no CSS file with a wdoc site. The build computes the look from two kinds of block, and this chapter covers the first. A **`theme`** is a pair of colour palettes, up to three font stacks and a type scale. The second kind — the **rules**, in `stylesheet`, `style` and `class` blocks — is [Styling rules](wdoc_css), the chapter after this one. Read this one first: the cascade the two layers form is described here, and the rules chapter assumes it."
 
   p "Everything below was built and read back out of the emitted HTML. Type the examples and compare."
 
@@ -45,9 +47,9 @@ page wdoc_styling {
   p "The rules themselves arrive in three groups, and every page links them in this order:"
 
   list {
-    li "**Library rules.** The bundled `class` and `base` blocks that ship inside wdoc (`lib/css-classes.wcl` and its neighbours). They stand on their own without a theme, so a document with no `site` block still renders legibly: most carry a literal colour, and the syntax-token rules carry a variable **with a literal fallback**, `color: var(--wdoc-syn-kw, #cf222e)`."
+    li "**Library rules.** The bundled `stylesheet` and `class` blocks that ship inside wdoc (`lib/css-classes.wcl` and its neighbours). They stand on their own without a theme, so a document with no `site` block still renders legibly: most carry a literal colour, and the syntax-token rules carry a variable **with a literal fallback**, `color: var(--wdoc-syn-kw, #cf222e)`."
     li "**The theme.** The custom properties for the selected palette, followed by the rules that apply them (`lib/theme-rules.wcl`). These overwrite the library colours."
-    li "**Your rules.** Every `class`, `base`, `media`, `keyframes` or `font_face` block you write yourself."
+    li "**Your rules.** Every `stylesheet` and `class` block you write yourself."
   }
 
   p "The first two groups are in `_wdoc/wdoc.css` and yours are in `_wdoc/site.css`. Every page of the site links the same two files, so a browser loads them once. A digest in the link (`wdoc.css?v=…`) changes when the rules do, so no reader sees an old copy."
@@ -441,13 +443,18 @@ CSS
 
   code wcl {
     source = <<'WCL'
-# 1. Declare the face. The label is written into `font-family:` verbatim,
+# 1. Declare the face. The string is written into `font-family:` verbatim,
 #    so quote a multi-word family *inside* the string.
-font_face "'Inter'" {
-  src     = "url('fonts/Inter-Regular.woff2') format('woff2')"
-  weight  = "400"
-  style   = "normal"
-  display = "swap"
+stylesheet {
+  rules = css {
+    font_face {
+      font-family = "'Inter'"
+      font-weight = 400
+      font-style = :normal
+      font-display = :swap
+      src = ["url('fonts/Inter-Regular.woff2')", "format('woff2')"]
+    }
+  }
 }
 
 # 2. Ship the file. `assets` copies a folder verbatim into the site output,
@@ -471,9 +478,9 @@ WCL
 
   p "That emits `@font-face { font-family: 'Inter'; font-weight: 400; font-style: normal; font-display: swap; src: url('fonts/Inter-Regular.woff2') format('woff2'); }` and copies `fonts/` next to the pages. For a hosted font service, skip steps 1 and 2 and put the stylesheet URL in the site's `fonts` list. Each entry becomes a `<link rel=\"stylesheet\">` in every page head."
 
-  callout "The family label is not quoted for you" {
+  callout "The family name is not quoted for you" {
     kind = :warning
-    body = "`font_face` writes its label into `font-family:` exactly as given. `font_face \"Inter\"` emits `font-family: Inter;`, which is valid CSS for a single-word family and invalid for `Source Serif 4`. wdoc declares the bundled faces as `font_face \"'Source Serif 4'\"`, with quotes inside the string, for that reason. Do the same and it is always right."
+    body = "A string goes into `font-family` exactly as given. `font-family = \"Inter\"` emits `font-family: Inter;`, which is valid CSS for a single-word family and invalid for `Source Serif 4`. wdoc declares the bundled faces as `font-family = \"'Source Serif 4'\"`, with quotes inside the string, for that reason. Do the same and it is always right."
   }
 
   h2 "Typography" { id = typography }
@@ -542,7 +549,7 @@ WCL
   h2 "Where to go next"
 
   list {
-    li "[Styling rules](wdoc_css). The other half of this chapter: `class`, `base`, `media`, `keyframes`, `font_face` and `style`, the emission order, and the built-in class vocabulary."
+    li "[Styling rules](wdoc_css). The other half of this chapter: `stylesheet`, `style` and `class`, the emission order, and the built-in class vocabulary."
     li "[Documents, pages and sites](wdoc_sites). The whole `site` block: templates, titles, tables of contents, search, multi-site routing."
     li "[Demo blocks](wdoc_demo). The side-by-side light and dark preview the scoped palettes exist for."
     li "[Callouts, footnotes and chapter headers](wdoc_callouts). The six callout kinds and the `--callout-accent` property a class can set."

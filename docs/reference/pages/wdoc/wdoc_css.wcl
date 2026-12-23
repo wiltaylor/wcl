@@ -1,12 +1,11 @@
 // Styling rules.
 //
 // Split from `wdoc_styling.wcl`, which had grown to 20 `h2` sections over two
-// subjects. That chapter is the colour and type layer; this one is the CSS
-// block vocabulary — `class`, `base`, `media`, `keyframes`, `font_face` and
-// `style` — plus emission order, the built-in class names and the build's two
-// checks. Every emitted CSS fragment quoted below was read out of a real
-// build, and the emission order from `crates/wcl_wdoc/src/render/theme.rs` +
-// `src/build.rs::site_css`.
+// subjects. That chapter is the colour and type layer; this one is the rules:
+// `stylesheet` and `style` with `css { … }`, the `class` block, the emission
+// order, the built-in class names and the build's checks. Every emitted CSS
+// fragment quoted below was read out of a real build, and the emission order
+// from `crates/wcl_wdoc/src/html/theme.rs` + `src/build/css.rs`.
 page wdoc_css {
   title = "Styling rules"
 
@@ -17,7 +16,7 @@ page wdoc_css {
     version      = "wcl 0.33.2-alpha"
   }
 
-  p "[Themes](wdoc_styling) covers the colour and type layer: a `theme` sets thirty-one custom properties and the built-in rules paint with `var(--wdoc-…)`. This chapter covers the rules themselves. A `stylesheet` block holds CSS written as WCL, with every property and keyword checked. Six older kinds — `class`, `base`, `media`, `keyframes`, `font_face` and `style` — hold one rule each, with its declarations in a string."
+  p "[Themes](wdoc_styling) covers the colour and type layer: a `theme` sets thirty-one custom properties and the built-in rules paint with `var(--wdoc-…)`. This chapter covers the rules themselves. A `stylesheet` block holds CSS written as WCL, with every property and keyword checked. A `style` block holds the same rules for the pages that ask for them. A `class` block names a few colours that wdoc itself has to know."
 
   p "The one thing to carry over from the previous chapter is the emission order, because it is the whole override story. The build writes library rules first, the theme second, and your rules last, at the same specificity — so later wins and you never write `!important`. [The order rules are emitted in](#the-order-rules-are-emitted-in) shows it in real output."
 
@@ -108,7 +107,51 @@ CSS
 
   p "Nesting follows CSS. A selector inside a rule is a descendant of it, and `&` stands for the rule itself, so `\"&:hover\"` attaches. A selector list expands on both sides, as `.card, .tile` does above."
 
-  p "`media`, `supports`, `container` and `layer` take the rest of their line as a label. They may go around rules, or inside one, where their declarations apply to the rule's own selector. `keyframes` takes a name, and `font_face` and `page` take only declarations."
+  p "`media`, `supports`, `container` and `layer` take the rest of their line as a label. They may go around rules, or inside one, where their declarations apply to the rule's own selector. Any condition CSS accepts is legal there: a width, `\"print\"`, `\"(prefers-reduced-motion: reduce)\"`. `keyframes` takes a name, and `font_face` and `page` take only declarations. A keyword with a hyphen in an animation name follows the usual rule, so `animation = [:fade_in, 240ms]` plays `keyframes \"fade-in\"`."
+
+  table {
+    rows:
+      | "Inside `\".card\"`" | "Emitted" |
+      | "`\".title\" { … }`" | "`.card .title { … }`" |
+      | "`\"&:hover\" { … }`" | "`.card:hover { … }`" |
+      | "`\"&.active\" { … }`" | "`.card.active { … }`" |
+      | "`\"> :first-child\" { … }`" | "`.card > :first-child { … }`" |
+      | "`\"th, td\" { … }`" | "`.card th, .card td { … }`" |
+  }
+
+  p "wdoc splits a selector list at its top-level commas. A comma inside `:is(…)`, inside an attribute selector or inside a quoted string stays where it is, and so does an `&` inside an attribute selector."
+
+  h3 "Light and dark"
+
+  p "`light { … }` and `dark { … }` hold what differs between the two colour modes. They may sit in a rule, and they may hold rules of their own:"
+
+  code wcl {
+    source = <<'WCL'
+stylesheet {
+  rules = css {
+    ".panel" {
+      background = "#eceff4"
+      dark {
+        background = "#2e3440"
+        "a" { color = "#88c0d0" }
+      }
+    }
+  }
+}
+WCL
+  }
+
+  code css {
+    source = <<'CSS'
+.panel { background: #eceff4; }
+@media not all and (prefers-color-scheme: light) { :root:not([data-theme="light"]) .panel { background: #2e3440; }
+:root:not([data-theme="light"]) .panel a { color: #88c0d0; } }
+:root[data-theme="dark"] .panel { background: #2e3440; }
+:root[data-theme="dark"] .panel a { color: #88c0d0; }
+CSS
+  }
+
+  p "Each mode gives two rules. The first follows the reader's system. The second follows the page's own `data-theme` attribute, which the theme toggle sets and which wins over the system. A reader whose system states no preference gets `dark`, as the theme's own palette does. Most rules need neither block: `theme_var(:border)` already changes with the mode."
 
   h3 "What is checked"
 
@@ -176,25 +219,31 @@ CONSOLE
 
   p "A string is the way out, and it has a cost: `display = \"inlineblock\"` is not checked. A property wdoc does not know goes in quotes, as `\"--gap\"` does. The build still refuses a string that holds a `;`, a brace or a `//` comment, because that text would leave its own declaration."
 
-  p "A `stylesheet` may carry `sites`, like the kinds below, and you may write as many as you want. It keeps its place among them, so [the order](#the-order-rules-are-emitted-in) is the order of your source."
+  p "You may write as many `stylesheet` blocks as you want, and wdoc keeps them in [the order](#the-order-rules-are-emitted-in) of your source."
 
   h2 "Classes"
 
-  p "A `class` block is a CSS class written as data. Its label is the class name, and you apply it by listing that name in any block's `class` field."
+  p "You do not have to declare a class to use one. A `\".card\"` rule in a stylesheet and `class = [\"card\"]` on a block are enough. A `class` block is for paint that wdoc has to read. A drawing in a PDF, a wireframe and a terminal get their colours from it, because no stylesheet reaches those."
 
   code wcl {
     source = <<'WCL'
-class callout-accent {
-  css   = "font-weight:600;"
-  fill  = "#ff0000"
-  dark  { css = "color:#fabd2f;" }
-  light { css = "color:#b57614;" }
-  nest "&:hover"   { css = "opacity:0.8;" }
-  nest "code, kbd" { css = "letter-spacing:0;" }
+class accent {
+  color = "#5e81ac"
+  dark { color = "#88c0d0" }
 }
 
-p "A highlighted line." { class = ["callout-accent"] }
+p "A highlighted line." { class = ["accent"] }
 WCL
+  }
+
+  p "On the web it is a rule like any other, with the same two rules for each mode:"
+
+  code css {
+    source = <<'CSS'
+.accent { color: #5e81ac; }
+@media not all and (prefers-color-scheme: light) { :root:not([data-theme="light"]) .accent { color: #88c0d0; } }
+:root[data-theme="dark"] .accent { color: #88c0d0; }
+CSS
   }
 
   p "You may write hyphenated names bare, as above, or quoted. `class \"callout-accent\"` is the same block. Quote a name that is not a valid identifier for any other reason. Bare is worth reaching for, because the names you most often override are the built-in hyphenated ones."
@@ -204,164 +253,35 @@ WCL
   table {
     rows:
       | "Field" | "Emits" | "For" |
-      | "`css`" | "The string, verbatim" | "Anything. The escape hatch, and the field most rules use" |
+      | "`color`" | "`color: …`" | "Text, on the page and in a wireframe or a terminal" |
+      | "`background`" | "`background: …`" | "Behind text, on the page and in a terminal" |
       | "`fill`" | "`fill: …`" | "SVG shapes: diagram nodes, chart series, timeline markers" |
       | "`stroke`" | "`stroke: …`" | "SVG outlines and lines" |
       | "`stroke_width`" | "`stroke-width: …`" | "SVG line weight" |
       | "`opacity`" | "`opacity: …`" | "Both SVG and HTML" |
       | "`accent`" | "`--callout-accent: …`" | "A callout's heading, border and icon colour. See [Callouts, footnotes and chapter headers](wdoc_callouts)" |
+      | "`dark` / `light`" | "Extra rules" | "The same fields for one colour mode" |
       | "`sites`" | "Nothing" | "Restricts the rule to named sites. See [Scoping rules to one site](#scoping-rules-to-one-site)" |
-      | "`dark` / `light`" | "Extra rules" | "Per-mode overrides. See [below](#per-mode-overrides-dark-and-light)" |
-      | "`nest`" | "Extra rules" | "Selectors rooted at this class. See [below](#nesting)" |
   }
 
-  p "The four SVG fields and `accent` are shorthands, not a separate mechanism: the build writes them into the same declaration block as `css`, and it writes them **first**. So on a collision `css` wins, and `class x { fill = \"#f00\"  css = \"fill:#00f;\" }` paints blue. They exist because a diagram shape's `class` reaches an SVG element, where `fill` and `stroke` are the properties that matter and a raw string would be all quoting."
-
-  h3 "Per-mode overrides: dark and light"
-
-  p "A `dark {}` or `light {}` child carries the same styling fields as the class itself, minus the name. Adding either turns one class into four rules. This is the class above, as it comes out of a build:"
-
-  code css {
-    source = <<'CSS'
-.callout-accent { fill:#ff0000;font-weight:600;color:#fabd2f; }
-@media (prefers-color-scheme: light) { .callout-accent { color:#b57614; } }
-:root[data-theme="dark"] .callout-accent { fill:#ff0000;font-weight:600;color:#fabd2f; }
-:root[data-theme="light"] .callout-accent { fill:#ff0000;font-weight:600;color:#b57614; }
-.callout-accent:hover { opacity:0.8; }
-.callout-accent code, .callout-accent kbd { letter-spacing:0; }
-CSS
-  }
-
-  p "Three things in there are worth naming. **The build merges dark into the base rule**, because dark is the default mode. There is no `@media (prefers-color-scheme: dark)` anywhere. **The light rule carries only its own declarations**, so it overrides the base for the properties it names and inherits the rest. And **the build emits both `data-theme` rules whenever either mode block is present**, including the side that declared nothing: a class with only a `light {}` still gets a `data-theme=\"dark\"` rule carrying the base alone. Without it, a reader on a light-preferring system would press the toggle and see the media rule keep winning."
-
-  h3 "Nesting"
-
-  p "A `nest` block is a selector fragment plus its declarations. One rule joins the fragment to the class selector: **`&` is the class, and a fragment with no `&` is a descendant.**"
-
-  table {
-    rows:
-      | "Written on `class card`" | "Emitted" |
-      | "`nest \".title\" { … }`" | "`.card .title { … }`" |
-      | "`nest \"&:hover\" { … }`" | "`.card:hover { … }`" |
-      | "`nest \"&.active\" { … }`" | "`.card.active { … }`" |
-      | "`nest \"> :first-child\" { … }`" | "`.card > :first-child { … }`" |
-      | "`nest \"th, td\" { … }`" | "`.card th, .card td { … }`" |
-  }
-
-  p "The last row is the subtle one: wdoc splits a selector list at its top-level commas and expands each branch independently, so `th, td` becomes two descendant selectors rather than one broken one. Commas inside a functional pseudo-class such as `:is(…)`, inside an attribute selector, or inside a quoted string stay where they are. wdoc also leaves an `&` inside an attribute selector alone."
-
-  p "One `class` block may carry any number of `nest` children. Repeating the class block is equally fine and often reads better. The bundled rules do it, one `nest` per block."
-
-  h2 "base, media, keyframes and font_face"
-
-  p "`class` covers the rule whose root is one bare class. Four sibling blocks cover everything else. All four are top-level document blocks like `class` is, and all four take the same `sites` field."
-
-  h3 "base"
-
-  p "A `base` block is a selector and its declarations, and wdoc adds nothing to either. The label is the selector, written out in full and emitted **verbatim**. Verbatim emission makes `base` the block for everything a class root cannot express: an element, a reset, a selector list, a pseudo-element, a tag-qualified rule, or `:root` itself when you want custom properties of your own."
-
-  code wcl {
-    source = <<'WCL'
-base "figcaption" { css = "text-align:center;" }
-
-base "h2 + h3, h3 + p" { css = "margin-top:0.2rem;" }
-
-base "::-moz-selection" { css = "background:rgba(136,192,208,0.28);" }
-
-# `:root` is just another selector, so your own custom properties are a
-# `base` away — and, because they are properties, they inherit into
-# everything under the root exactly as the theme's `--wdoc-*` ones do.
-base ":root" { css = "--house-gap:1.25rem;" }
-WCL
-  }
-
-  p "That last rule comes out as `:root { --house-gap:1.25rem; }`, and any `class` can then read it. What a `base` block cannot carry is a `nest` child, a `dark {}` or `light {}` block, or the SVG shorthands: those hang off a class root, so they live on `class`."
-
-  callout "Choose base or class by the selector's root" {
-    kind = :note
-    body  = "`class \"card\"` and `base \".card\"` emit the same rule, but they are not interchangeable in intent. Use `class` when the root is a single bare class, because that is what `nest`, the mode blocks and the SVG shorthands attach to. Use `base` for everything else. The bundled library follows the same split, so a user `class` reliably overrides a bundled one: the selectors match exactly."
-  }
-
-  h3 "media"
-
-  p "A `media` block wraps `class` and `base` children in a media query. Its label is the query **without** the `@media` keyword. Any query CSS accepts is legal there, whether a width, a print target or a reduced-motion preference:"
-
-  code wcl {
-    source = <<'WCL'
-media "print" {
-  base ".book-sidebar, .book-rail" { css = "display:none;" }
-  base "a" { css = "border-bottom:none;" }
-}
-
-media "(prefers-reduced-motion: reduce)" {
-  base "*" { css = "animation-duration:0.01ms !important;" }
-}
-
-media "(max-width: 48rem)" {
-  class house-grid { css = "grid-template-columns:1fr;" }
-}
-WCL
-  }
-
-  p "A `class` inside a `media` keeps everything a top-level one has, mode blocks included. A class with a `light {}` emits its own `@media (prefers-color-scheme: light)` **inside** the outer query. Nested at-rules are valid CSS and the browser reads them as an `and`, so the inner rule applies only where both queries match."
-
-  h3 "keyframes"
-
-  p "A `keyframes` block is an animation. Its label is the animation name, and each frame is a `base` child whose selector is the frame position. Write `from`, `to`, or a percentage:"
-
-  code wcl {
-    source = <<'WCL'
-keyframes "house-fade-in" {
-  base "from" { css = "opacity:0;transform:translateY(0.4rem);" }
-  base "60%"  { css = "opacity:1;" }
-  base "to"   { css = "opacity:1;transform:none;" }
-}
-
-# Reference it from any rule that can carry declarations.
-class house-entrance { css = "animation:house-fade-in 240ms ease-out;" }
-WCL
-  }
-
-  p "`base` is the only child kind a `keyframes` accepts, and that limit is enforced rather than ignored: a `class` inside one fails the build with `block kind 'class' is not allowed inside 'keyframes'`. Pair an animation with the `prefers-reduced-motion` query above, since a reader who has asked for less motion should get it."
-
-  h3 "font_face"
-
-  p "A `font_face` block is an `@font-face` rule with typed descriptors instead of a declaration string. Its label is the family, and `src` is required. `weight`, `style` and `display` are optional and emit `font-weight`, `font-style` and `font-display`. The descriptors come out in a fixed order: family, weight, style, display, then `src`. Two faces of one family therefore always read alike. [Shipping your own font](wdoc_styling#shipping-your-own-font) walks the whole three-step job. The block itself is one declaration per face:"
-
-  code wcl {
-    source = <<'WCL'
-font_face "'Public Sans'" {
-  src     = "url('fonts/PublicSans-Regular.woff2') format('woff2')"
-  weight  = "400"
-  style   = "normal"
-  display = "swap"
-}
-
-font_face "'Public Sans'" {
-  src     = "url('fonts/PublicSans-Italic.woff2') format('woff2')"
-  weight  = "400"
-  style   = "italic"
-  display = "swap"
-}
-WCL
-  }
+  p "Every value is a string in CSS form: `\"#ff0000\"`, `\"currentColor\"`, `theme_var(:accent)`. Anything that is not paint, such as padding or a `:hover`, is a rule in a `stylesheet`. A class may have both, and the two add up. A PDF is always light, so it takes the `light` part."
 
   h2 "style bundles"
 
-  p "A `style` block is a **named** set of the same rules: `class`, `base`, `font_face`, `media` and `keyframes` children, under one identifier. It differs from a top-level rule in exactly one way, and it is the important one: **the build never puts a `style` bundle in the site's stylesheet.** The bundle has a file of its own, and only the pages that ask for it link that file."
+  p "A `style` block is a **named** set of the same rules. It differs from a `stylesheet` in exactly one way, and it is the important one: **the build never puts a `style` bundle in the site's stylesheet.** The bundle has a file of its own, and only the pages that ask for it link that file."
 
   code wcl {
     source = <<'WCL'
 style card_extras {
-  class "kicker" { css = "letter-spacing:0.08em;" }
-  base ".kicker + p" { css = "margin-top:0;" }
+  rules = css {
+    ".kicker" { letter-spacing = 0.08em }
+    ".kicker + p" { margin-top = 0 }
+  }
 }
 WCL
   }
 
-  p "A bundle may also carry `rules = css { … }`, the same as a `stylesheet`. The built-in `webpage` layout is written that way."
-
-  p "Nothing above reaches a page until a template writes `css_style(:card_extras)`, which links `_wdoc/style-card_extras.css` from the page. A bundle of yours comes after all other rules, and a bundle of the library comes before your rules. Declare that same `class \"kicker\"` at the top level instead and it is in every page of the site whether anything uses it or not."
+  p "Nothing above reaches a page until a template writes `css_style(:card_extras)`, which links `_wdoc/style-card_extras.css` from the page. A bundle of yours comes after all other rules, and a bundle of the library comes before your rules. Put the same `\".kicker\"` rule in a `stylesheet` and every page of the site gets it, whether anything uses it or not."
 
   p "This is how the built-in templates keep their layout CSS beside themselves. The book, webpage, website and presentation templates each use one bundle by name. Reach for the same mechanism when you write your own. [Templates and layouts](wdoc_templates) covers the template side. [Writing your own blocks](wdoc_extending) covers `css_style` among the other `Html` constructors."
 
@@ -386,9 +306,9 @@ WCL
 
   code css {
     source = <<'CSS'
-.wdoc-series-1 { fill:#5e81ac;stroke:#5e81ac; }               /* library default */
-.wdoc-series-1 { fill:var(--wdoc-blue);stroke:var(--wdoc-blue); }  /* nord */
-.wdoc-series-1 { fill:#ff00ff;stroke:#ff00ff; }               /* yours */
+.wdoc-series-1 { fill: #5e81ac; stroke: #5e81ac; }                    /* library default */
+.wdoc-series-1 { fill: var(--wdoc-blue); stroke: var(--wdoc-blue); }  /* nord */
+.wdoc-series-1 { fill: #ff00ff; stroke: #ff00ff; }                    /* yours */
 CSS
   }
 
@@ -416,41 +336,83 @@ CSS
       | "Template navigation" | "`site-header`, `book-chapter`, `book-section`, `book-onpage-link`, `current`" | "The book and webpage sidebars" |
   }
 
-  p "Two of those repay a closer look. **The heading classes are derived, not authored.** An `h3` becomes `<h3 class=\"heading-3\">`, and the class is computed from the level rather than written by you, so `class \"heading-3\" { css = \"font-size:1.5rem;\" }` restyles every third-level heading in the site. And **the six callout kinds are hue roles in disguise**: the theme sets `--callout-accent` per kind from the ring, so moving your palette's `yellow` moves every warning callout without touching a callout rule."
+  p "Two of those repay a closer look. **The heading classes are derived, not authored.** An `h3` becomes `<h3 class=\"heading-3\">`, and the class is computed from the level rather than written by you, so a `\".heading-3\" { font-size = 1.5rem }` rule restyles every third-level heading in the site. And **the six callout kinds are hue roles in disguise**: the theme sets `--callout-accent` per kind from the ring, so moving your palette's `yellow` moves every warning callout without touching a callout rule."
 
   p "For anything the vocabulary does not name, the `class` field is on every content block, so an authored class always reaches the element you meant."
 
   h2 "Scoping rules to one site"
 
-  p "In a document with several `site` blocks, every styling rule carries an optional `sites` list of symbols:"
+  p "In a document with several `site` blocks, a `stylesheet` and a `class` each take an optional `sites` list of symbols:"
 
   code wcl {
     source = <<'WCL'
-class brand-mark { css = "color:#c00;"  sites = [:marketing] }
-
-base "figure" { css = "margin:0;"  sites = [:handbook, :marketing] }
+stylesheet {
+  sites = [:marketing]
+  rules = css {
+    ".brand-mark" { color = "#c00" }
+  }
+}
+stylesheet {
+  sites = [:handbook, :marketing]
+  rules = css {
+    "figure" { margin = 0 }
+  }
+}
 WCL
   }
 
-  p "The list names sites. A rule with no `sites` field, or an empty one, belongs to every site. That scoping is per rule, unlike a `page`, which a multi-site document requires to declare its membership. It is also the only way one document can carry two visual identities. You select a theme per site, and the build writes each site's stylesheet independently, so you can keep a rule tuned to one palette off the other. [Visibility](wdoc_visibility) covers the parallel `sites` axis on content."
+  p "The list names sites. A block with no `sites` field, or an empty one, belongs to every site. A `page` is different: a multi-site document requires it to declare its membership. It is also the only way one document can carry two visual identities. You select a theme per site, and the build writes each site's stylesheet independently, so you can keep a rule tuned to one palette off the other. [Visibility](wdoc_visibility) covers the parallel `sites` axis on content."
 
   h2 "What the build checks"
 
-  p "Two things about your CSS the build looks at. One is an error, because it is never right. The other is a warning, because the build cannot always tell."
+  p "The build looks at two things in your CSS. One is an error, because it is never right. The other is a warning, because the build cannot always tell."
 
-  h3 "A line comment is an error"
+  h3 "Text that leaves its declaration"
 
-  p "`//` is not CSS. A browser reading it throws away the rest of the declaration, so one stray line comment silently deletes the rules after it. wdoc rejects a `css` value containing one, the same way it rejects a schema violation. The comment form CSS has is `/* … */`."
+  p "A string value goes into the stylesheet as you wrote it, so it must stay one value:"
 
   code wcl {
+    filename = "strings.wcl"
     source = <<'WCL'
-class card { css = "color:red; // muted" }        // rejected
-class card { css = "color:red; /* muted */" }     // fine
+import <wdoc.wcl>
 
-// A `//` inside a quoted string or a url() is a URL, and passes.
-base "body" { css = "background:url(https://example.com/bg.png);" }
+stylesheet {
+  rules = css {
+    ".card" { color = "red // muted" }
+    ".tile" { color = "red; margin: 0" }
+    dark { color = :red }
+  }
+}
+
+page index { p "Hello." { class = ["card", "tile"] } }
 WCL
   }
+
+  code console {
+    source = <<'CONSOLE'
+$ wcl wdoc build strings.wcl --out _site
+wdoc::css_line_comment
+
+  × `.card` in this document: the value of `color` contains a `//` line
+  │ comment — CSS has no line comments, so a browser discards the rest of the
+  │ rule; use `/* … */` or delete it
+
+wdoc::css_value
+
+  × `.tile` in this document: the value of `color` is `red; margin: 0`, which
+  │ holds more than one value; write each declaration as its own `name =
+  │ value`
+
+wdoc::css_without_selector
+
+  × a `dark` in this document sets `color: red;` with no selector around it;
+  │ put it in a rule, or put the `dark` inside one
+
+3 schema violations
+CONSOLE
+  }
+
+  p "A `//` inside a quoted string or a `url(…)` is part of a URL, and passes. A `//` comment of your own, outside a string, is a WCL comment and never reaches the CSS."
 
   h3 "The class lint"
 

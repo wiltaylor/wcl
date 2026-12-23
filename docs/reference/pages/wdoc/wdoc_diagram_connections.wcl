@@ -454,23 +454,23 @@ WCL
     body  = "Tagging an edge `:data` changes nothing you can see until you write a rule for it. Do not tag edges expecting a picture to change. Tag them so that one rule can change all of them at once."
   }
 
-  p "Writing that rule takes one `base` block. `base` declares a raw selector, which is what you need here, because `data-kind` is an attribute, not a class:"
+  p "Write that rule in a `stylesheet`, where any quoted name is a selector. Here it is an attribute selector:"
 
   code wcl {
     source = <<'WCL'
-base "[data-kind=\"data\"]" {
-  css = "stroke-dasharray:6 4;opacity:0.7;"
-}
+stylesheet {
+  rules = css {
+    "[data-kind=\"data\"]" { stroke-dasharray = [6, 4]; opacity = 0.7 }
 
-base "[data-kind=\"flow\"]" {
-  css = "stroke-width:2;"
+    "[data-kind=\"flow\"]" { stroke-width = 2 }
+  }
 }
 WCL
   }
 
-  p "A `base` block sits at the top level of the document, beside your pages. It applies to every site in that document unless you narrow it with `sites`. [Styling rules](wdoc_css) covers `base`, `class` and the rest of the styling system."
+  p "A `stylesheet` sits at the top level of the document, beside your pages. It applies to every site in that document unless you narrow it with `sites`. [Styling rules](wdoc_css) covers the rest of the styling system."
 
-  p "Three tools hold the same idea at three scales. A `dash` on a record edge styles **one** edge, and travels with the data that produced it. A `class` on a shape styles that shape. A `base` rule on `data-kind` styles **every** edge of a kind across the whole book. Reach for the last one when the kind means something: when `:data` is a claim about your architecture rather than a shade of grey."
+  p "Three tools hold the same idea at three scales. A `dash` on a record edge styles **one** edge, and travels with the data that produced it. A `class` on a shape styles that shape. A rule on `data-kind` styles **every** edge of a kind across the whole book. Reach for the last one when the kind means something: when `:data` is a claim about your architecture rather than a shade of grey."
 
   h2 "Where to go next"
 
@@ -481,6 +481,6 @@ WCL
     li "[Data views](wdoc_data_views). Repeaters and components, the source of the generated ids a `@dynamic` endpoint may name."
     li "[Connections](lang_connections). The `connection` declaration and the `->` statement as language forms, including `@dynamic`."
     li "[Themes](wdoc_styling). The variables an edge's colour comes from."
-    li "[Styling rules](wdoc_css). `class` and `base`, and which of the two an edge selector wants."
+    li "[Styling rules](wdoc_css). The selectors, the typed values, and the order in which rules win."
   }
 }

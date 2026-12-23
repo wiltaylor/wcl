@@ -1,9 +1,8 @@
-//! Lowering for wdoc's typed CSS structure: class-rooted rules (including
-//! nesting), base selectors, font faces, media queries, and keyframes.
+//! CSS for a document: the paint of `class` blocks, and the rules that
+//! `css { … }` literals build in `stylesheet` and `style` blocks.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
-use std::path::Path;
 
 use miette::Report;
 use wcl_lang::{Block, Document, Value};
@@ -35,7 +34,9 @@ impl RenderedCss {
     /// Fold another chunk in, joining the texts with a newline.
     fn absorb(&mut self, other: RenderedCss) {
         if !other.text.is_empty() {
-            push_rule_separator(&mut self.text);
+            if !self.text.is_empty() {
+                self.text.push('\n');
+            }
             self.text.push_str(&other.text);
         }
         self.classes.extend(other.classes);
@@ -145,120 +146,53 @@ pub(crate) fn stylesheet_classes(css: &str) -> BTreeSet<String> {
     out
 }
 
-/// Emit a CSS rule body for a `@block("class")` instance.
-/// Returns `None` if the block doesn't have an inline name.
-/// Build the CSS declaration string for one styling block (a `class`
-/// or one of its `light {}` / `dark {}` mode blocks — they share field
-/// names). Empty when no styling fields are set.
-pub(crate) fn class_props(block: &Block<'_>) -> String {
-    let mut props = String::new();
-    // SVG painting — themes diagram shapes and chart series (their
-    // `class`es reach the `<rect>` / `<line>` / `<polygon>` elements).
-    push_css(&mut props, "fill", field_utf8(block, "fill").as_deref());
-    push_css(&mut props, "stroke", field_utf8(block, "stroke").as_deref());
-    push_css(
-        &mut props,
-        "stroke-width",
-        field_utf8(block, "stroke_width").as_deref(),
-    );
-    push_css(
-        &mut props,
-        "opacity",
-        field_utf8(block, "opacity").as_deref(),
-    );
-    // Callout accent — emits the `--callout-accent` custom property, so a
-    // class on a `callout` themes its heading / border / icon. A user
-    // class rule is emitted last in the cascade, so it overrides the
-    // `.callout { --callout-accent: … }` default for a custom callout type.
-    push_css(
-        &mut props,
-        "--callout-accent",
-        field_utf8(block, "accent").as_deref(),
-    );
-    if let Some(css) = field_utf8(block, "css") {
-        props.push_str(&css);
-    }
-    props
+/// The paint a `class` block may set: its field, and the CSS property that
+/// field writes. An SVG fill or stroke reaches diagram shapes and chart
+/// series, and `accent` the box of a callout.
+const CLASS_PAINT: &[(&str, &str)] = &[
+    ("color", "color"),
+    ("background", "background"),
+    ("fill", "fill"),
+    ("stroke", "stroke"),
+    ("stroke_width", "stroke-width"),
+    ("opacity", "opacity"),
+    ("accent", "--callout-accent"),
+];
+
+/// The declarations of a `class` block, or of its `dark` or `light` part.
+fn class_declarations(block: &Block<'_>) -> String {
+    CLASS_PAINT
+        .iter()
+        .filter_map(|(field, property)| Some(format!("{property}: {};", field_utf8(block, field)?)))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
-/// Emit the CSS rule(s) for a `@block("class")`. The class's own
-/// fields are shared defaults; optional `dark {}` / `light {}` mode
-/// blocks add per-mode overrides. `dark` is the default mode; `light`
-/// applies under `prefers-color-scheme: light`; an explicit
-/// `:root[data-theme=…]` (set by the theme toggle) overrides both.
+/// Emit the rules of a `class` block. Its own fields hold in both colour
+/// modes, and its `dark {}` and `light {}` parts each under [`mode_scopes`].
 pub(crate) fn render_class(block: &Block<'_>) -> Option<RenderedCss> {
     let name = label_string(block)?;
-    let mut classes = BTreeSet::from([name.clone()]);
-    let base = class_props(block);
-    let dark = block.block("dark").map(|b| class_props(&b));
-    let light = block.block("light").map(|b| class_props(&b));
-
-    // Default-mode rule: shared fields, with the dark mode merged in
-    // (dark is the default) so a later same-specificity declaration
-    // wins for overlapping properties.
-    let mut default_props = base.clone();
-    if let Some(d) = &dark {
-        default_props.push_str(d);
+    let mut rules = Vec::new();
+    let base = class_declarations(block);
+    if !base.is_empty() {
+        rules.push(format!(".{name} {{ {base} }}"));
     }
-    let mut out = String::new();
-    if !default_props.is_empty() {
-        out = format!(".{name} {{ {default_props} }}");
-    }
-
-    if let Some(l) = &light
-        && !l.is_empty()
-    {
-        push_rule_separator(&mut out);
-        write!(
-            out,
-            "@media (prefers-color-scheme: light) {{ .{name} {{ {l} }} }}"
-        )
-        .expect("write to String");
-    }
-    // Explicit toggle (`:root[data-theme=…]`) overrides the system
-    // preference. Emit BOTH sides whenever the class is themed (declares
-    // a `dark` and/or `light` block) — including the side that has no
-    // block of its own, which falls back to the base. This is what makes
-    // the toggle actually switch: a class that only declares `light {}`
-    // still needs a `data-theme="dark"` rule, otherwise on a light-
-    // preferring system the `@media (prefers-color-scheme: light)` rule
-    // (same specificity as the base) keeps winning and toggling to dark
-    // does nothing. The data-theme selector's higher specificity beats
-    // the media rule, so the toggle wins on either side. (`dark` is the
-    // default, so its rule carries the base alone when no `dark {}` is
-    // declared.)
-    if dark.is_some() || light.is_some() {
-        let d = dark.as_deref().unwrap_or("");
-        let l = light.as_deref().unwrap_or("");
-        if !base.is_empty() || !d.is_empty() {
-            push_rule_separator(&mut out);
-            write!(out, ":root[data-theme=\"dark\"] .{name} {{ {base}{d} }}")
-                .expect("write to String");
+    for mode in ["dark", "light"] {
+        let paint = block
+            .block(mode)
+            .map_or_else(String::new, |part| class_declarations(&part));
+        for (group, root) in mode_scopes(mode).into_iter().flatten() {
+            let rule = format!("{root} .{name} {{ {paint} }}");
+            match (paint.is_empty(), group) {
+                (true, _) => {}
+                (false, "") => rules.push(rule),
+                (false, group) => rules.push(format!("{group} {{ {rule} }}")),
+            }
         }
-        if !base.is_empty() || !l.is_empty() {
-            push_rule_separator(&mut out);
-            write!(out, ":root[data-theme=\"light\"] .{name} {{ {base}{l} }}")
-                .expect("write to String");
-        }
-    }
-    for nest in block.blocks().filter(|child| child.kind() == "nest") {
-        let fragment = label_string(&nest)?;
-        let selector = nested_selectors(&format!(".{name}"), &fragment);
-        classes.extend(selector_classes(&selector));
-        let css = field_utf8(&nest, "css")?;
-        push_rule_separator(&mut out);
-        write!(out, "{selector} {{ {css} }}").expect("write to String");
     }
     // An empty `class "name" {}` emits nothing and still declares its name:
     // that is how an author says an unstyled hook is deliberate.
-    Some(RenderedCss::of(out, classes))
-}
-
-/// Append a newline between rules, but not before the first.
-fn push_rule_separator(out: &mut String) {
-    if !out.is_empty() {
-        out.push('\n');
-    }
+    Some(RenderedCss::of(rules.join("\n"), BTreeSet::from([name])))
 }
 
 /// Apply each branch of the `parent` selector list to each branch of
@@ -386,85 +320,49 @@ impl SelectorScan {
     }
 }
 
-/// Emit a selector and opaque declaration body for a `base` block.
-pub(crate) fn render_base(block: &Block<'_>) -> Option<RenderedCss> {
-    let selector = label_string(block)?;
-    let css = field_utf8(block, "css")?;
-    Some(RenderedCss::of(
-        format!("{selector} {{ {css} }}"),
-        selector_classes(&selector),
-    ))
-}
-
-/// Emit a typed `@font-face` block.
-pub(crate) fn render_font_face(block: &Block<'_>) -> Option<String> {
-    let family = label_string(block)?;
-    let src = field_utf8(block, "src")?;
-    let mut props = format!("font-family: {family};");
-    push_spaced_css(
-        &mut props,
-        "font-weight",
-        field_utf8(block, "weight").as_deref(),
-    );
-    push_spaced_css(
-        &mut props,
-        "font-style",
-        field_utf8(block, "style").as_deref(),
-    );
-    push_spaced_css(
-        &mut props,
-        "font-display",
-        field_utf8(block, "display").as_deref(),
-    );
-    push_spaced_css(&mut props, "src", Some(&src));
-    Some(format!("@font-face {{ {props} }}"))
-}
-
-/// Emit a media query containing class-rooted rules.
-pub(crate) fn render_media(block: &Block<'_>) -> Option<RenderedCss> {
-    let query = label_string(block)?;
-    let mut inner = RenderedCss::default();
-    for child in block.blocks() {
-        if let Some(rule) = render_css_block(&child) {
-            inner.absorb(rule);
+/// The CSS of the document's classes for a drawing in a PDF: the paint of each
+/// `class` block, and every top-level rule for bare classes alone, the kind of
+/// selector an SVG renderer reads. A PDF is always light.
+pub(crate) fn drawing_css(doc: &Document) -> String {
+    let mut out = String::new();
+    for block in doc.blocks() {
+        match block.kind() {
+            "class" => {
+                if let Some(name) = label_string(&block) {
+                    let base = class_declarations(&block);
+                    let light = block
+                        .block("light")
+                        .map_or_else(String::new, |part| class_declarations(&part));
+                    write!(out, ".{name} {{ {base} {light} }}").expect("write to String");
+                }
+            }
+            "stylesheet" => {
+                for (_, rule) in block_rules(&block).iter().filter_map(as_record_variant) {
+                    let selector = map_utf8(rule, "tag").unwrap_or_default();
+                    let mut props = declarations(rule);
+                    for (_, child) in map_list(rule, "children")
+                        .iter()
+                        .filter_map(as_record_variant)
+                    {
+                        if map_utf8(child, "tag").as_deref() == Some("light") {
+                            write!(props, " {}", declarations(child)).expect("write to String");
+                        }
+                    }
+                    let bare = selector_branches(&selector).iter().all(|branch| {
+                        branch.strip_prefix('.').is_some_and(|name| {
+                            name.chars()
+                                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+                        })
+                    });
+                    if bare && !props.is_empty() {
+                        write!(out, "{selector} {{ {props} }}").expect("write to String");
+                    }
+                }
+            }
+            _ => {}
         }
     }
-    Some(RenderedCss::of(
-        format!("@media {query} {{ {} }}", inner.text),
-        inner.classes,
-    ))
-}
-
-/// Emit a named keyframes rule whose frame selectors are `base` children.
-/// Frame selectors are `from` / `to` / percentages, so they carry no class
-/// names — but they render through the same path, so any that did would be
-/// collected.
-pub(crate) fn render_keyframes(block: &Block<'_>) -> Option<RenderedCss> {
-    let name = label_string(block)?;
-    let mut inner = RenderedCss::default();
-    for child in block.blocks().filter(|child| child.kind() == "base") {
-        if let Some(frame) = render_base(&child) {
-            inner.absorb(frame);
-        }
-    }
-    Some(RenderedCss::of(
-        format!("@keyframes {name} {{ {} }}", inner.text),
-        inner.classes,
-    ))
-}
-
-/// Render one structured CSS block. Containers call this after they have
-/// already decided placement and site visibility.
-pub(crate) fn render_css_block(block: &Block<'_>) -> Option<RenderedCss> {
-    match block.kind() {
-        "class" => render_class(block),
-        "base" => render_base(block),
-        "font_face" => render_font_face(block).map(|text| RenderedCss::of(text, BTreeSet::new())),
-        "media" => render_media(block),
-        "keyframes" => render_keyframes(block),
-        "stylesheet" => Some(render_rules(block)),
-        _ => None,
-    }
+    out
 }
 
 /// A named `style` block, ready to be written to a file of its own.
@@ -490,42 +388,89 @@ pub(crate) fn render_styles(doc: &Document) -> BTreeMap<String, NamedStyle> {
         if library && styles.contains_key(&name) {
             continue;
         }
-        let css = render_style(&block);
+        let css = render_rules(&block, |_| true);
         styles.insert(name, NamedStyle { css, library });
     }
     styles
 }
 
-/// Render one named `style` bundle. The build reads the same function for
-/// the bundle's class vocabulary, so the two cannot walk it differently.
-pub(crate) fn render_style(style: &Block<'_>) -> RenderedCss {
-    let mut out = RenderedCss::default();
-    for block in style.blocks() {
-        if let Some(rule) = render_css_block(&block) {
-            out.absorb(rule);
-        }
-    }
-    out.absorb(render_rules(style));
-    out
-}
-
 /// At-rules that hold other rules, so inside a rule they wrap it.
 const GROUPS: &[&str] = &["media", "supports", "container", "layer"];
 
-/// Render the `rules` a `stylesheet` or `style` block holds: the `Css`
-/// values a `css { … }` literal builds.
-fn render_rules(block: &Block<'_>) -> RenderedCss {
+/// The `Css` values in the `rules` of a `stylesheet` or `style` block.
+fn block_rules<'b>(block: &'b Block<'_>) -> &'b [Value] {
+    match block.field("rules").map(|field| field.value()) {
+        Some(Ok(Value::List(rules))) => rules,
+        _ => &[],
+    }
+}
+
+/// Render the `rules` of a `stylesheet` or `style` block: the `Css` values a
+/// `css { … }` literal builds. A `font_face` whose `src` the caller's
+/// `keep_face` refuses is left out.
+pub(crate) fn render_rules(block: &Block<'_>, keep_face: impl Fn(&str) -> bool) -> RenderedCss {
     let mut out = RenderedCss::default();
-    if let Some(Ok(Value::List(rules))) = block.field("rules").map(|field| field.value()) {
-        for rule in rules.iter() {
-            render_rule(rule, None, &mut out);
+    for rule in block_rules(block) {
+        let dropped = as_record_variant(rule).is_some_and(|(_, map)| {
+            map_utf8(map, "tag").as_deref() == Some("font-face") && !keep_face(&declarations(map))
+        });
+        if !dropped {
+            render_rule(rule, None, "", &mut out);
         }
     }
     out
 }
 
-/// Render one `Css::Element` inside `parent`, the selector around it.
-fn render_rule(rule: &Value, parent: Option<&str>, out: &mut RenderedCss) {
+/// The two places a `dark { … }` or `light { … }` rule holds: under the
+/// reader's system preference unless the page says otherwise, and under the
+/// page's own choice, which the theme toggle sets. A reader with no
+/// preference gets `dark`, as the theme's palette does.
+fn mode_scopes(mode: &str) -> Option<[(&'static str, &'static str); 2]> {
+    match mode {
+        "light" => Some([
+            (
+                "@media (prefers-color-scheme: light)",
+                ":root:not([data-theme=\"dark\"])",
+            ),
+            ("", ":root[data-theme=\"light\"]"),
+        ]),
+        "dark" => Some([
+            (
+                "@media not all and (prefers-color-scheme: light)",
+                ":root:not([data-theme=\"light\"])",
+            ),
+            ("", ":root[data-theme=\"dark\"]"),
+        ]),
+        _ => None,
+    }
+}
+
+/// `selector` below `root`, a `:root` with a condition on it. A selector that
+/// starts at the root itself takes the condition there.
+fn under_root(root: &str, selector: &str) -> String {
+    if root.is_empty() {
+        return selector.to_string();
+    }
+    let condition = root.trim_start_matches(":root");
+    selector_branches(selector)
+        .into_iter()
+        .map(|branch| {
+            for start in [":root", "html"] {
+                if let Some(rest) = branch.strip_prefix(start)
+                    && !rest.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '-')
+                {
+                    return format!("{start}{condition}{rest}");
+                }
+            }
+            format!("{root} {branch}")
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Render one `Css::Element` inside `parent`, the selector around it, for a
+/// page whose root matches `root` (empty for every page).
+fn render_rule(rule: &Value, parent: Option<&str>, root: &str, out: &mut RenderedCss) {
     let Some((_, map)) = as_record_variant(rule) else {
         return;
     };
@@ -540,16 +485,34 @@ fn render_rule(rule: &Value, parent: Option<&str>, out: &mut RenderedCss) {
     let mut push = |text: String, classes: BTreeSet<String>| {
         out.absorb(RenderedCss::of(text, classes));
     };
-    if GROUPS.contains(&tag.as_str()) {
+    if let Some(scopes) = mode_scopes(&tag) {
+        for (group, root) in scopes {
+            let mut inner = RenderedCss::default();
+            if let Some(parent) = parent.filter(|_| !declarations.is_empty()) {
+                let selector = under_root(root, parent);
+                inner.absorb(RenderedCss::of(
+                    format!("{selector} {{ {declarations} }}"),
+                    BTreeSet::new(),
+                ));
+            }
+            for child in children {
+                render_rule(child, parent, root, &mut inner);
+            }
+            if !group.is_empty() && !inner.text.is_empty() {
+                inner.text = format!("{group} {{ {} }}", inner.text);
+            }
+            push(inner.text, inner.classes);
+        }
+    } else if GROUPS.contains(&tag.as_str()) {
         let mut inner = RenderedCss::default();
         if let Some(parent) = parent.filter(|_| !declarations.is_empty()) {
             inner.absorb(RenderedCss::of(
-                format!("{parent} {{ {declarations} }}"),
+                format!("{} {{ {declarations} }}", under_root(root, parent)),
                 BTreeSet::new(),
             ));
         }
         for child in children {
-            render_rule(child, parent, &mut inner);
+            render_rule(child, parent, root, &mut inner);
         }
         let text = match inner.text.as_str() {
             "" => String::new(),
@@ -587,11 +550,11 @@ fn render_rule(rule: &Value, parent: Option<&str>, out: &mut RenderedCss) {
         let text = if declarations.is_empty() {
             String::new()
         } else {
-            format!("{selector} {{ {declarations} }}")
+            format!("{} {{ {declarations} }}", under_root(root, &selector))
         };
         push(text, selector_classes(&selector));
         for child in children {
-            render_rule(child, Some(&selector), out);
+            render_rule(child, Some(&selector), root, out);
         }
     }
 }
@@ -621,16 +584,14 @@ pub(crate) fn rule_errors(doc: &Document) -> Vec<Report> {
         if !matches!(block.kind(), "stylesheet" | "style") {
             continue;
         }
-        let Some(Ok(Value::List(rules))) = block.field("rules").map(|field| field.value()) else {
-            continue;
-        };
         let file = origin.map_or_else(
             || "this document".to_string(),
             |path| path.display().to_string(),
         );
-        for (_, map) in rules.iter().filter_map(as_record_variant) {
+        for (_, map) in block_rules(&block).iter().filter_map(as_record_variant) {
             let tag = map_utf8(map, "tag").unwrap_or_default();
-            if GROUPS.contains(&tag.as_str()) && !map_list(map, "attrs").is_empty() {
+            let holds_rules = GROUPS.contains(&tag.as_str()) || mode_scopes(&tag).is_some();
+            if holds_rules && !map_list(map, "attrs").is_empty() {
                 out.push(miette::miette!(
                     code = "wdoc::css_without_selector",
                     "a `{tag}` in {file} sets `{}` with no selector around it; put it in a \
@@ -686,56 +647,9 @@ fn leaves_declaration(value: &str) -> bool {
         .any(|ch| scan.observe(ch) && scan.at_top_level() && matches!(ch, ';' | '{' | '}'))
 }
 
-/// Reject a `//` line comment inside a declaration body.
-///
-/// `//` is not CSS. A browser parses the rest of the declaration as garbage
-/// and drops it, which is the failure the old CSS heredocs were shouted
-/// about: one stray `//` silently swallowed everything after it. Per-rule
-/// declaration strings shrank the blast radius to a single rule; rejecting
-/// the comment closes it. `//` inside a quoted string or an unquoted
-/// `url(…)` is a URL, not a comment, and passes.
-pub(crate) fn comment_errors(doc: &Document) -> Vec<Report> {
-    let mut out = Vec::new();
-    for (origin, block) in doc.blocks_with_source() {
-        check_comments(&block, origin, &mut out);
-    }
-    out
-}
-
-/// Walk one top-level block's CSS subtree. Only the container kinds are
-/// descended into, so this never wanders off into page content. It reads
-/// the blocks a document declares: a `css` a generator computes is a
-/// string built at eval time, not a declaration body someone typed.
-fn check_comments(block: &Block<'_>, origin: Option<&Path>, out: &mut Vec<Report>) {
-    if matches!(block.kind(), "class" | "base" | "nest" | "dark" | "light")
-        && let Some(css) = field_utf8(block, "css")
-        && has_line_comment(&css)
-    {
-        let what = label_string(block).unwrap_or_else(|| block.kind().to_string());
-        let file = origin.map_or_else(
-            || "this document".to_string(),
-            |path| path.display().to_string(),
-        );
-        out.push(miette::miette!(
-            code = "wdoc::css_line_comment",
-            "{} \"{what}\" in {file}: the `css` declaration contains a `//` line comment \
-             — CSS has no line comments, so a browser discards the rest of the rule; use \
-             `/* … */` or delete it",
-            block.kind(),
-        ));
-    }
-    if matches!(
-        block.kind(),
-        "style" | "media" | "keyframes" | "class" | "font_face"
-    ) {
-        for child in block.blocks() {
-            check_comments(&child, origin, out);
-        }
-    }
-}
-
 /// Whether `css` holds a `//` outside a quoted string and outside an
-/// unquoted `url(…)`.
+/// unquoted `url(…)`. CSS has no such comment, and a browser that meets one
+/// drops the rest of the rule.
 fn has_line_comment(css: &str) -> bool {
     let bytes = css.as_bytes();
     let mut i = 0;
@@ -788,21 +702,6 @@ fn skip_url(bytes: &[u8], start: usize) -> usize {
         }
     }
     bytes.len()
-}
-
-/// Append `prop: value;` when the value is present; a no-op otherwise.
-pub(crate) fn push_css(out: &mut String, prop: &str, value: Option<&str>) {
-    if let Some(v) = value {
-        write!(out, "{prop}:{v};").expect("write to String");
-    }
-}
-
-/// Like [`push_css`], with a leading space for inline style
-/// attributes.
-fn push_spaced_css(out: &mut String, prop: &str, value: Option<&str>) {
-    if let Some(value) = value {
-        write!(out, " {prop}: {value};").expect("write to String");
-    }
 }
 
 #[cfg(test)]

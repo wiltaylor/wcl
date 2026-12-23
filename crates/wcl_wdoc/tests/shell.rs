@@ -25,7 +25,11 @@ fn pages_link_the_shared_stylesheets_in_cascade_order() {
         r#"
 site { default_template = :custom  lang = "en" }
 style extra { rules = css { ".extra" { color = :red } } }
-class own { css = "color: blue;" }
+stylesheet {
+  rules = css {
+    ".own" { color = :blue }
+  }
+}
 template custom {
   slot content: content
   render = fn(c: TemplateCtx) -> list<Html> flatten([

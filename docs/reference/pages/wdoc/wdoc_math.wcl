@@ -242,7 +242,11 @@ WCL
     source = <<'WCL'
 # A `class` is a top-level declaration — beside the page, not inside it.
 # `block kind 'class' is not allowed inside 'page'` is what you get otherwise.
-class "big-eq" { css = "font-size: 1.6em;" }
+stylesheet {
+  rules = css {
+    ".big-eq" { font-size = 1.6em }
+  }
+}
 
 page notes {
   math "\\int_0^1 x^2 \\, dx" {

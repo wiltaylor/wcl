@@ -730,3 +730,9 @@ type CssFontFace {
 // `page { margin = 2cm }`, `page ":first" { … }`
 @element("css", ["page"])
 type CssPage extends CssRule { }
+
+// Rules for one colour mode: the page's own choice, which the theme toggle
+// sets, or else the reader's system preference. Inside a rule they hold
+// declarations: `".card" { background = "#222"; light { background = "#eee" } }`.
+@element("css", ["dark", "light"])
+type CssMode extends CssRule { }

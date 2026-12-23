@@ -6,9 +6,14 @@
 // A terminal colour theme: `background` is the window colour and
 // `color` is the default text colour. dark/light modes ride along with
 // the rest of the class system.
-class "term-mocha" {
-  css = "background:#1e1e2e;color:#cdd6f4;"
-  light { css = "background:#eff1f5;color:#4c4f69;" }
+stylesheet {
+  rules = css {
+    ".term-mocha" {
+      background = "#1e1e2e"
+      color = "#cdd6f4"
+      light { background = "#eff1f5"; color = "#4c4f69" }
+    }
+  }
 }
 
 // A custom TUI control, built by extending the `TermPrimitive` base — a

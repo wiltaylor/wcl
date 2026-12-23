@@ -5,8 +5,8 @@ Two layers decide how a site looks.
 - A **theme** is a colour palette. A site names one, and everything the renderer emits
   recolours. That covers the page, the text, the links, the headings and the code highlighting.
   It also covers the chart series, the callouts, the tables and the template chrome.
-- A **class** (and its neighbours `base`, `nest`, `media`, `font_face`, `keyframes`, `style`) is
-  a structured CSS rule. A class always wins over a theme default through the cascade.
+- A **rule** in a `stylesheet` block is typed CSS. Yours always win over a theme default
+  through the cascade. A `class` block names paint that a PDF, wireframe or terminal reads.
 
 Theme broadly. Override locally.
 
@@ -204,7 +204,7 @@ The renderer emits the palette as CSS custom properties named `--wdoc-<role>`, i
 :root { --wdoc-accent: var(--wdoc-green); }        /* the chosen accent hue */
 ```
 
-Everything else — the structured rules, the `class` system, the templates — paints with
+Everything else — the bundled rules, the `class` blocks, the templates — paints with
 `var(--wdoc-*)`. A new template therefore needs no theme work. Reference the variables and it
 themes for free.
 
@@ -257,91 +257,43 @@ stylesheet {
 - At-rules: `media`, `supports`, `container`, `layer` (label = the condition; around rules or
   inside one), `keyframes "name"`, `font_face`, `page`.
 - A property may repeat in one rule, for a fallback. The order is kept.
-- `sites = [:docs]` scopes the block, as for the kinds below.
-- `style name { rules = css { … } }` is a bundle placed with `css_style(:name)`.
+- `light { … }` / `dark { … }`: declarations or rules for one colour mode. Each follows the
+  reader's system, and the page's `data-theme` (the toggle) wins over it. No system preference
+  means dark. `theme_var(…)` needs neither.
+- A fragment with no `&` is a **descendant** (`"a"` → `.card a`). `&` attaches (`"&:hover"`).
+- `sites = [:docs]` scopes the block. Omitted or empty means **every** site, the opposite of
+  `page.sites`, which a multi-site document requires.
+- `style name { rules = css { … } }` is a bundle with a stylesheet of its own. Only a page whose
+  template returns `css_style(:name)` links it. The built-in ones: `book_css`, `webpage_css`,
+  `website_css`, `presentation_css`.
 - Errors that stop the build: an unknown property or keyword, a number without its unit, a
-  group with declarations and no selector around it, a string that holds `;`, a brace or `//`.
+  group (or `light` / `dark`) with declarations and no selector around it, a string that holds `;`, a brace or `//`.
 
-## Classes and structured rules
+## `class` blocks
 
-These older blocks hold one rule each, with its declarations in a string. Prefer `stylesheet`
-for new CSS. `class` is still the one with `dark` / `light` and the SVG paint fields.
-
-A `class <name> { … }` block declares one CSS class. Apply it by listing the name in a block's
-`class` field:
+A class needs no declaration: a `".accent"` rule and `class = ["accent"]` on a block are enough.
+A `class` block is for paint wdoc itself must read. A PDF drawing, a wireframe and a terminal
+take their colours from it, because no stylesheet reaches those.
 
 ```wcl
 class accent {
-  css = "font-weight:700;"
-  dark  { css = "color:#88c0d0;" }
-  light { css = "color:#5e81ac;" }
+  color = "#5e81ac"
+  dark { color = "#88c0d0" }
 }
 
 p "A highlighted paragraph." { class = ["accent"] }
 ```
 
-| Field group | Fields |
+| Field | Emits |
 | --- | --- |
-| Declarations | `css` — raw CSS declarations for this rule |
-| SVG paint | `fill`, `stroke`, `stroke_width`, `opacity` — so a class can theme a chart series or a diagram shape without a declaration string |
-| Callout | `accent` — sets `--callout-accent`, which colours a callout's heading, border and icon |
-| Nesting | `nest "selector" { css = … }` |
-| Modes | `dark { … }`, `light { … }` |
-| Scope | `sites = [:docs]` |
+| `color`, `background` | the CSS property; also the text of a wireframe, the text and ground of a terminal |
+| `fill`, `stroke`, `stroke_width`, `opacity` | SVG paint: chart series, diagram shapes, wireframe boxes |
+| `accent` | `--callout-accent`: a callout's heading, border and icon |
+| `dark { … }`, `light { … }` | the same fields for one colour mode. A PDF is always light. |
+| `sites = [:docs]` | scope |
 
-A `dark` or `light` sub-block takes the same fields as the class, minus the name. The class
-above emits as:
-
-```css
-.accent { font-weight:700;color:#88c0d0; }
-@media (prefers-color-scheme: light) { .accent { color:#5e81ac; } }
-:root[data-theme="dark"]  .accent { font-weight:700;color:#88c0d0; }
-:root[data-theme="light"] .accent { font-weight:700;color:#5e81ac; }
-```
-
-Dark is the base rule, light arrives through the media query, and the two `data-theme`
-selectors let the toggle override the system preference.
-
-### The rule vocabulary
-
-| Block | Declares |
-| --- | --- |
-| `class "name" { css = … }` | `.name { … }` |
-| `nest "frag" { css = … }` inside a class | A fragment with no `&` is a **descendant** (`.card .title`). A fragment with `&` attaches to the class itself (`.card:hover`). |
-| `base "selector" { css = … }` | Any rule whose root is not one bare class: an element, a reset, a selector list. |
-| `font_face "Family" { src = … }` | An `@font-face`, with typed `weight` / `style` / `display` descriptors. |
-| `media "(query)" { … }` | An `@media` wrapping `class` and `base` children. |
-| `keyframes "name" { base "from" {…} base "to" {…} }` | An `@keyframes`, whose frames are `base` blocks. |
-| `style "name" { … }` | A **named bundle** of structured rules. It has a stylesheet of its own; only a page whose template returns `css_style(:name)` links it. |
-
-```wcl
-class card {
-  css = "display:grid;"
-  nest ".title" { css = "font-weight:700;" }   // .card .title
-  nest "&:hover" { css = "opacity:0.8;" }      // .card:hover
-}
-
-base "body,.wdoc-body" { css = "margin:0;" }
-
-font_face "Inter" {
-  src     = "url('inter.woff2') format('woff2')"
-  weight  = "400"
-  display = "swap"
-}
-
-media "(max-width: 40rem)" {
-  class card { css = "display:block;" }
-}
-
-keyframes "pulse" {
-  base "from" { css = "opacity:0;" }
-  base "to"   { css = "opacity:1;" }
-}
-```
-
-A `style` bundle keeps template-local CSS beside the template instead of making it global. The
-built-in templates use it: `css_style(:book_css)`, `css_style(:webpage_css)`,
-`css_style(:website_css)`, `css_style(:presentation_css)`.
+Those are the only fields. Everything else is a rule in a `stylesheet`, and both may name one
+class. An empty `class "name" {}` declares a name and emits nothing.
 
 ### Hyphenated names
 
@@ -355,43 +307,26 @@ class "wdoc-series-1" { fill = "#88c0d0" }
 A name with other non-identifier characters, such as a space, still needs the quotes.
 
 Bare hyphenated names matter, because that is how you **override a built-in class**. wdoc's own
-rules use ordinary class blocks. A redeclaration therefore wins through the cascade. Useful
+rules carry no `!important`, so a redeclaration wins through the cascade. Useful
 names:
 
 | Class | Paints |
 | --- | --- |
 | `wdoc-series-1` … `wdoc-series-8` | The chart series palette. |
-| `callout` | The callout box. `nest "&.note"` and friends set each type's accent. |
+| `callout` | The callout box. `.callout.note` and friends set each type's accent. |
 | `code-card`, `code-filename`, `code-lang` | The code block chrome. |
 | `wdoc-table` | The table. |
 | `heading-1` … `heading-6` | The six heading levels. |
 | `wdoc-node`, `wdoc-process`, `wdoc-decision`, `wdoc-terminator` | Diagram shapes. |
 | `book-sidebar`, `book-chapter`, `book-section`, `site-nav`, `ws-header` | Template chrome. |
 
-### Site scoping
-
-`class`, `base`, `font_face`, `media` and `keyframes` each take an optional `sites` list:
-
-```wcl
-class hero { sites = [:marketing]  css = "font-size:3rem;" }
-```
-
-An omitted or empty list means **every** site. This is the opposite of `page.sites`, which a
-multi-site document requires.
-
 ## What the build checks
 
-### A line comment is an error
+### Text that leaves its declaration is an error
 
-`//` is not CSS. A browser throws away the rest of the declaration, so one stray line comment
-silently deletes the rules after it. A `css` value containing one is rejected at build time,
-like a schema violation. Use `/* … */`. A `//` inside a quoted string or a `url(…)` is a URL
+A string value goes into the CSS as written. A `//` in it (`wdoc::css_line_comment`), or a `;` or
+brace (`wdoc::css_value`), fails the build. A `//` inside a quoted string or a `url(…)` is a URL
 and passes.
-
-```wcl
-class card { css = "color:red; // muted" }        // rejected
-class card { css = "color:red; /* muted */" }     // fine
-```
 
 ### The class lint
 
@@ -443,10 +378,8 @@ carrying the class into an element.
 ## Gotchas
 
 - A `class` field is a **list**: `class = ["accent"]`, not `class = "accent"`.
-- The `css` field is opaque text. wdoc does not parse it, so a typo inside a declaration fails
-  silently in the browser rather than at build time (a `//` line comment is the one exception —
-  see above). Keep the selector in WCL blocks. Put only the declarations in `css`, so a mistake
-  can affect at most its own rule.
+- A quoted property or a string value is not checked. Use the unquoted property and a symbol or
+  a number with a unit, so that a typo fails the build.
 - A `theme` recolours what wdoc emits. It does not restyle raw HTML you inject with `raw(...)`.
   Paint that from `var(--wdoc-*)` yourself.
 - A palette role you omit emits **no** variable at all, unless the theme `extends` one that

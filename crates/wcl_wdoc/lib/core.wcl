@@ -13,10 +13,6 @@ namespace wdoc
 @document
 type Site {
   @children("class")          classes:     list<Class>
-  @children("base")           bases:       list<Base>
-  @children("font_face")      font_faces:  list<FontFace>
-  @children("media")          media:       list<Media>
-  @children("keyframes")      keyframes:   list<Keyframes>
   @children("style")          styles:      list<Style>
   @children("stylesheet")     stylesheets: list<Stylesheet>
   @children(SitePage)         pages:       list<SitePage>
@@ -53,25 +49,24 @@ type Site {
 @block("style")
 type Style {
   @inline(0) name: identifier
-  @children("class")      classes:    list<Class>
-  @children("base")       bases:      list<Base>
-  @children("font_face")  font_faces: list<FontFace>
-  @children("media")      media:      list<Media>
-  @children("keyframes")  keyframes:  list<Keyframes>
-  // Rules written with `css { … }`, after the blocks above.
-  rules: list<Css>?
+  // Written with `css { … }`.
+  rules: list<Css>
 }
-
-// Base page styling. Resets the body margin and makes it fill the
-// viewport so a themed `class "wdoc-body" { … }` background reaches every
-// edge (no white gutter / short-page gap). `<body class="wdoc-body">` is
-// emitted by the renderer's page shell.
-class "wdoc-body" { css = "margin: 0; min-height: 100vh;" }
 
 // The generated site-chooser index a multi-site build writes when no site
 // claims the root. A plain list, deliberately unstyled; the class is the
 // hook a document restyles it through.
 class "wdoc-site-index" {}
+
+// Base page styling. Resets the body margin and makes it fill the
+// viewport so a themed `class "wdoc-body" { … }` background reaches every
+// edge (no white gutter / short-page gap). `<body class="wdoc-body">` is
+// emitted by the renderer's page shell.
+stylesheet {
+  rules = css {
+    ".wdoc-body" { margin = 0; min-height = 100vh }
+  }
+}
 
 // Renderable-block interfaces describe OUTPUT, not placement:
 // `ContentBlock` lowers to the target-neutral page-content IR and
@@ -268,12 +263,15 @@ type Page extends SitePage {
 @block("frontmatter") @schemaless
 type Frontmatter { }
 
-// Style bundle. Referenced from any IR block's `class: list<utf8>?`
-// field; each entry names a class by its inline identifier. Classes
-// are document-global and emitted as `.name { ... }` rules in the
-// site's stylesheets.
+// The paint of one class: the colours that wdoc itself has to know. A drawing
+// in a PDF, a wireframe and a terminal take them from here, because no
+// stylesheet reaches those. On the web the class is a CSS rule like any other.
+//
+// Everything else about a class is a rule in a `stylesheet`: spacing, borders,
+// `:hover`, a selector of any other shape. An empty `class "name" {}` declares
+// a name that some script or reader styles, so the class lint accepts it.
 @block("class")
-type Class {
+type Class extends ClassPaint {
   @inline(0) name: identifier
 
   // Limit this class's CSS to specific sites (`sites = [:book]`), so a
@@ -282,99 +280,35 @@ type Class {
   // document requires).
   sites: list<symbol>?
 
-  // Opaque declarations are emitted after the SVG paint shorthand.
-  css: utf8?
-
-  // Selector fragments without `&` are descendants; `&` explicitly
-  // references the class selector for compound and pseudo selectors.
-  @children("nest") nests: list<Nest>
-
-  // Callout accent colour — emits the `--callout-accent` custom property,
-  // so a `callout` carrying this class is themed (heading / border / icon)
-  // without authoring CSS. The six built-in callout types set it too.
-  accent:      utf8?
-
-  // SVG painting (diagram shapes + chart series carry `class`es, so
-  // these theme bars / lines / slices without a raw declaration string).
-  fill:         utf8?
-  stroke:       utf8?
-  stroke_width: utf8?
-  opacity:      utf8?
-
   // Optional per-mode overrides. `dark` is the default mode; `light`
   // applies under a system `prefers-color-scheme: light` (and either
   // wins when the reader explicitly toggles). Same fields as the class.
-  @child("dark")  dark:  ClassMode?
-  @child("light") light: ClassModeLight?
+  @child("dark")  dark:  ClassDark?
+  @child("light") light: ClassLight?
 }
 
-// Per-mode styling for a `class`'s `dark {}` / `light {}` block — the
-// same styling fields as `Class` (minus the name).
+// Each field is a CSS value: `"#5e81ac"`, `"currentColor"`,
+// `theme_var(:accent)`.
+type ClassPaint {
+  // The text of a wireframe or a terminal.
+  color:        utf8?
+  // Behind a terminal.
+  background:   utf8?
+
+  // Diagram shapes and chart series, and the box of a wireframe.
+  fill:         utf8?
+  stroke:       utf8?
+  stroke_width: utf8?
+  opacity:      utf8?
+
+  // Callout accent colour — emits the `--callout-accent` custom property,
+  // so a `callout` carrying this class is themed (heading / border / icon).
+  // The six built-in callout types set it too.
+  accent:       utf8?
+}
+
 @block("dark")
-type ClassMode {
-  css:            utf8?
-  accent:         utf8?
-  fill:         utf8?
-  stroke:       utf8?
-  stroke_width: utf8?
-  opacity:      utf8?
-}
+type ClassDark extends ClassPaint {}
 
-// `light {}` block — structurally identical to `dark {}`.
 @block("light")
-type ClassModeLight {
-  css:            utf8?
-  accent:         utf8?
-  fill:         utf8?
-  stroke:       utf8?
-  stroke_width: utf8?
-  opacity:      utf8?
-}
-
-// A raw selector fragment nested beneath a class-rooted rule. A fragment
-// containing `&` attaches to the class selector; every other fragment is a
-// descendant.
-@block("nest")
-type Nest {
-  @inline(0) selector: utf8
-  css: utf8
-}
-
-// Element, reset, selector-list and tag-qualified rules whose root is not a
-// single bare class.
-@block("base")
-type Base {
-  @inline(0) selector: utf8
-  css: utf8
-  sites: list<symbol>?
-}
-
-// A typed @font-face declaration. The family and source are required; the
-// remaining descriptors are optional CSS values.
-@block("font_face")
-type FontFace {
-  @inline(0) family: utf8
-  src: utf8
-  weight: utf8?
-  style: utf8?
-  display: utf8?
-  sites: list<symbol>?
-}
-
-// A media query containing structured rules.
-@block("media")
-type Media {
-  @inline(0) query: utf8
-  @children("class") classes: list<Class>
-  @children("base") bases: list<Base>
-  sites: list<symbol>?
-}
-
-// A named animation whose frames use `base` blocks for `from`, `to`, or
-// percentage selectors.
-@block("keyframes")
-type Keyframes {
-  @inline(0) name: utf8
-  @children("base") frames: list<Base>
-  sites: list<symbol>?
-}
+type ClassLight extends ClassPaint {}

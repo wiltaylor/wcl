@@ -549,19 +549,46 @@ union Html {
 // diagram gets the `.wdoc-diagram-viewport` wrapper, so plain diagrams
 // are untouched; the controls paint with `currentColor` so they adopt the
 // page theme. The bundled `diagram-pan-zoom.js` drives the SVG `viewBox`.
-// Uses descendant + compound + `:hover` selectors, so it can't be a bare
-// `class`.
-class "wdoc-diagram-viewport" { css = "position: relative; display: inline-block; max-width: 100%;" }
-class "wdoc-diagram-viewport" {
-  nest "svg" { css = "display: block; max-width: 100%; height: auto; touch-action: none; cursor: grab;" }
-}
-class "wdoc-diagram-viewport" {
-  nest "&.panning svg" { css = "cursor: grabbing;" }
-}
-class "wdoc-diagram-controls" { css = "position: absolute; top: 6px; right: 6px; display: flex; flex-direction: column; gap: 4px;" }
-class "wdoc-diagram-controls" {
-  nest "button" { css = "width: 1.6rem; height: 1.6rem; padding: 0; display: flex; align-items: center; justify-content: center; font: inherit; font-size: 1rem; line-height: 1; cursor: pointer; color: inherit; background: rgba(127,127,127,0.12); border: 1px solid currentColor; border-radius: 4px; opacity: 0.6;" }
-}
-class "wdoc-diagram-controls" {
-  nest "button:hover" { css = "opacity: 1;" }
+stylesheet {
+  rules = css {
+    ".wdoc-diagram-viewport" {
+      position = :relative
+      display = :inline_block
+      max-width = 100pct
+      "svg" {
+        display = :block
+        max-width = 100pct
+        height = :auto
+        touch-action = :none
+        cursor = :grab
+      }
+      "&.panning svg" { cursor = :grabbing }
+    }
+    ".wdoc-diagram-controls" {
+      position = :absolute
+      top = 6px
+      right = 6px
+      display = :flex
+      flex-direction = :column
+      gap = 4px
+      "button" {
+        width = 1.6rem
+        height = 1.6rem
+        padding = 0
+        display = :flex
+        align-items = :center
+        justify-content = :center
+        font = :inherit
+        font-size = 1rem
+        line-height = 1
+        cursor = :pointer
+        color = :inherit
+        background = "rgba(127,127,127,0.12)"
+        border = [1px, :solid, :currentColor]
+        border-radius = 4px
+        opacity = 0.6
+      }
+      "button:hover" { opacity = 1 }
+    }
+  }
 }

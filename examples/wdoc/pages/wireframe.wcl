@@ -176,10 +176,14 @@ page wireframe { sites = [:showcase]
 // its class `fill` / `stroke` and raw `color` declaration and bakes them onto
 // the box and label;
 // the `dark` / `light` blocks adapt it to the reader's theme.
-class primary {
-  fill   = "#1f6feb"
-  stroke = "#1f6feb"
-  css    = "color:#ffffff;"
-  dark  { fill = "#388bfd"  stroke = "#388bfd" }
+class "primary" {
+  fill = "#1f6feb"  stroke = "#1f6feb"
+  dark { fill = "#388bfd"  stroke = "#388bfd" }
   light { fill = "#0969da"  stroke = "#0969da" }
+}
+
+stylesheet {
+  rules = css {
+    ".primary" { color = "#ffffff" }
+  }
 }

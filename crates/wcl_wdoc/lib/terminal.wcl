@@ -106,24 +106,6 @@ type TermText extends TermPrimitive {
   conceal: bool?
 }
 
-// Default terminal styling: the embedded JetBrains Mono Nerd Font faces
-// (served from `_wdoc/`, written only when a terminal is used), the
-// cell-grid font binding, window chrome, blink/cursor animation, and
-// replay controls. The terminal's colours come from the `class` system
-// (`.wdoc-terminal` is the bare-class default a user `class` overrides);
-// this carries the parts a class can't express — `@font-face`,
-// `@keyframes`, `:hover`, `[hidden]`, and the descendant `.wdoc-terminal-svg
-// text` selector.
-font_face "'JetBrainsMono Nerd Font'" { src = "url('_wdoc/JetBrainsMonoNerdFontMono-Regular.woff2') format('woff2')"  weight = "normal"  style = "normal"  display = "swap" }
-font_face "'JetBrainsMono Nerd Font'" { src = "url('_wdoc/JetBrainsMonoNerdFontMono-Bold.woff2') format('woff2')"  weight = "bold"  style = "normal"  display = "swap" }
-font_face "'JetBrainsMono Nerd Font'" { src = "url('_wdoc/JetBrainsMonoNerdFontMono-Italic.woff2') format('woff2')"  weight = "normal"  style = "italic"  display = "swap" }
-class "wdoc-terminal" { css = "display: inline-block; max-width: 100%; border-radius: 6px; overflow: hidden;" }
-class "wdoc-terminal" { css = "background: #1c1c1c; color: #d0d0d0;" }
-class "wdoc-terminal-svg" { css = "display: block; max-width: 100%; height: auto;" }
-class "wdoc-terminal-svg" {
-  nest "text" { css = "font-family: 'JetBrainsMono Nerd Font', ui-monospace, 'Cascadia Code', 'Fira Code', Menlo, Consolas, monospace;" }
-}
-class "term-chrome-bar" { css = "fill: currentColor; opacity: 0.08;" }
 // Two grouping hooks the SVG stamps and nothing styles: `term-chrome` wraps
 // the title bar, `term-cells` the character grid the replay player rewrites.
 class "term-chrome" {}
@@ -131,26 +113,95 @@ class "term-cells" {}
 // The replay's frame data rides in a `<script class="term-frames">` the
 // player finds by class; it is data, so nothing styles it.
 class "term-frames" {}
-class "term-title" { css = "fill: currentColor; opacity: 0.6; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 0.75em;" }
-class "term-close" { css = "stroke: currentColor; opacity: 0.55; stroke-width: 1.5; stroke-linecap: round;" }
-class "term-close" {
-  nest "&:hover" { css = "opacity: 1;" }
-}
-class "term-chrome-btn" { css = "fill: currentColor; opacity: 0.55; font-size: 0.8em; cursor: pointer;" }
-class "term-chrome-btn" {
-  nest "&:hover" { css = "opacity: 1;" }
-}
-class "term-cursor" { css = "fill: currentColor; opacity: 0.65;" }
-class "term-blink" { css = "animation: wdoc-term-blink 1s steps(1) infinite;" }
-keyframes "wdoc-term-blink" {
-  base "50%" { css = "opacity: 0;" }
-}
-class "wdoc-terminal-error" { css = "color: #bf616a; font-family: monospace;" }
-class "wdoc-terminal-player" { css = "position: relative;" }
-class "term-overlay-play" { css = "position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 4rem; height: 4rem; display: flex; align-items: center; justify-content: center; padding: 0; border: none; border-radius: 50%; cursor: pointer; background: rgba(20,20,20,0.55); color: #fff; font-size: 1.9rem; line-height: 1;" }
-class "term-overlay-play" {
-  nest "&:hover" { css = "background: rgba(20,20,20,0.75);" }
-}
-class "term-overlay-play" {
-  nest "&[hidden]" { css = "display: none;" }
+
+// Default terminal styling: the embedded JetBrains Mono Nerd Font faces
+// (served from `_wdoc/`, written only when a terminal is used), the
+// cell-grid font binding, window chrome, blink/cursor animation, and
+// replay controls. A user `class` overrides the colours of `.wdoc-terminal`.
+stylesheet {
+  rules = css {
+    font_face {
+      font-family = "'JetBrainsMono Nerd Font'"
+      font-weight = :normal
+      font-style = :normal
+      font-display = :swap
+      src = ["url('_wdoc/JetBrainsMonoNerdFontMono-Regular.woff2')", "format('woff2')"]
+    }
+    font_face {
+      font-family = "'JetBrainsMono Nerd Font'"
+      font-weight = :bold
+      font-style = :normal
+      font-display = :swap
+      src = ["url('_wdoc/JetBrainsMonoNerdFontMono-Bold.woff2')", "format('woff2')"]
+    }
+    font_face {
+      font-family = "'JetBrainsMono Nerd Font'"
+      font-weight = :normal
+      font-style = :italic
+      font-display = :swap
+      src = ["url('_wdoc/JetBrainsMonoNerdFontMono-Italic.woff2')", "format('woff2')"]
+    }
+    ".wdoc-terminal" {
+      display = :inline_block
+      max-width = 100pct
+      border-radius = 6px
+      overflow = :hidden
+    }
+    ".wdoc-terminal" { background = "#1c1c1c"; color = "#d0d0d0" }
+    ".wdoc-terminal-svg" {
+      display = :block
+      max-width = 100pct
+      height = :auto
+      "text" {
+        font-family = "'JetBrainsMono Nerd Font', ui-monospace, 'Cascadia Code', 'Fira Code', Menlo, Consolas, monospace"
+      }
+    }
+    ".term-chrome-bar" { fill = :currentColor; opacity = 0.08 }
+    ".term-title" {
+      fill = :currentColor
+      opacity = 0.6
+      font-family = "ui-sans-serif, system-ui, sans-serif"
+      font-size = 0.75em
+    }
+    ".term-close" {
+      stroke = :currentColor
+      opacity = 0.55
+      stroke-width = 1.5
+      stroke-linecap = :round
+      "&:hover" { opacity = 1 }
+    }
+    ".term-chrome-btn" {
+      fill = :currentColor
+      opacity = 0.55
+      font-size = 0.8em
+      cursor = :pointer
+      "&:hover" { opacity = 1 }
+    }
+    ".term-cursor" { fill = :currentColor; opacity = 0.65 }
+    ".term-blink" { animation = [:wdoc_term_blink, 1s, "steps(1)", :infinite] }
+    keyframes "wdoc-term-blink" { "50%" { opacity = 0 } }
+    ".wdoc-terminal-error" { color = "#bf616a"; font-family = :monospace }
+    ".wdoc-terminal-player" { position = :relative }
+    ".term-overlay-play" {
+      position = :absolute
+      top = 50pct
+      left = 50pct
+      transform = "translate(-50%, -50%)"
+      width = 4rem
+      height = 4rem
+      display = :flex
+      align-items = :center
+      justify-content = :center
+      padding = 0
+      border = :none
+      border-radius = 50pct
+      cursor = :pointer
+      background = "rgba(20,20,20,0.55)"
+      color = "#fff"
+      font-size = 1.9rem
+      line-height = 1
+      "&:hover" { background = "rgba(20,20,20,0.75)" }
+      "&[hidden]" { display = :none }
+    }
+  }
 }

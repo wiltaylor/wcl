@@ -1,107 +1,168 @@
 namespace wdoc
 
 style "wdoc-theme-font-defaults" {
-  base ":root" { css = "--wdoc-font-head:'IBM Plex Sans',system-ui,sans-serif;--wdoc-font-body:'Source Serif 4',Georgia,serif;--wdoc-font-mono:'JetBrains Mono',ui-monospace,monospace;" }
+  rules = css {
+    ":root" {
+      "--wdoc-font-head" = "'IBM Plex Sans',system-ui,sans-serif"
+      "--wdoc-font-body" = "'Source Serif 4',Georgia,serif"
+      "--wdoc-font-mono" = "'JetBrains Mono',ui-monospace,monospace"
+    }
+  }
 }
 
 style "wdoc-theme-apply" {
-  base "body,.wdoc-body" { css = "background:var(--wdoc-bg);color:var(--wdoc-fg);font-family:var(--wdoc-font-body);font-size:var(--wdoc-body-size, 17px);line-height:var(--wdoc-line-height, 1.7);" }
-  base "::selection" { css = "background:color-mix(in srgb, var(--wdoc-selection) 28%, transparent);" }
-  base "a,.link" { css = "color:var(--wdoc-link);text-decoration:none;border-bottom:1px solid color-mix(in srgb, var(--wdoc-link) 35%, transparent);" }
-  base "a:hover,.link:hover" { css = "border-bottom-color:var(--wdoc-link);" }
-  base ".heading-1,.heading-2,.heading-3,.heading-4,.heading-5,.heading-6" { css = "color:var(--wdoc-heading);font-family:var(--wdoc-font-head);" }
-  base "strong,.bold" { css = "color:var(--wdoc-heading);" }
-  base ".code,code,kbd" { css = "font-family:var(--wdoc-font-mono);background:var(--wdoc-bg-alt);border:1px solid var(--wdoc-border);border-radius:4px;padding:0.05em 0.35em;" }
-  base "kbd" { css = "border-color:var(--wdoc-border-strong);border-bottom-width:2px;color:var(--wdoc-fg-muted);" }
-  base "blockquote" { css = "border-left:3px solid var(--wdoc-accent);color:var(--wdoc-fg-muted);" }
-  base "hr" { css = "border:none;border-top:1px solid var(--wdoc-border);" }
-  base "figcaption" { css = "color:var(--wdoc-fg-muted);" }
-  class "code-card" { css = "background:var(--wdoc-bg-alt);border:1px solid var(--wdoc-border);" }
-  class "code-filename" { css = "color:var(--wdoc-fg-muted);border-bottom:1px solid var(--wdoc-border);font-family:var(--wdoc-font-mono);" }
-  class "code-lang" { css = "color:var(--wdoc-fg-subtle);" }
-  class "code-dots" {
-    nest "span" { css = "background:color-mix(in srgb, var(--wdoc-fg) 22%, transparent);" }
+  rules = css {
+    "body,.wdoc-body" {
+      background = theme_var(:bg)
+      color = theme_var(:fg)
+      font-family = theme_var(:font_body)
+      font-size = theme_var_or(:body_size, "17px")
+      line-height = theme_var_or(:line_height, "1.7")
+    }
+    "::selection" { background = "color-mix(in srgb, var(--wdoc-selection) 28%, transparent)" }
+    "a,.link" {
+      color = theme_var(:link)
+      text-decoration = :none
+      border-bottom = [1px, :solid, "color-mix(in srgb, var(--wdoc-link) 35%, transparent)"]
+    }
+    "a:hover,.link:hover" { border-bottom-color = theme_var(:link) }
+    ".heading-1,.heading-2,.heading-3,.heading-4,.heading-5,.heading-6" {
+      color = theme_var(:heading)
+      font-family = theme_var(:font_head)
+    }
+    "strong,.bold" { color = theme_var(:heading) }
+    ".code,code,kbd" {
+      font-family = theme_var(:font_mono)
+      background = theme_var(:bg_alt)
+      border = [1px, :solid, theme_var(:border)]
+      border-radius = 4px
+      padding = [0.05em, 0.35em]
+    }
+    "kbd" {
+      border-color = theme_var(:border_strong)
+      border-bottom-width = 2px
+      color = theme_var(:fg_muted)
+    }
+    "blockquote" {
+      border-left = [3px, :solid, theme_var(:accent)]
+      color = theme_var(:fg_muted)
+    }
+    "hr" { border = :none; border-top = [1px, :solid, theme_var(:border)] }
+    "figcaption" { color = theme_var(:fg_muted) }
+    ".code-card" { background = theme_var(:bg_alt); border = [1px, :solid, theme_var(:border)] }
+    ".code-filename" {
+      color = theme_var(:fg_muted)
+      border-bottom = [1px, :solid, theme_var(:border)]
+      font-family = theme_var(:font_mono)
+    }
+    ".code-lang" { color = theme_var(:fg_subtle) }
+    ".code-dots" {
+      "span" { background = "color-mix(in srgb, var(--wdoc-fg) 22%, transparent)" }
+    }
+    ".code-card" { ".code-line::before" { color = theme_var(:fg_subtle) } }
+    ".chapter-kicker" { color = theme_var(:accent); font-family = theme_var(:font_mono) }
+    ".chapter-meta" {
+      color = theme_var(:fg_muted)
+      border-top = [1px, :solid, theme_var(:border)]
+    }
+    ".chapter-subtitle" { color = theme_var(:fg_muted) }
+    ".book-rail-title,.book-onpage-title" { color = theme_var(:fg_subtle) }
+    ".book-onpage-link" {
+      color = theme_var(:fg_muted)
+      border-left = [2px, :solid, :transparent]
+      "&:hover" { color = theme_var(:fg) }
+      "&.active" { color = theme_var(:accent); border-left-color = theme_var(:accent) }
+    }
+    ".wdoc-footnotes" {
+      border-top = [1px, :solid, theme_var(:border)]
+      color = theme_var(:fg_muted)
+    }
+    ".footnote-ref" { color = theme_var(:accent) }
+    ".wdoc-badge" {
+      font-family = theme_var(:font_head)
+      background = "color-mix(in srgb, var(--wdoc-accent) 16%, var(--wdoc-book-bg))"
+      color = theme_var(:accent)
+      border = [1px, :solid, "color-mix(in srgb, var(--wdoc-accent) 32%, transparent)"]
+    }
+    "pre.code-block" {
+      background = theme_var(:bg_alt)
+      color = theme_var(:fg)
+      border-color = theme_var(:border)
+      font-family = theme_var(:font_mono)
+    }
+    ".wdoc-series-1" { fill = theme_var(:blue); stroke = theme_var(:blue) }
+    ".wdoc-series-2" { fill = theme_var(:green); stroke = theme_var(:green) }
+    ".wdoc-series-3" { fill = theme_var(:yellow); stroke = theme_var(:yellow) }
+    ".wdoc-series-4" { fill = theme_var(:red); stroke = theme_var(:red) }
+    ".wdoc-series-5" { fill = theme_var(:purple); stroke = theme_var(:purple) }
+    ".wdoc-series-6" { fill = theme_var(:cyan); stroke = theme_var(:cyan) }
+    ".wdoc-series-7" { fill = theme_var(:orange); stroke = theme_var(:orange) }
+    ".wdoc-series-8" { fill = theme_var(:pink); stroke = theme_var(:pink) }
+    ".wdoc-annotation" { fill = theme_var(:accent) }
+    ".wdoc-point-label" { fill = theme_var(:fg_muted) }
+    ".wdoc-process" { fill = theme_var(:bg_alt); stroke = theme_var(:blue) }
+    ".wdoc-decision" { fill = theme_var(:bg_alt); stroke = theme_var(:orange) }
+    ".wdoc-terminator" { fill = theme_var(:bg_alt); stroke = theme_var(:green) }
+    ".wdoc-node" { fill = theme_var(:bg_alt); stroke = theme_var(:border) }
+    ".wdoc-shape-text" { fill = theme_var(:fg) }
+    ".wdoc-boundary" { fill = :none; stroke = theme_var(:fg_muted); stroke-dasharray = [6, 4] }
+    ".wdoc-boundary-label" { fill = theme_var(:fg_muted); font-weight = 600 }
+    ".wdoc-edge-label" { fill = theme_var(:fg_muted) }
+    ".wdoc-participant" { fill = theme_var(:bg_alt); stroke = theme_var(:blue) }
+    ".wdoc-participant-line" { stroke = theme_var(:blue) }
+    ".wdoc-lifeline" { stroke = theme_var(:fg_muted) }
+    ".wdoc-seq-message" { stroke = theme_var(:fg) }
+    ".wdoc-seq-arrow" { fill = theme_var(:fg) }
+    ".wdoc-seq-text" { fill = theme_var(:fg) }
+    ".wdoc-note" { fill = theme_var(:bg_alt); stroke = theme_var(:yellow) }
+    ".wdoc-note-text" { fill = theme_var(:fg) }
+    ".wdoc-state" { fill = theme_var(:bg_alt); stroke = theme_var(:blue) }
+    ".wdoc-state-initial" { fill = theme_var(:fg) }
+    ".callout" {
+      "&.note" { "--callout-accent" = theme_var(:blue) }
+      "&.info" { "--callout-accent" = theme_var(:cyan) }
+      "&.tip" { "--callout-accent" = theme_var(:purple) }
+      "&.warning" { "--callout-accent" = theme_var(:yellow) }
+      "&.error" { "--callout-accent" = theme_var(:red) }
+      "&.success" { "--callout-accent" = theme_var(:green) }
+    }
+    ".callout" {
+      background = "color-mix(in srgb, var(--callout-accent) 9%, var(--wdoc-book-bg))"
+    }
+    ".wdoc-terminal-error,.wdoc-math-error" { color = theme_var(:red) }
+    ".wdoc-table" {
+      "th" {
+        background = theme_var(:bg_alt)
+        color = theme_var(:fg_muted)
+        font-family = theme_var(:font_head)
+      }
+    }
+    ".wdoc-table th,.wdoc-table td" { border-color = theme_var(:border) }
+    ".wdoc-table" {
+      "tbody tr:nth-child(even)" {
+        background = "color-mix(in srgb, var(--wdoc-fg) 4%, transparent)"
+      }
+    }
+    ".wdoc-map-card" {
+      background = theme_var(:bg_alt)
+      color = theme_var(:fg)
+      border-color = theme_var(:border)
+    }
+    ".wdoc-card" {
+      background = theme_var(:bg_alt)
+      color = theme_var(:fg)
+      border-color = theme_var(:border)
+    }
+    ".wdoc-preview" {
+      background = theme_var(:bg)
+      color = theme_var(:fg)
+      border-color = theme_var(:border)
+    }
+    ".wdoc-node-table-frame" { fill = theme_var(:bg_alt); stroke = theme_var(:border) }
+    ".wdoc-node-table-sep" { stroke = theme_var(:border) }
+    ".wdoc-node-table-port" { fill = theme_var(:blue); stroke = theme_var(:border) }
+    ".wdoc-node-table-title,.wdoc-node-row" { color = theme_var(:fg) }
+    ".wdoc-tree-label" { fill = theme_var(:fg) }
+    ".wdoc-tree-guide" { stroke = theme_var(:border_strong) }
   }
-  class "code-card" {
-    nest ".code-line::before" { css = "color:var(--wdoc-fg-subtle);" }
-  }
-  class "chapter-kicker" { css = "color:var(--wdoc-accent);font-family:var(--wdoc-font-mono);" }
-  class "chapter-meta" { css = "color:var(--wdoc-fg-muted);border-top:1px solid var(--wdoc-border);" }
-  class "chapter-subtitle" { css = "color:var(--wdoc-fg-muted);" }
-  base ".book-rail-title,.book-onpage-title" { css = "color:var(--wdoc-fg-subtle);" }
-  class "book-onpage-link" { css = "color:var(--wdoc-fg-muted);border-left:2px solid transparent;" }
-  class "book-onpage-link" {
-    nest "&:hover" { css = "color:var(--wdoc-fg);" }
-  }
-  class "book-onpage-link" {
-    nest "&.active" { css = "color:var(--wdoc-accent);border-left-color:var(--wdoc-accent);" }
-  }
-  class "wdoc-footnotes" { css = "border-top:1px solid var(--wdoc-border);color:var(--wdoc-fg-muted);" }
-  class "footnote-ref" { css = "color:var(--wdoc-accent);" }
-  class "wdoc-badge" { css = "font-family:var(--wdoc-font-head);background:color-mix(in srgb, var(--wdoc-accent) 16%, var(--wdoc-book-bg));color:var(--wdoc-accent);border:1px solid color-mix(in srgb, var(--wdoc-accent) 32%, transparent);" }
-  base "pre.code-block" { css = "background:var(--wdoc-bg-alt);color:var(--wdoc-fg);border-color:var(--wdoc-border);font-family:var(--wdoc-font-mono);" }
-  class "wdoc-series-1" { css = "fill:var(--wdoc-blue);stroke:var(--wdoc-blue);" }
-  class "wdoc-series-2" { css = "fill:var(--wdoc-green);stroke:var(--wdoc-green);" }
-  class "wdoc-series-3" { css = "fill:var(--wdoc-yellow);stroke:var(--wdoc-yellow);" }
-  class "wdoc-series-4" { css = "fill:var(--wdoc-red);stroke:var(--wdoc-red);" }
-  class "wdoc-series-5" { css = "fill:var(--wdoc-purple);stroke:var(--wdoc-purple);" }
-  class "wdoc-series-6" { css = "fill:var(--wdoc-cyan);stroke:var(--wdoc-cyan);" }
-  class "wdoc-series-7" { css = "fill:var(--wdoc-orange);stroke:var(--wdoc-orange);" }
-  class "wdoc-series-8" { css = "fill:var(--wdoc-pink);stroke:var(--wdoc-pink);" }
-  class "wdoc-annotation" { css = "fill:var(--wdoc-accent);" }
-  class "wdoc-point-label" { css = "fill:var(--wdoc-fg-muted);" }
-  class "wdoc-process" { css = "fill:var(--wdoc-bg-alt);stroke:var(--wdoc-blue);" }
-  class "wdoc-decision" { css = "fill:var(--wdoc-bg-alt);stroke:var(--wdoc-orange);" }
-  class "wdoc-terminator" { css = "fill:var(--wdoc-bg-alt);stroke:var(--wdoc-green);" }
-  class "wdoc-node" { css = "fill:var(--wdoc-bg-alt);stroke:var(--wdoc-border);" }
-  class "wdoc-shape-text" { css = "fill:var(--wdoc-fg);" }
-  class "wdoc-boundary" { css = "fill:none;stroke:var(--wdoc-fg-muted);stroke-dasharray:6 4;" }
-  class "wdoc-boundary-label" { css = "fill:var(--wdoc-fg-muted);font-weight:600;" }
-  class "wdoc-edge-label" { css = "fill:var(--wdoc-fg-muted);" }
-  class "wdoc-participant" { css = "fill:var(--wdoc-bg-alt);stroke:var(--wdoc-blue);" }
-  class "wdoc-participant-line" { css = "stroke:var(--wdoc-blue);" }
-  class "wdoc-lifeline" { css = "stroke:var(--wdoc-fg-muted);" }
-  class "wdoc-seq-message" { css = "stroke:var(--wdoc-fg);" }
-  class "wdoc-seq-arrow" { css = "fill:var(--wdoc-fg);" }
-  class "wdoc-seq-text" { css = "fill:var(--wdoc-fg);" }
-  class "wdoc-note" { css = "fill:var(--wdoc-bg-alt);stroke:var(--wdoc-yellow);" }
-  class "wdoc-note-text" { css = "fill:var(--wdoc-fg);" }
-  class "wdoc-state" { css = "fill:var(--wdoc-bg-alt);stroke:var(--wdoc-blue);" }
-  class "wdoc-state-initial" { css = "fill:var(--wdoc-fg);" }
-  class "callout" {
-    nest "&.note" { css = "--callout-accent:var(--wdoc-blue);" }
-  }
-  class "callout" {
-    nest "&.info" { css = "--callout-accent:var(--wdoc-cyan);" }
-  }
-  class "callout" {
-    nest "&.tip" { css = "--callout-accent:var(--wdoc-purple);" }
-  }
-  class "callout" {
-    nest "&.warning" { css = "--callout-accent:var(--wdoc-yellow);" }
-  }
-  class "callout" {
-    nest "&.error" { css = "--callout-accent:var(--wdoc-red);" }
-  }
-  class "callout" {
-    nest "&.success" { css = "--callout-accent:var(--wdoc-green);" }
-  }
-  class "callout" { css = "background:color-mix(in srgb, var(--callout-accent) 9%, var(--wdoc-book-bg));" }
-  base ".wdoc-terminal-error,.wdoc-math-error" { css = "color:var(--wdoc-red);" }
-  class "wdoc-table" {
-    nest "th" { css = "background:var(--wdoc-bg-alt);color:var(--wdoc-fg-muted);font-family:var(--wdoc-font-head);" }
-  }
-  base ".wdoc-table th,.wdoc-table td" { css = "border-color:var(--wdoc-border);" }
-  class "wdoc-table" {
-    nest "tbody tr:nth-child(even)" { css = "background:color-mix(in srgb, var(--wdoc-fg) 4%, transparent);" }
-  }
-  class "wdoc-map-card" { css = "background:var(--wdoc-bg-alt);color:var(--wdoc-fg);border-color:var(--wdoc-border);" }
-  class "wdoc-card" { css = "background:var(--wdoc-bg-alt);color:var(--wdoc-fg);border-color:var(--wdoc-border);" }
-  class "wdoc-preview" { css = "background:var(--wdoc-bg);color:var(--wdoc-fg);border-color:var(--wdoc-border);" }
-  class "wdoc-node-table-frame" { css = "fill:var(--wdoc-bg-alt);stroke:var(--wdoc-border);" }
-  class "wdoc-node-table-sep" { css = "stroke:var(--wdoc-border);" }
-  class "wdoc-node-table-port" { css = "fill:var(--wdoc-blue);stroke:var(--wdoc-border);" }
-  base ".wdoc-node-table-title,.wdoc-node-row" { css = "color:var(--wdoc-fg);" }
-  class "wdoc-tree-label" { css = "fill:var(--wdoc-fg);" }
-  class "wdoc-tree-guide" { css = "stroke:var(--wdoc-border-strong);" }
 }

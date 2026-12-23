@@ -121,10 +121,6 @@ type WdocRepeater extends ContentBlock {
   @children(SitePage)     pages:    list<SitePage>
   @children("item")       nav_items: list<NavItem>
   @children("class")      classes:  list<Class>
-  @children("base")       bases:    list<Base>
-  @children("font_face")  fonts:    list<FontFace>
-  @children("media")      media:    list<Media>
-  @children("keyframes")  keyframes: list<Keyframes>
   @children("stylesheet") stylesheets: list<Stylesheet>
 }
 

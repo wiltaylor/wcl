@@ -20,17 +20,40 @@ site web {
 
 // The design's CSS, in a `style` block for a single-file example.
 style "landing_css" {
-  base "body" { css = "font-family: Inter, system-ui, sans-serif;" }
-  class "nav" { css = "display: flex; align-items: center; justify-content: space-between; padding: 1rem 2rem; border-bottom: 1px solid var(--wdoc-border); position: sticky; top: 0; background: var(--wdoc-bg);" }
-  class "nav" {
-    nest ".brand" { css = "font-weight: 700; font-size: 1.2rem;" }
+  rules = css {
+    "body" { font-family = "Inter, system-ui, sans-serif" }
+    ".nav" {
+      display = :flex
+      align-items = :center
+      justify-content = :space_between
+      padding = [1rem, 2rem]
+      border-bottom = [1px, :solid, theme_var(:border)]
+      position = :sticky
+      top = 0
+      background = theme_var(:bg)
+      ".brand" { font-weight = 700; font-size = 1.2rem }
+    }
+    ".hero" {
+      text-align = :center
+      padding = [5rem, 2rem]
+      background = "color-mix(in srgb, var(--wdoc-accent) 12%, var(--wdoc-bg))"
+      "h1" { font-size = 3rem; margin = [0, 0, 0.5rem] }
+    }
+    ".wrap" {
+      display = :grid
+      grid-template-columns = ["minmax(0,1fr)", 15rem]
+      gap = 2.5rem
+      max-width = 64rem
+      margin = [0, :auto]
+      padding = [3rem, 2rem]
+    }
+    ".foot" {
+      text-align = :center
+      padding = 2rem
+      opacity = 0.7
+      border-top = [1px, :solid, theme_var(:border)]
+    }
   }
-  class "hero" { css = "text-align: center; padding: 5rem 2rem; background: color-mix(in srgb, var(--wdoc-accent) 12%, var(--wdoc-bg));" }
-  class "hero" {
-    nest "h1" { css = "font-size: 3rem; margin: 0 0 .5rem;" }
-  }
-  class "wrap" { css = "display: grid; grid-template-columns: minmax(0,1fr) 15rem; gap: 2.5rem; max-width: 64rem; margin: 0 auto; padding: 3rem 2rem;" }
-  class "foot" { css = "text-align: center; padding: 2rem; opacity: .7; border-top: 1px solid var(--wdoc-border);" }
 }
 
 // The custom layout: paste your design and mark the slots. Head content

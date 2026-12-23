@@ -164,7 +164,7 @@ WCL
 
   p "There are two ways to keep content out of a site, and they work at different scales. A `page` names its sites with the ordinary `sites` **field**. A page belongs to sites, so that is data. `@only(sites = …)` scopes **one block inside a page** that several sites share. Reach for the field when the whole page is site-specific and for the decorator when one paragraph is."
 
-  p "The styling blocks (`class`, `base`, `media`, `keyframes`, `font_face`) carry their own `sites` field for the same reason. [Styling rules](wdoc_css) covers that one."
+  p "The styling blocks (`stylesheet` and `class`) carry their own `sites` field for the same reason. [Styling rules](wdoc_css) covers that one."
 
   h2 "The templates axis"
 

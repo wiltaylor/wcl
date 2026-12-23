@@ -386,8 +386,8 @@ diagram { width = 320  height = 120
 }
 ```
 
-A `class` block understands `fill`, `stroke`, `stroke_width`, `opacity`, a `css` escape hatch
-for anything else, and `dark { }` / `light { }` overrides. Redeclare a built-in name — such as
+A `class` block understands `fill`, `stroke`, `stroke_width`, `opacity`, and `dark { }` /
+`light { }` overrides. Any other CSS is a `".name" { … }` rule in a `stylesheet`. Redeclare a built-in name — such as
 a chart's `wdoc-series-1` — to recolour it everywhere.
 
 Ready-made shape classes that read the theme palette:

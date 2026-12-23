@@ -36,8 +36,8 @@ Three things follow:
   `-2`, then `-3`. A page that renders bare gets none: no `default_template`, and no page
   `template`. Set `id` when you need a target that survives a wording change. Nothing visible
   is injected into a heading — it renders exactly the text you wrote.
-- The `heading-N` class is a style hook. Restyle a level by declaring
-  `class heading-2 { css = "…" }`.
+- The `heading-N` class is a style hook. Restyle a level with a rule:
+  `stylesheet { rules = css { ".heading-2" { … } } }`.
 - The `book` template lists the page's own h2 and h3 headings in the right-hand "on this page"
   rail. It derives that from the authored headings; no field controls it. The same pass numbers
   h2 and h3 (`1`, `1.1`, `2`), but that number reaches only the outline entry a template
@@ -161,7 +161,11 @@ inline_pattern kbd {
     [InlineSpan::Plain { text: at(g, 1), class: ["kbd"] }]
 }
 
-class kbd { css = "font-family:var(--wdoc-font-mono);border:1px solid;" }
+stylesheet {
+  rules = css {
+    ".kbd" { font-family = theme_var(:font_mono); border = [1px, :solid] }
+  }
+}
 
 p "Press ||Ctrl+C|| to stop."
 ```

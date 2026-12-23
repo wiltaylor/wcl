@@ -64,8 +64,12 @@ type Li extends ListNode {
 // get hierarchical "1.1" markers via CSS counters: each nested
 // `ol.wdoc-list-numbered` resets its own counter, and `counters(…, ".")`
 // joins every level in scope. Uses element+class selectors and no
-// `--wdoc-*` vars (markers follow the surrounding text colour), so it's a
-// structured base rules rather than a bare class; user rules still cascade over it.
-base "ol.wdoc-list-numbered" { css = "counter-reset: wdoc-li;" }
-base "ol.wdoc-list-numbered > li" { css = "counter-increment: wdoc-li;" }
-base "ol.wdoc-list-numbered > li::marker" { css = "content: counters(wdoc-li, \".\") \". \";" }
+// `--wdoc-*` vars (markers follow the surrounding text colour), so
+// the author's rules still cascade over it.
+stylesheet {
+  rules = css {
+    "ol.wdoc-list-numbered" { counter-reset = :wdoc_li }
+    "ol.wdoc-list-numbered > li" { counter-increment = :wdoc_li }
+    "ol.wdoc-list-numbered > li::marker" { content = ["counters(wdoc-li, \".\")", "\". \""] }
+  }
+}

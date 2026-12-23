@@ -9,8 +9,10 @@
 // a live table further down — the same shape `docs/pages/reference/wdoc/
 // styling.wcl` uses for its `sty-accent` demo. The `wdoc-ch25-` prefix keeps
 // the rule from reaching the other 41 chapters under a name they might want.
-class "wdoc-ch25-right" {
-  nest "th:nth-child(3), td:nth-child(3)" { css = "text-align: right;" }
+stylesheet {
+  rules = css {
+    ".wdoc-ch25-right" { "th:nth-child(3), td:nth-child(3)" { text-align = :right } }
+  }
 }
 
 page wdoc_tables {
@@ -402,12 +404,14 @@ WCL
 CSS
   }
 
-  p "Change the alignment with a class. Declare a class with a `nest` selector that picks the column, list that class in the table's `class` field, and the cascade does the rest. A `class` rule comes after the base rules, so it wins without `!important`:"
+  p "Change the alignment with a class. Write a rule that picks the column inside that class, list the class in the table's `class` field, and the cascade does the rest. Your rules come after the library's, so they win without `!important`:"
 
   code wcl {
     source = <<'WCL'
-class "num-right" {
-  nest "th:nth-child(3), td:nth-child(3)" { css = "text-align: right;" }
+stylesheet {
+  rules = css {
+    ".num-right" { "th:nth-child(3), td:nth-child(3)" { text-align = :right } }
+  }
 }
 
 table {
@@ -420,7 +424,7 @@ table {
 WCL
   }
 
-  p "The third column right-aligns. A `class` block is site-wide, so this chapter declares the same rule under the prefixed name `wdoc-ch25-right` to keep a generic `num-right` out of the other 41 chapters. The table below uses it:"
+  p "The third column right-aligns. A stylesheet is site-wide, so this chapter declares the same rule under the prefixed name `wdoc-ch25-right` to keep a generic `num-right` out of the other 41 chapters. The table below uses it:"
 
   table {
     class = ["wdoc-ch25-right"]
@@ -430,7 +434,7 @@ WCL
       | "db"      | "us-east-1" | "5432" |
   }
 
-  p "Two consequences worth stating plainly. The selector picks the column **by position**, so if you insert a column, the alignment moves with the index rather than with the data. And alignment is CSS, so it exists in the HTML build and nowhere else. The Markdown backend writes `| --- |` separators with no alignment colons, and the PDF backend lays every cell out left-aligned. [Styling rules](wdoc_css) covers `class`, `base` and `nest` in full."
+  p "Two consequences worth stating plainly. The selector picks the column **by position**, so if you insert a column, the alignment moves with the index rather than with the data. And alignment is CSS, so it exists in the HTML build and nowhere else. The Markdown backend writes `| --- |` separators with no alignment colons, and the PDF backend lays every cell out left-aligned. [Styling rules](wdoc_css) covers selectors in full."
 
   h3 "Captions"
 
@@ -516,7 +520,7 @@ WCL
 
   list {
     li "[Text and formatting](wdoc_formatting). The inline patterns that run inside every `li` and every string cell."
-    li "[Styling rules](wdoc_css). `class`, `base`, `nest`, and the cascade the alignment recipe leans on."
+    li "[Styling rules](wdoc_css). Selectors, nesting, and the cascade the alignment recipe leans on."
     li "[Data views](wdoc_data_views). Components, repeaters and the slots that feed a computed table's `rows`."
     li "[Output targets](wdoc_outputs). What HTML, PDF and Markdown builds each do with the same page."
     li "[Writing your own blocks](wdoc_extending). `lower`, the `Content` union, and `@native`."

@@ -42,15 +42,24 @@ type Math extends ContentBlock {
   ]
 }
 
+// The inline (baseline-aligned) equation wrapper. Deliberately unstyled:
+// an inline equation flows with its sentence.
+class "wdoc-math-inline" {}
+
 // Centring + scroll-on-overflow for block equations, and the inline
 // error marker. No blanket `path { fill }` rule — the Rust renderer
 // rewrites only the *default* black to `currentColor`, so an explicit
 // `\textcolor{…}` keeps its colour; a CSS override would clobber it.
-class "wdoc-math" { css = "display: block; text-align: center; margin: 1em 0; overflow-x: auto; overflow-y: hidden;" }
-class "wdoc-math" {
-  nest "svg" { css = "max-width: 100%;" }
+stylesheet {
+  rules = css {
+    ".wdoc-math" {
+      display = :block
+      text-align = :center
+      margin = [1em, 0]
+      overflow-x = :auto
+      overflow-y = :hidden
+      "svg" { max-width = 100pct }
+    }
+    ".wdoc-math-error" { font-family = :monospace; color = "#bf616a" }
+  }
 }
-class "wdoc-math-error" { css = "font-family: monospace; color: #bf616a;" }
-// The inline (baseline-aligned) equation wrapper. Deliberately unstyled:
-// an inline equation flows with its sentence.
-class "wdoc-math-inline" {}

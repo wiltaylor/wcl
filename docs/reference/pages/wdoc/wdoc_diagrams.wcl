@@ -222,7 +222,7 @@ rect { class = ["tile"]  x = 20.0  y = 20.0  width = 80.0  height = 40.0 }
 WCL
   }
 
-  p "The four painting fields a `class` (and its `dark {}` / `light {}` blocks) may set are `fill`, `stroke`, `stroke_width` and `opacity`. Other CSS goes in the block's `css` field, as a declaration string. The stdlib ships ready-made shape classes that read the theme palette: `wdoc-node`, `wdoc-process`, `wdoc-decision`, `wdoc-terminator` for shape bodies and `wdoc-shape-text` for their captions. A shape therefore needs no colours of its own to look like it belongs. [Styling rules](wdoc_css) covers the class system as a whole."
+  p "The four painting fields a `class` (and its `dark {}` / `light {}` blocks) may set are `fill`, `stroke`, `stroke_width` and `opacity`. Other CSS goes in a [stylesheet rule](wdoc_css) for the same class. The stdlib ships ready-made shape classes that read the theme palette: `wdoc-node`, `wdoc-process`, `wdoc-decision`, `wdoc-terminator` for shape bodies and `wdoc-shape-text` for their captions. A shape therefore needs no colours of its own to look like it belongs. [Styling rules](wdoc_css) covers the class system as a whole."
 
   p "**Opacity is class-only.** No shape declares an `opacity` field. The union of every paint field on `rect` is `fill` and `stroke`. If you want a translucent shape, it gets a class."
 

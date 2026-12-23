@@ -104,11 +104,15 @@ The kind reaches the output as a `data-kind` attribute on the drawn path:
 Two consequences:
 
 - **`:default`, `:flow` and `:data` look identical out of the box.** No bundled theme styles
-  them apart. They are a hook, not a built-in appearance. Style them yourself with a `base`
-  rule carrying an attribute selector:
+  them apart. They are a hook, not a built-in appearance. Style them yourself with a
+  rule on the attribute:
 
   ```wcl
-  base "[data-kind=\"data\"]" { css = "stroke-dasharray: 6 3;" }
+  stylesheet {
+    rules = css {
+      "[data-kind=\"data\"]" { stroke-dasharray = [6, 3] }
+    }
+  }
   ```
 
 - **`:yes` and `:no` also label their edge** with that word. This is how a decision branch names
@@ -186,7 +190,11 @@ joins the `viewBox` fit, so a label wider than its shapes does not clip. Restyle
 redeclaring the class:
 
 ```wcl
-class "wdoc-edge-label" { css = "font-weight: 600;" }
+stylesheet {
+  rules = css {
+    ".wdoc-edge-label" { font-weight = 600 }
+  }
+}
 ```
 
 ## Gotchas

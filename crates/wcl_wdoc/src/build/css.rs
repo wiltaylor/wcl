@@ -9,10 +9,10 @@ use super::assets::{BOOK_FONT_FILES, write_asset};
 use super::check::BuildError;
 use super::incremental::digest;
 use super::sites::block_in_site;
-use crate::html::{render_css_block, site_theme_css, stylesheet_link};
+use crate::html::{render_class, render_rules, site_theme_css, stylesheet_link};
 use crate::render::{
     MAX_LOWER_DEPTH, Warnings, expand_component_children, expand_instance_children,
-    expand_repeater_children, field_utf8,
+    expand_repeater_children,
 };
 use crate::routes::relativize_css;
 
@@ -133,7 +133,7 @@ pub(super) fn bundled_asset_refs(css: &str) -> Vec<&str> {
 /// classes). `is_lib` is the origin, carried through expansion. Non-CSS,
 /// non-generator blocks (pages, etc.) contribute nothing, exactly as before.
 ///
-/// A `font_face` naming a bundled font this site does not ship is dropped
+/// A `font_face` rule naming a bundled font this site does not ship is dropped
 /// (see [`BundledFonts`]). The test is on the *file named*, not on where the
 /// rule was written: `is_lib` marks any imported file, a user's own pages
 /// included, so it says nothing about whose font this is.
@@ -144,12 +144,13 @@ pub(super) fn collect_css_block(
     css: &mut CssBuckets,
 ) {
     match b.kind() {
-        "class" | "base" | "font_face" | "media" | "keyframes" | "stylesheet" => {
-            if b.kind() == "font_face" && !fonts.resolves(&field_utf8(b, "src").unwrap_or_default())
-            {
-                return;
-            }
-            if let Some(rule) = render_css_block(b) {
+        "class" | "stylesheet" => {
+            let rule = if b.kind() == "class" {
+                render_class(b)
+            } else {
+                Some(render_rules(b, |face| fonts.resolves(face)))
+            };
+            if let Some(rule) = rule {
                 css.declared.extend(rule.classes.iter().cloned());
                 // An empty `class "name" {}` declares its name and emits
                 // nothing — the way an author says a hook is deliberate.
@@ -163,14 +164,12 @@ pub(super) fn collect_css_block(
                 }
             }
         }
-        // A named `style` emits nothing here — a template splices it into
-        // its own page (`Html::Style`). Its rules are still rules, so its
-        // class vocabulary counts for the lint. Rendered through the same
-        // function the template's own splice uses, so the two readings of a
-        // bundle cannot diverge. A bundle no template splices reads as dead
-        // code, which is what it is.
+        // A named `style` emits nothing here: it has a stylesheet of its own,
+        // which a page links when it uses it (`Html::Style`). Its rules are
+        // still rules, so its class vocabulary counts for the lint. A bundle
+        // no template uses reads as dead code, which is what it is.
         "style" => {
-            let rules = crate::html::render_style(b);
+            let rules = render_rules(b, |_| true);
             css.declared.extend(rules.classes.iter().cloned());
             if !is_lib && !rules.text.is_empty() {
                 css.authored.extend(rules.classes);

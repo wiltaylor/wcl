@@ -135,8 +135,8 @@ page notes {
 
 Two ways to keep content out of a site, at different scales. A `page` names its sites with the
 ordinary `sites` **field** — a page belongs to sites, so that is data. `@only(sites = …)`
-scopes **one block inside a page** that several sites share. The styling blocks (`class`,
-`base`, `media`, `keyframes`, `font_face`) carry their own `sites` field for the same reason.
+scopes **one block inside a page** that several sites share. The styling blocks
+(`stylesheet` and `class`) carry their own `sites` field for the same reason.
 
 ## The templates axis
 

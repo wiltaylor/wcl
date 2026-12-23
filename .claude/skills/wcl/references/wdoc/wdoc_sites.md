@@ -37,7 +37,7 @@ These tags are legal at the top level of a wdoc document:
 | `page` | one rendered page |
 | `site` | one output site |
 | `template` | a custom layout |
-| `theme`, `class`, `base`, `font_face`, `media`, `keyframes`, `style` | styling |
+| `theme`, `stylesheet`, `style`, `class` | styling |
 | `inline_pattern` | a custom prose pattern |
 | `iconset`, `tileset` | asset registries |
 | `wdoc_component`, `wdoc_repeater`, `partial`, `body` | reusable content |
@@ -351,8 +351,8 @@ A template on a sub-site sees a back-link to the root site (`TemplateCtx.home_hr
 - Put each block on **its own line**. A second block on the same line becomes a *child* of the
   first. `li "one"  li "two"` renders one item, and `h2 "Agenda"  list { … }` fails with
   `block kind 'li' is not allowed inside 'h2'`.
-- `sites` on a `page` is required in a multi-site document. `sites` on a `class`, `base`,
-  `font_face`, `media` or `keyframes` is always optional. An omitted list there means every
+- `sites` on a `page` is required in a multi-site document. `sites` on a `stylesheet`
+  or a `class` is always optional. An omitted list there means every
   site.
 - `assets` copies a folder verbatim, so it also takes an externally-built bundle — a Vite or a
   webpack `dist/`. Reference the copied files by their output path.

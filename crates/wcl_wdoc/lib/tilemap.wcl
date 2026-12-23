@@ -83,12 +83,13 @@ type Tilemap extends SvgBlock {
 // Default tilemap styling. Pixel-art tilesets read best with
 // nearest-neighbour scaling, so tile images render `pixelated` by
 // default; a `smooth = true` tilemap opts back into the browser's
-// default smoothing via the extra `smooth` class. Uses descendant +
-// compound selectors, so it can't be a bare `class`.
-class "wdoc-tilemap" {
-  nest "image" { css = "image-rendering: pixelated;" }
-}
-class "wdoc-tilemap" {
-  nest "&.smooth image" { css = "image-rendering: auto;" }
+// default smoothing via the extra `smooth` class.
+stylesheet {
+  rules = css {
+    ".wdoc-tilemap" {
+      "image" { image-rendering = :pixelated }
+      "&.smooth image" { image-rendering = :auto }
+    }
+  }
 }
 

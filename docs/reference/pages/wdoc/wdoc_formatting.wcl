@@ -388,7 +388,11 @@ inline_pattern strike {
     [InlineSpan::Plain { text: at(g, 1), class: ["strike"] }]
 }
 
-class "strike" { css = "text-decoration:line-through;" }
+stylesheet {
+  rules = css {
+    ".strike" { text-decoration = :line_through }
+  }
+}
 WCL
   }
 

@@ -67,23 +67,27 @@ type Dopesheet extends SvgBlock {
   connect_points: list<AnchorSide>?
 }
 
+// The frame window the player retargets each tick. Its geometry is
+// computed, so it carries no rule — the class is the hook.
+class "dope-frame" {}
+
 // Default dopesheet styling. Sprite art reads best with nearest-neighbour
 // scaling, so the frame image renders `pixelated` by default; a
 // `smooth = true` dopesheet opts back into the browser's default
 // smoothing via the extra `smooth` class. The whole group is clickable
 // (play/pause); the `.dope-btn` overlay glyph follows `currentColor`.
-// Descendant + compound selectors, so it can't be a bare `class`.
-class "wdoc-dopesheet" { css = "cursor: pointer;" }
-class "wdoc-dopesheet" {
-  nest "image" { css = "image-rendering: pixelated;" }
-}
-class "wdoc-dopesheet" {
-  nest "&.smooth image" { css = "image-rendering: auto;" }
-}
-class "dope-btn" { css = "fill: currentColor; opacity: 0.7; cursor: pointer;" }
-// The frame window the player retargets each tick. Its geometry is
-// computed, so it carries no rule — the class is the hook.
-class "dope-frame" {}
-class "dope-btn" {
-  nest "&:hover" { css = "opacity: 1;" }
+stylesheet {
+  rules = css {
+    ".wdoc-dopesheet" {
+      cursor = :pointer
+      "image" { image-rendering = :pixelated }
+      "&.smooth image" { image-rendering = :auto }
+    }
+    ".dope-btn" {
+      fill = :currentColor
+      opacity = 0.7
+      cursor = :pointer
+      "&:hover" { opacity = 1 }
+    }
+  }
 }

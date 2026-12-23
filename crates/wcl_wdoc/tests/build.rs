@@ -64,44 +64,46 @@ fn css_block_vocabulary_reproduces_representative_rules_losslessly() {
     write_fixture(
         &src,
         r#"
-base ".__css_roundtrip_start" { css = "--roundtrip:start;" }
 
-class "card" {
-  fill = "currentColor"
-  css = "display:grid;"
-  nest ".title" { css = "font-weight:700;" }
-  nest "&:hover" { css = "transform:scale(1.05);" }
-  nest ".subtitle, &.featured" { css = "opacity:0.8;" }
-  nest "[data-label=\"A&B\"]" { css = "text-decoration:none;" }
-}
+stylesheet {
+  rules = css {
+    ".__css_roundtrip_start" { "--roundtrip" = "start" }
+    ".card" {
+      display = :grid
+      ".title" { font-weight = 700 }
+      "&:hover" { transform = "scale(1.05)" }
+      ".subtitle, &.featured" { opacity = 0.8 }
+      "[data-label=\"A&B\"]" { text-decoration = :none }
+    }
 
-class "nest-only" {
-  nest ".child" { css = "display:block;" }
-}
+    ".nest-only" { ".child" { display = :block } }
 
-base "body,.wdoc-body" { css = "margin:0;" }
+    "body,.wdoc-body" { margin = 0 }
 
-font_face "Inter" {
-  src = "url('inter.woff2') format('woff2')"
-  weight = "400"
-  style = "normal"
-  display = "swap"
-}
+    font_face {
+      font-family = :Inter
+      font-weight = 400
+      font-style = :normal
+      font-display = :swap
+      src = ["url('inter.woff2')", "format('woff2')"]
+    }
 
-media "(max-width: 40rem)" {
-  class "card" {
-    css = "display:block;"
-    nest "&.featured" { css = "grid-column:1;" }
+    media "(max-width: 40rem)" {
+      ".card" {
+        display = :block
+        "&.featured" { grid-column = 1 }
+      }
+    }
+
+    keyframes "pulse" {
+      "from" { opacity = 0 }
+      "50%" { opacity = 0.5 }
+      "to" { opacity = 1 }
+    }
+
+    ".__css_roundtrip_end" { "--roundtrip" = "end" }
   }
 }
-
-keyframes "pulse" {
-  base "from" { css = "opacity:0;" }
-  base "50%" { css = "opacity:0.5;" }
-  base "to" { css = "opacity:1;" }
-}
-
-base ".__css_roundtrip_end" { css = "--roundtrip:end;" }
 
 page index { p "CSS vocabulary" }
 "#,
@@ -112,26 +114,24 @@ page index { p "CSS vocabulary" }
     let html = read_page(out.path().join("index.html")).expect("read html");
 
     let representative_css = concat!(
-        ".__css_roundtrip_start { --roundtrip:start; }\n",
-        ".card { fill:currentColor;display:grid; }\n",
-        ".card .title { font-weight:700; }\n",
-        ".card:hover { transform:scale(1.05); }\n",
-        ".card .subtitle, .card.featured { opacity:0.8; }\n",
-        ".card [data-label=\"A&B\"] { text-decoration:none; }\n",
-        ".nest-only .child { display:block; }\n",
-        "body,.wdoc-body { margin:0; }\n",
+        ".__css_roundtrip_start { --roundtrip: start; }\n",
+        ".card { display: grid; }\n",
+        ".card .title { font-weight: 700; }\n",
+        ".card:hover { transform: scale(1.05); }\n",
+        ".card .subtitle, .card.featured { opacity: 0.8; }\n",
+        ".card [data-label=\"A&B\"] { text-decoration: none; }\n",
+        ".nest-only .child { display: block; }\n",
+        "body,.wdoc-body { margin: 0; }\n",
         "@font-face { font-family: Inter; font-weight: 400; font-style: normal; font-display: swap; src: url('inter.woff2') format('woff2'); }\n",
-        "@media (max-width: 40rem) { .card { display:block; }\n",
-        ".card.featured { grid-column:1; } }\n",
-        "@keyframes pulse { from { opacity:0; }\n",
-        "50% { opacity:0.5; }\n",
-        "to { opacity:1; } }\n",
-        ".__css_roundtrip_end { --roundtrip:end; }",
+        "@media (max-width: 40rem) { .card { display: block; }\n",
+        ".card.featured { grid-column: 1; } }\n",
+        "@keyframes pulse { from { opacity: 0; } 50% { opacity: 0.5; } to { opacity: 1; } }\n",
+        ".__css_roundtrip_end { --roundtrip: end; }",
     );
     let start = html
         .find(".__css_roundtrip_start")
         .expect("round-trip start marker");
-    let end_rule = ".__css_roundtrip_end { --roundtrip:end; }";
+    let end_rule = ".__css_roundtrip_end { --roundtrip: end; }";
     let end = html[start..]
         .find(end_rule)
         .map(|offset| start + offset + end_rule.len())
@@ -144,8 +144,7 @@ fn class_vocabulary_rejects_tag_and_retired_shorthand_fields_in_every_mode() {
     let tmp = TempDir::new().expect("mkdir tempdir");
     let src = tmp.path().join("retired-class-fields.wcl");
     let retired_fields = r#"
-    color = "red"
-    background = "black"
+    css = "color: red"
     bold = true
     italic = true
     underline = true
@@ -179,8 +178,8 @@ page index {{ p "Retired fields" }}
 
     let out = TempDir::new().expect("mkdir out");
     match build(&src, out.path(), None) {
-        Err(BuildError::Schema(n)) if n.len() == 52 => {}
-        Err(_) => panic!("expected 52 schema violations for tag + retired fields"),
+        Err(BuildError::Schema(n)) if n.len() == 49 => {}
+        Err(_) => panic!("expected 49 schema violations for tag + retired fields"),
         Ok(_) => panic!("tag and retired class shorthand fields were accepted"),
     }
 }
@@ -208,11 +207,11 @@ fn build_emits_fundamentals_for_example_site() {
     // The example's `accent` uses the theme accent var so it adapts per
     // site theme (rather than a fixed colour that muddies on dark themes).
     assert!(
-        overview.contains(".accent { color:var(--wdoc-accent);font-weight:bold; }"),
+        overview.contains(".accent { color: var(--wdoc-accent); font-weight: bold; }"),
         "{overview}"
     );
     assert!(
-        overview.contains(".boxed { padding:0.5rem;border:1px solid #999; }"),
+        overview.contains(".boxed { padding: 0.5rem; border: 1px solid #999; }"),
         "{overview}"
     );
     assert!(
@@ -471,7 +470,7 @@ page index {
     let html = read_page(out.path().join("index.html")).expect("read");
     // The class rule carries the custom property.
     assert!(
-        html.contains(".deploy { --callout-accent:#b48ead; }"),
+        html.contains(".deploy { --callout-accent: #b48ead; }"),
         "{html}"
     );
     // The callout's outer div carries the class, so the accent applies.
@@ -6624,17 +6623,25 @@ page intro { h1 "Intro" {} }
 
 #[test]
 fn class_light_dark_modes_emit_themed_css() {
-    // A class with `dark {}` / `light {}` mode blocks emits: a default
-    // (dark) rule, a `@media (prefers-color-scheme: light)` rule, and
-    // explicit `:root[data-theme=…]` overrides (which the toggle uses).
+    // Each of `dark {}` and `light {}` gives two rules: one under the
+    // system's preference, and one under `:root[data-theme=…]`, which the
+    // toggle sets. A `class` block and a `css {}` rule agree on both.
     let tmp = TempDir::new().expect("mkdir tempdir");
     let src = tmp.path().join("t.wcl");
     write_fixture(
         &src,
         r##"
-class "panel" {
-  dark  { css = "background:#2e3440;" }
-  light { css = "background:#eceff4;" }
+stylesheet {
+  rules = css {
+    ".panel" {
+      dark { background = "#2e3440" }
+      light { background = "#eceff4" }
+    }
+  }
+}
+class "slab" {
+  dark { background = "#2e3440" }
+  light { background = "#eceff4" }
 }
 page index { text { span "hi" {} } }
 "##,
@@ -6643,36 +6650,51 @@ page index { text { span "hi" {} } }
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
     let html = read_page(out.path().join("index.html")).expect("read");
-    assert!(html.contains(".panel { background:#2e3440; }"), "{html}");
     assert!(
-        html.contains("@media (prefers-color-scheme: light) { .panel { background:#eceff4; } }"),
+        html.contains("@media not all and (prefers-color-scheme: light) { :root:not([data-theme=\"light\"]) .panel { background: #2e3440; } }"),
         "{html}"
     );
     assert!(
-        html.contains(":root[data-theme=\"dark\"] .panel { background:#2e3440; }"),
+        html.contains("@media (prefers-color-scheme: light) { :root:not([data-theme=\"dark\"]) .panel { background: #eceff4; } }"),
         "{html}"
     );
     assert!(
-        html.contains(":root[data-theme=\"light\"] .panel { background:#eceff4; }"),
+        html.contains(":root[data-theme=\"dark\"] .panel { background: #2e3440; }"),
         "{html}"
     );
+    assert!(
+        html.contains(":root[data-theme=\"light\"] .panel { background: #eceff4; }"),
+        "{html}"
+    );
+    let sheets = html.replace("<style>", "\n").replace("</style>", "\n");
+    let rules = |name: &str| -> Vec<String> {
+        sheets
+            .lines()
+            .filter(|line| line.contains(&format!(".{name} {{")))
+            .map(|line| line.replace(name, "x"))
+            .collect()
+    };
+    assert_eq!(rules("panel").len(), 4, "{html}");
+    assert_eq!(rules("panel"), rules("slab"));
 }
 
 #[test]
-fn class_with_only_light_mode_still_emits_dark_toggle_rule() {
-    // Regression: a dark-default class that declares only `light {}`
-    // must still emit a `:root[data-theme="dark"]` rule (falling back to
-    // the base), so the theme toggle can switch back to dark. Without it,
-    // on a light-preferring system the `@media (prefers-color-scheme:
-    // light)` rule kept winning and toggling to dark did nothing.
+fn a_rule_with_only_a_light_mode_still_switches_back_to_dark() {
+    // The rule under the system's light preference must not hold once the
+    // toggle picks dark, or the page would stay light on a light system.
     let tmp = TempDir::new().expect("mkdir tempdir");
     let src = tmp.path().join("t.wcl");
     write_fixture(
         &src,
         r##"
-class "wdoc-body" {
-  css = "color:#d8dee9;background:#2e3440;"
-  light { css = "color:#2e3440;background:#eceff4;" }
+stylesheet {
+  rules = css {
+    ".wdoc-body" {
+      color = "#d8dee9"
+      background = "#2e3440"
+      light { color = "#2e3440"; background = "#eceff4" }
+    }
+  }
 }
 page index { text { span "hi" {} } }
 "##,
@@ -6682,22 +6704,17 @@ page index { text { span "hi" {} } }
     let html = read_page(out.path().join("index.html")).expect("read");
     // The default (dark) and the system-light media rule.
     assert!(
-        html.contains(".wdoc-body { color:#d8dee9;background:#2e3440; }"),
+        html.contains(".wdoc-body { color: #d8dee9; background: #2e3440; }"),
         "{html}"
     );
     assert!(
-        html.contains("@media (prefers-color-scheme: light) { .wdoc-body { color:#2e3440;background:#eceff4; } }"),
+        html.contains("@media (prefers-color-scheme: light) { :root:not([data-theme=\"dark\"]) .wdoc-body { color: #2e3440; background: #eceff4; } }"),
         "{html}"
     );
-    // Both toggle overrides — the dark one falls back to the base.
     assert!(
         html.contains(
-            ":root[data-theme=\"dark\"] .wdoc-body { color:#d8dee9;background:#2e3440; }"
+            ":root[data-theme=\"light\"] .wdoc-body { color: #2e3440; background: #eceff4; }"
         ),
-        "missing data-theme=dark toggle rule:\n{html}"
-    );
-    assert!(
-        html.contains(":root[data-theme=\"light\"] .wdoc-body { color:#d8dee9;background:#2e3440;color:#2e3440;background:#eceff4; }"),
         "{html}"
     );
 }
@@ -6710,7 +6727,11 @@ fn class_without_modes_is_unchanged() {
     write_fixture(
         &src,
         r##"
-class accent { css = "color:#003a8c;font-weight:bold;" }
+stylesheet {
+  rules = css {
+    ".accent" { color = "#003a8c"; font-weight = :bold }
+  }
+}
 page index { p "hi" { class = ["accent"] } }
 "##,
     );
@@ -6719,7 +6740,7 @@ page index { p "hi" { class = ["accent"] } }
     build_ok(&src, out.path());
     let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
-        html.contains(".accent { color:#003a8c;font-weight:bold; }"),
+        html.contains(".accent { color: #003a8c; font-weight: bold; }"),
         "{html}"
     );
     assert!(
@@ -6753,18 +6774,18 @@ page index { sites = [:home]
     let html = read_page(out.path().join("index.html")).expect("read");
 
     // Bundled structural classes (weight / slant / monospace).
-    assert!(html.contains(".bold { font-weight:bold; }"), "{html}");
-    assert!(html.contains(".italic { font-style:italic; }"), "{html}");
-    assert!(html.contains("font-family:ui-monospace"), "{html}");
+    assert!(html.contains(".bold { font-weight: bold; }"), "{html}");
+    assert!(html.contains(".italic { font-style: italic; }"), "{html}");
+    assert!(html.contains("font-family: ui-monospace"), "{html}");
     // Per-theme colour, driven by the palette (so it differs per theme):
     // bold takes the heading ink, inline code a themed chip.
     assert!(
-        html.contains("strong,.bold { color:var(--wdoc-heading); }"),
+        html.contains("strong,.bold { color: var(--wdoc-heading); }"),
         "{html}"
     );
     assert!(
         html.contains(
-            ".code,code,kbd { font-family:var(--wdoc-font-mono);background:var(--wdoc-bg-alt);"
+            ".code,code,kbd { font-family: var(--wdoc-font-mono); background: var(--wdoc-bg-alt);"
         ),
         "{html}"
     );
@@ -6789,7 +6810,7 @@ fn inline_bold_unthemed_has_weight_but_no_theme_colour() {
     build_ok(&src, out.path());
     let html = read_page(out.path().join("index.html")).expect("read");
 
-    assert!(html.contains(".bold { font-weight:bold; }"), "{html}");
+    assert!(html.contains(".bold { font-weight: bold; }"), "{html}");
     assert!(
         !html.contains(".bold{color:"),
         "theme colour leaked into an unthemed doc:\n{html}"
@@ -6843,13 +6864,18 @@ fn book_theme_classes_and_toggle() {
         r##"
 site { default_template = :book  theme_toggle = true }
 
-class "wdoc-body" {
-  css = "color:#d8dee9;background:#2e3440;"
-  light { css = "color:#2e3440;background:#eceff4;" }
+stylesheet {
+  rules = css {
+    ".wdoc-body" {
+      color = "#d8dee9"
+      background = "#2e3440"
+      light { color = "#2e3440"; background = "#eceff4" }
+    }
+    ".heading-1" { color = "#88c0d0" }
+    ".heading-2" { color = "#8fbcbb" }
+    ".link" { color = "#88c0d0" }
+  }
 }
-class "heading-1" { css = "color:#88c0d0;" }
-class "heading-2" { css = "color:#8fbcbb;" }
-class "link"      { css = "color:#88c0d0;" }
 
 page introduction { h1 "Introduction" {} }
 page syntax {
@@ -6863,28 +6889,28 @@ page syntax {
     build_ok(&src, out.path());
     let html = read_page(out.path().join("syntax.html")).expect("read");
     assert!(
-        html.contains(".wdoc-body { color:#d8dee9;background:#2e3440; }"),
+        html.contains(".wdoc-body { color: #d8dee9; background: #2e3440; }"),
         "{html}"
     );
     assert!(
-        html.contains("@media (prefers-color-scheme: light) { .wdoc-body {"),
+        html.contains(":root[data-theme=\"light\"] .wdoc-body {"),
         "{html}"
     );
     assert!(html.contains("<button class=\"theme-toggle\""), "{html}");
     // More of the palette: heading levels, inline code, and links are
     // themed too, and headings have default sizing.
-    assert!(html.contains(".heading-1 { color:#88c0d0; }"), "{html}");
-    assert!(html.contains(".heading-2 { color:#8fbcbb; }"), "{html}");
+    assert!(html.contains(".heading-1 { color: #88c0d0; }"), "{html}");
+    assert!(html.contains(".heading-2 { color: #8fbcbb; }"), "{html}");
     // Default heading sizing now rides a bundled `class "heading-1"`
     // (emitted before the user's colour override below), whose size reads
     // through the theme metric with the shipped size as its fallback.
     assert!(
         html.contains(
-            ".heading-1 { font-weight:700;font-size:var(--wdoc-h1, 2.6rem);line-height:1.1;letter-spacing:-0.02em;margin:1.6rem 0 0.7rem; }"
+            ".heading-1 { font-weight: 700; font-size: var(--wdoc-h1, 2.6rem); line-height: 1.1; letter-spacing: -0.02em; margin: 1.6rem 0 0.7rem; }"
         ),
         "default heading sizing missing:\n{html}"
     );
-    assert!(html.contains(".link { color:#88c0d0; }"), "{html}");
+    assert!(html.contains(".link { color: #88c0d0; }"), "{html}");
     assert!(
         html.contains("<a class=\"link\" href=\"introduction.html\">links</a>"),
         "{html}"
@@ -6959,8 +6985,11 @@ page index {
     // Bundled palette CSS is injected into the page <style>. The palette
     // now rides the `class` system (bundled `class` blocks in wdoc.wcl), so
     // it serializes via `render_class` — unspaced `prop:value;`.
-    assert!(html.contains(".wdoc-series-1 { fill:#5e81ac;"), "{html}");
-    assert!(html.contains(".wdoc-axis { stroke:currentColor;"), "{html}");
+    assert!(html.contains(".wdoc-series-1 { fill: #5e81ac;"), "{html}");
+    assert!(
+        html.contains(".wdoc-axis { stroke: currentColor;"),
+        "{html}"
+    );
 }
 
 #[test]
@@ -7110,7 +7139,7 @@ page index {
     // Bundled timeline CSS rides the class system and is injected into
     // the page <style>; markers/connectors paint with currentColor.
     assert!(
-        html.contains(".wdoc-timeline-marker { fill:currentColor;"),
+        html.contains(".wdoc-timeline-marker { fill: currentColor;"),
         "{html}"
     );
     assert!(html.contains(".wdoc-timeline-divider {"), "{html}");
@@ -7371,7 +7400,7 @@ page index {
         3,
         "{html}"
     );
-    assert!(html.contains(".wdoc-line { fill:none;"), "{html}");
+    assert!(html.contains(".wdoc-line { fill: none;"), "{html}");
 
     // Without `point_labels` / `points`, no value labels or annotations
     // are emitted (the features are opt-in). The bundled class rules are
@@ -7559,14 +7588,14 @@ page index {
     // Both the bundled default and the user override are present, in
     // that order, so the override wins by source order.
     let default_at = html
-        .find(".wdoc-series-1 { fill:#5e81ac;")
+        .find(".wdoc-series-1 { fill: #5e81ac;")
         .expect("bundled default");
     let override_at = html
-        .find(".wdoc-series-1 { fill:#7b2d8e;fill:#c792ea; }")
+        .find(".wdoc-series-1 { fill: #7b2d8e; }")
         .expect("user override");
     assert!(default_at < override_at, "{html}");
     assert!(
-        html.contains("@media (prefers-color-scheme: light) { .wdoc-series-1 { fill:#7b2d8e; } }"),
+        html.contains(":root[data-theme=\"dark\"] .wdoc-series-1 { fill: #c792ea; }"),
         "{html}"
     );
 }
@@ -8293,7 +8322,7 @@ fn each_callout_kind_gets_its_own_accent_hue() {
     for (kind, hue) in hues {
         assert!(
             html.contains(&format!(
-                ".callout.{kind} {{ --callout-accent:var(--wdoc-{hue}); }}"
+                ".callout.{kind} {{ --callout-accent: var(--wdoc-{hue}); }}"
             )),
             "kind {kind} should take the {hue} hue:\n{html}"
         );
@@ -9157,13 +9186,13 @@ fn wireframe_state_classes_and_icons() {
 
 #[test]
 fn wireframe_class_paint_and_raw_color_are_baked_onto_widget() {
-    // A custom class on a widget has its SVG `fill` shorthand and retired
-    // `color` declaration read in Rust and baked onto the widget.
+    // A custom class on a widget has its `fill` and its `color` read in Rust and
+    // baked onto the widget.
     let tmp = TempDir::new().expect("mkdir tempdir");
     let src = tmp.path().join("wf.wcl");
     write_fixture(
         &src,
-        "page index {\n  diagram { width = 200  height = 60\n    wf_button \"P\" { class = [\"primary\"] }\n  }\n}\nclass primary { fill = \"#1f6feb\"  css = \"color:#ffffff;\" }\n",
+        "page index {\n  diagram { width = 200  height = 60\n    wf_button \"P\" { class = [\"primary\"] }\n  }\n}\nclass primary { fill = \"#1f6feb\"  color = \"#ffffff\" }\n",
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
@@ -9186,7 +9215,7 @@ fn wireframe_class_colours_cannot_break_out_of_their_attribute() {
     let src = tmp.path().join("wf.wcl");
     write_fixture(
         &src,
-        "page index {\n  diagram { width = 200  height = 60\n    wf_button \"P\" { class = [\"evil\"] }\n  }\n}\nclass evil { fill = \"red\\\" onload=\\\"alert(1)\"  stroke = \"blue\\\"><script>x</script>\"  css = \"color:x\\\" onclick=\\\"y;\" }\n",
+        "page index {\n  diagram { width = 200  height = 60\n    wf_button \"P\" { class = [\"evil\"] }\n  }\n}\nclass evil { fill = \"red\\\" onload=\\\"alert(1)\"  stroke = \"blue\\\"><script>x</script>\"  color = \"x\\\" onclick=\\\"y\" }\n",
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
@@ -9473,18 +9502,23 @@ fn class_sites_field_scopes_css_per_site() {
     let src = r##"
 site docs { default_template = :webpage  title = "Docs" }
 site blog { default_template = :webpage  title = "Blog" }
-class "wdoc-body" { sites = [:docs]  css = "background:#2e3440;" }
+stylesheet {
+  sites = [:docs]
+  rules = css {
+    ".wdoc-body" { background = "#2e3440" }
+  }
+}
 page index { sites = [:docs, :blog]  h1 "Home" {} }
 "##;
     with_multisite_build(src, None, |out| {
         let docs = read_page(out.join("docs/index.html")).expect("docs index");
         let blog = read_page(out.join("blog/index.html")).expect("blog index");
         assert!(
-            docs.contains(".wdoc-body { background:#2e3440; }"),
+            docs.contains(".wdoc-body { background: #2e3440; }"),
             "docs should carry the scoped theme:\n{docs}"
         );
         assert!(
-            !blog.contains(".wdoc-body { background:#2e3440; }"),
+            !blog.contains(".wdoc-body { background: #2e3440; }"),
             "blog must NOT carry the docs-scoped theme:\n{blog}"
         );
     });
@@ -9614,7 +9648,11 @@ fn untagged_non_page_blocks_stay_global_in_a_multi_site_document() {
     let src = r##"
 site docs { default_template = :webpage  title = "Docs" }
 site blog { default_template = :webpage  title = "Blog" }
-class "wdoc-body" { css = "background:#2e3440;" }
+stylesheet {
+  rules = css {
+    ".wdoc-body" { background = "#2e3440" }
+  }
+}
 page a { sites = [:docs]  h1 "A" {} }
 page b { sites = [:blog]  h1 "B" {} }
 "##;
@@ -9622,7 +9660,7 @@ page b { sites = [:blog]  h1 "B" {} }
         for page in ["docs/a.html", "blog/b.html"] {
             let html = read_page(out.join(page)).expect(page);
             assert!(
-                html.contains(".wdoc-body { background:#2e3440; }"),
+                html.contains(".wdoc-body { background: #2e3440; }"),
                 "{page} should carry the global class:\n{html}"
             );
         }
@@ -9887,16 +9925,19 @@ page index { text { span "Hi" {} } }
         html.contains("--wdoc-accent:var(--wdoc-green);"),
         "accent var missing:\n{html}"
     );
-    assert!(html.contains("a,.link { color:var(--wdoc-link);"), "{html}");
+    assert!(
+        html.contains("a,.link { color: var(--wdoc-link);"),
+        "{html}"
+    );
     // Apply rules reach the body and the chart palette.
     assert!(
         html.contains(
-            "body,.wdoc-body { background:var(--wdoc-bg);color:var(--wdoc-fg);font-family:"
+            "body,.wdoc-body { background: var(--wdoc-bg); color: var(--wdoc-fg); font-family: "
         ),
         "{html}"
     );
     assert!(
-        html.contains(".wdoc-series-1 { fill:var(--wdoc-blue);stroke:var(--wdoc-blue); }"),
+        html.contains(".wdoc-series-1 { fill: var(--wdoc-blue); stroke: var(--wdoc-blue); }"),
         "{html}"
     );
     assert_eq!(
@@ -10034,15 +10075,15 @@ fn typography_falls_back_to_the_shipped_constants() {
     let html = read_page(out.path().join("index.html")).expect("read");
 
     assert!(
-        html.contains("font-size:var(--wdoc-body-size, 17px);"),
+        html.contains("font-size: var(--wdoc-body-size, 17px);"),
         "body size falls back to 17px:\n{html}"
     );
     assert!(
-        html.contains("line-height:var(--wdoc-line-height, 1.7);"),
+        html.contains("line-height: var(--wdoc-line-height, 1.7);"),
         "leading falls back to 1.7:\n{html}"
     );
     assert!(
-        html.contains("font-size:var(--wdoc-h1, 2.6rem);"),
+        html.contains("font-size: var(--wdoc-h1, 2.6rem);"),
         "heading-1 falls back to 2.6rem:\n{html}"
     );
     assert!(
@@ -10168,9 +10209,12 @@ theme evil {
   palette dark { bg = "#000</STYLE><script>alert(3)</script>" }
 }
 site { default_template = :webpage  theme = :evil }
-class evil {
-  fill = "red</style><script>alert(1)</script>"
-  css  = "color:#123456; content:'</style><!--<script>alert(2)</script>';"
+class "evil" { fill = "red</style><script>alert(1)</script>" }
+
+stylesheet {
+  rules = css {
+    ".evil" { color = "#123456"; content = "'</style><!--<script>alert(2)</script>'" }
+  }
 }
 page index { p "hi" { class = ["evil"] } }
 "##,
@@ -10183,7 +10227,7 @@ page index { p "hi" { class = ["evil"] } }
     let css = |file: &str| std::fs::read_to_string(out.path().join("_wdoc").join(file)).unwrap();
     assert!(css("wdoc.css").contains("alert(3)"));
     let own = css("site.css");
-    assert!(own.contains("color:#123456;"), "author CSS lost:\n{own}");
+    assert!(own.contains("color: #123456;"), "author CSS lost:\n{own}");
 }
 
 #[test]
@@ -10463,7 +10507,11 @@ page index {
     }
   }
 }
-class "town-pin" { css = "color:#3b82f6;" }
+stylesheet {
+  rules = css {
+    ".town-pin" { color = "#3b82f6" }
+  }
+}
 "##;
     let (index, out) = build_map(src, &[("map.png", 1024, 1024)]);
 
@@ -11462,7 +11510,7 @@ let tokens = [
   { name: "brand-accent",  hex: "#bf616a" },
 ]
 wdoc_repeater { each = tokens  as = :t
-  class $"${t.name}" { css = $"color:${t.hex};" }
+  class $"${t.name}" { color = t.hex }
 }
 page index { p "Body." }
 "##,
@@ -13726,8 +13774,8 @@ fn a_documents_own_font_face_survives_the_drop() {
     std::fs::write(tmp.path().join("MyOwnFace.woff2"), b"not really a font").expect("write face");
     write_fixture(
         tmp.path().join("styles.wcl"),
-        "font_face \"'My Own Face'\" {\n  \
-         src = \"url('_wdoc/MyOwnFace.woff2') format('woff2')\"\n}\n",
+        "stylesheet { rules = css { font_face {\n  font-family = \"'My Own Face'\"\n  \
+         src = \"url('_wdoc/MyOwnFace.woff2') format('woff2')\"\n} } }\n",
     );
     let src = tmp.path().join("t.wcl");
     write_fixture(
@@ -13804,7 +13852,11 @@ fn class_lint_reports_a_typo_in_both_directions() {
     // markup is styled by nothing, and the rule styles nothing.
     let warnings = class_lint_warnings(
         r#"
-class "callout-accented" { css = "color: red;" }
+stylesheet {
+  rules = css {
+    ".callout-accented" { color = :red }
+  }
+}
 page index {
   callout "Heads up" { class = ["callout-acented"]  body = "Mind the gap." }
 }
@@ -13856,7 +13908,11 @@ fn class_lint_reads_the_union_of_a_documents_sites() {
     // would read as dead while the first site rendered; judged over the
     // union of the document's sites it is used.
     let src = r#"
-class "guide-note" { css = "color: red;" }
+stylesheet {
+  rules = css {
+    ".guide-note" { color = :red }
+  }
+}
 site home { root = true  default_template = :webpage }
 site docs { default_template = :webpage }
 page index { sites = [:home]  text { span "home" {} } }
@@ -14088,47 +14144,15 @@ fn an_imported_class_rule_wins_over_the_theme() {
     build_ok(&src, out.path());
     let html = read_page(out.path().join("index.html")).expect("read");
     let theme = html
-        .find(".wdoc-series-1 { fill:var(--wdoc-blue)")
+        .find(".wdoc-series-1 { fill: var(--wdoc-blue)")
         .expect("theme rule");
     let authored = html
-        .rfind(".wdoc-series-1 { fill:#ff00ff")
+        .rfind(".wdoc-series-1 { fill: #ff00ff")
         .expect("imported rule");
     assert!(
         authored > theme,
         "an imported class rule must be emitted after the theme:\n{html}"
     );
-}
-
-#[test]
-fn a_line_comment_in_a_css_declaration_is_rejected() {
-    // `//` is not CSS: a browser discards the rest of the rule.
-    assert!(matches!(
-        build_err("class \"x\" { css = \"color: red; // muted\" }\npage index {}"),
-        BuildError::Schema(_)
-    ));
-    // A mode override carries its own declaration body.
-    assert!(matches!(
-        build_err(
-            "class \"x\" { css = \"color: red;\"  dark { css = \"color: blue; // muted\" } }\npage index {}"
-        ),
-        BuildError::Schema(_)
-    ));
-    // As does a nested rule, and one inside a named `style` bundle.
-    assert!(matches!(
-        build_err(
-            "style \"s\" { class \"x\" { nest \"&:hover\" { css = \"// gone\" } } }\npage index {}"
-        ),
-        BuildError::Schema(_)
-    ));
-    // A `//` inside a URL is a scheme separator, not a comment.
-    let tmp = TempDir::new().expect("mkdir tempdir");
-    let file = tmp.path().join("url.wcl");
-    write_fixture(
-        &file,
-        "class \"x\" { css = \"background: url(https://example.com/a.png);\" }\npage index {}",
-    );
-    let out = TempDir::new().expect("mkdir out");
-    build_ok(&file, out.path());
 }
 
 // ── File-backed code listings ──────────────────────────────────────

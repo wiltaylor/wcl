@@ -113,33 +113,52 @@ type MapPin {
   @children(ContentBlock) card: list<ContentBlock>
 }
 
-// Default map styling. Bare-class selectors so user `class`es win, with
-// neutral defaults and no `var(--wdoc-*)` (so a `site`-less doc stays
-// unthemed); a themed site recolours `.wdoc-map-card` via the theme apply
-// rules in render/theme.rs. Holds only what a bare `class` can't express
-// (position / shadow / cursor / the [hidden] toggle / the close button /
-// image-rendering).
-class "wdoc-map" {
-  nest "image" { css = "pointer-events: none; user-select: none; -webkit-user-drag: none;" }
-}
-class "wdoc-map" {
-  nest "&.pixelated image" { css = "image-rendering: pixelated;" }
-}
-class "wdoc-map-pin" { css = "cursor: pointer;" }
 // One zoom layer's image group, shown and hidden by the map player.
 class "wdoc-map-layer" {}
-class "wdoc-map-card" { css = "position: absolute; box-sizing: border-box; max-width: 17rem; z-index: 5;\n  padding: 0.55rem 0.7rem; border-radius: 6px; font-size: 0.9rem; line-height: 1.4;\n  border: 1px solid #444; background: #262b33; color: #e6e6e6;\n  box-shadow: 0 4px 18px rgba(0,0,0,0.35);" }
-class "wdoc-map-card" {
-  nest "&[hidden]" { css = "display: none;" }
-}
-class "wdoc-map-card" {
-  nest "> :first-child" { css = "margin-top: 0;" }
-}
-class "wdoc-map-card" {
-  nest "> :last-child" { css = "margin-bottom: 0;" }
-}
-class "wdoc-map-card-title" { css = "font-weight: 600; margin: 0 1.2rem 0.3rem 0;" }
-class "wdoc-map-card-close" { css = "position: absolute; top: 2px; right: 4px; padding: 0; line-height: 1;\n  font: inherit; font-size: 0.95rem; color: inherit; cursor: pointer;\n  background: none; border: none; opacity: 0.55;" }
-class "wdoc-map-card-close" {
-  nest "&:hover" { css = "opacity: 1;" }
+
+// Default map styling. Bare-class selectors so user `class`es win, with
+// neutral defaults and no `var(--wdoc-*)` (so a `site`-less doc stays
+// unthemed); a themed site recolours `.wdoc-map-card` through the rules in
+// `theme-rules.wcl`.
+stylesheet {
+  rules = css {
+    ".wdoc-map" {
+      "image" { pointer-events = :none; user-select = :none; "-webkit-user-drag" = "none" }
+      "&.pixelated image" { image-rendering = :pixelated }
+    }
+    ".wdoc-map-pin" { cursor = :pointer }
+    ".wdoc-map-card" {
+      position = :absolute
+      box-sizing = :border_box
+      max-width = 17rem
+      z-index = 5
+      padding = [0.55rem, 0.7rem]
+      border-radius = 6px
+      font-size = 0.9rem
+      line-height = 1.4
+      border = [1px, :solid, "#444"]
+      background = "#262b33"
+      color = "#e6e6e6"
+      box-shadow = [0, 4px, 18px, "rgba(0,0,0,0.35)"]
+      "&[hidden]" { display = :none }
+      "> :first-child" { margin-top = 0 }
+      "> :last-child" { margin-bottom = 0 }
+    }
+    ".wdoc-map-card-title" { font-weight = 600; margin = [0, 1.2rem, 0.3rem, 0] }
+    ".wdoc-map-card-close" {
+      position = :absolute
+      top = 2px
+      right = 4px
+      padding = 0
+      line-height = 1
+      font = :inherit
+      font-size = 0.95rem
+      color = :inherit
+      cursor = :pointer
+      background = :none
+      border = :none
+      opacity = 0.55
+      "&:hover" { opacity = 1 }
+    }
+  }
 }

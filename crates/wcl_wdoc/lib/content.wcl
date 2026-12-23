@@ -189,11 +189,16 @@ union Content {
 // styles (`html/content.rs`). Columns sit side by side, as the variant
 // promises. The rest are hooks a document restyles through, left unstyled
 // on purpose.
-class "wdoc-columns" { css = "display: flex; flex-wrap: wrap; gap: 1.5rem;" }
-class "wdoc-column" { css = "flex: 1 1 0; min-width: 12rem;" }
 class "wdoc-figure" {}
 class "wdoc-terminal-static" {}
 class "wdoc-terminal-title" {}
 class "wdoc-toc" {}
 class "wdoc-toc-number" {}
 class "wdoc-speaker-notes" {}
+
+stylesheet {
+  rules = css {
+    ".wdoc-columns" { display = :flex; flex-wrap = :wrap; gap = 1.5rem }
+    ".wdoc-column" { flex = [1, 1, 0]; min-width = 12rem }
+  }
+}

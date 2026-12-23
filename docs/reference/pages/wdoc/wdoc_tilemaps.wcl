@@ -20,9 +20,13 @@ iconset lucide {}
 
 // A pin marker paints with `currentColor`, so a class that sets `color`
 // recolours it — and a `dark` block gives the same pin a second shade.
-class "map-marker" {
-  css = "color: #ebcb8b;"
-  dark { css = "color: #ffd77a;" }
+stylesheet {
+  rules = css {
+    ".map-marker" {
+      color = "#ebcb8b"
+      dark { color = "#ffd77a" }
+    }
+  }
 }
 
 page wdoc_tilemaps {
@@ -490,9 +494,13 @@ WCL
 
   code wcl {
     source = <<'WCL'
-class "map-marker" {
-  css = "color: #ebcb8b;"
-  dark { css = "color: #ffd77a;" }
+stylesheet {
+  rules = css {
+    ".map-marker" {
+      color = "#ebcb8b"
+      dark { color = "#ffd77a" }
+    }
+  }
 }
 
 pin "newyork" {

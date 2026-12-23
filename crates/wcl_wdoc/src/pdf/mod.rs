@@ -244,12 +244,7 @@ pub fn pdf(
     let palette = palette::Palette::default();
     // The document's own `class` rules, so custom-coloured diagram shapes pick
     // up their fills inside embedded SVG (usvg applies them via `style_sheet`).
-    let class_css: String = doc
-        .blocks()
-        .filter(|b| b.kind() == "class")
-        .filter_map(|b| crate::html::render_class(&b))
-        .map(|rule| rule.text)
-        .collect();
+    let class_css = crate::html::drawing_css(&doc);
     // Diagram card boxes match the themed web `.wdoc-card` (bg-alt fill,
     // border stroke). PDF is always-light, so resolve the site theme's light
     // palette; an unthemed doc keeps the neutral white/grey default.

@@ -1572,7 +1572,7 @@ fn theme_of(doc: &Document, block: &Block<'_>) -> Theme {
     let attr = |v: Option<String>| v.map(|v| escape_html(&v));
     Theme {
         bg: attr(class_field(doc, &classes, "fill")),
-        fg: attr(class_css_property(doc, &classes, "color")),
+        fg: attr(class_field(doc, &classes, "color")),
         border: attr(class_field(doc, &classes, "stroke")),
     }
 }
@@ -1595,33 +1595,7 @@ fn class_field(doc: &Document, classes: &[String], field: &str) -> Option<String
     None
 }
 
-/// Read one declaration from a class's opaque CSS body for the wireframe
-/// renderer's existing baked-colour behaviour. CSS itself remains preserved
-/// verbatim by the web renderer; this narrow lookup only bridges the retired
-/// `color` shorthand to SVG output.
-fn class_css_property(doc: &Document, classes: &[String], property: &str) -> Option<String> {
-    for class_name in classes {
-        let Some(class) = doc
-            .blocks()
-            .find(|b| b.kind() == "class" && label_string(b).as_deref() == Some(class_name))
-        else {
-            continue;
-        };
-        crate::css_lint::record_structural_use(class_name);
-        let Some(css) = field_utf8(&class, "css") else {
-            continue;
-        };
-        if let Some(value) = css.split(';').find_map(|declaration| {
-            let (name, value) = declaration.split_once(':')?;
-            (name.trim().eq_ignore_ascii_case(property)).then(|| value.trim().to_string())
-        }) {
-            return Some(value);
-        }
-    }
-    None
-}
-
-/// The text fill for a widget — its class's raw `color` declaration, else the
+/// The text fill for a widget — its class's `color`, else the
 /// theme's `fg` role.
 fn fg_of<'a>(theme: &'a Theme, roles: &'a ThemeRoles) -> &'a str {
     theme.fg.as_deref().unwrap_or(&roles.fg)
