@@ -15,10 +15,18 @@ Then point VS Code at the folder via `code --extensionDevelopmentPath=$(pwd)` (o
 ## Configuration
 
 - `wcl.serverPath` (default `"wcl"`) — path to the `wcl` binary on disk. When left
-  at the default, the extension probes `~/.cargo/bin/wcl`, `/usr/local/bin/wcl`, and
-  `/opt/homebrew/bin/wcl` in order so a `cargo install`-installed binary works even
-  when VS Code is launched from a desktop launcher (which doesn't inherit your
-  shell's `PATH`). Set this to an absolute path if your binary lives elsewhere.
+  at the default, the extension uses the `wcl` on `PATH`. When there is none (VS Code
+  started from a desktop launcher often doesn't inherit your shell's `PATH`), it
+  probes where the installers put the binary: `~/.local/bin`, `~/.cargo/bin`,
+  `/usr/local/bin` and `/opt/homebrew/bin`, or on Windows
+  `%LOCALAPPDATA%\Programs\wcl` and `%USERPROFILE%\.cargo\bin`. Set this to an
+  absolute path if your binary lives elsewhere.
+- `wcl.root` (default empty) — the root document, relative to the first workspace
+  folder. The server checks an imported file as part of its root, so schemas the root
+  supplies resolve. When empty, the server uses `main.wcl` in the workspace folder if
+  there is one, and otherwise checks each file on its own.
+
+Reload the window after you change either setting.
 
 ## Highlighting
 

@@ -11,29 +11,44 @@ import {
 
 let client: LanguageClient | undefined;
 
-/// Resolve `wcl.serverPath` to an absolute binary path when the user
-/// has left the setting at its default (`"wcl"`). VS Code launched
-/// from a GUI app launcher typically doesn't inherit the shell's
-/// PATH, so a bare `wcl` would fail with `ENOENT` even when the
-/// binary lives at `~/.cargo/bin/wcl`. Probing common install
-/// locations covers the cargo-install path out of the box; users
-/// who set `wcl.serverPath` explicitly keep full control.
-function resolveServerPath(configured: string): string {
-  if (configured !== "wcl") {
-    return configured;
-  }
+/// Where `install.sh`, `install.ps1`, `cargo install` and Homebrew put the
+/// binary, most likely first.
+function installLocations(): string[] {
   const home = homedir();
-  const candidates = [
+  if (process.platform === "win32") {
+    const local =
+      process.env.LOCALAPPDATA ?? path.join(home, "AppData", "Local");
+    return [
+      path.join(local, "Programs", "wcl", "wcl.exe"),
+      path.join(home, ".cargo", "bin", "wcl.exe"),
+    ];
+  }
+  return [
+    path.join(home, ".local", "bin", "wcl"),
     path.join(home, ".cargo", "bin", "wcl"),
     "/usr/local/bin/wcl",
     "/opt/homebrew/bin/wcl",
   ];
-  for (const c of candidates) {
-    if (existsSync(c)) {
-      return c;
-    }
+}
+
+/// Whether `PATH` holds a `wcl` binary.
+function isOnPath(): boolean {
+  const name = process.platform === "win32" ? "wcl.exe" : "wcl";
+  return (process.env.PATH ?? "")
+    .split(path.delimiter)
+    .some((dir) => dir !== "" && existsSync(path.join(dir, name)));
+}
+
+/// Resolve `wcl.serverPath` to a binary when the user has left the setting
+/// at its default (`"wcl"`). The one on `PATH` wins. VS Code launched from
+/// a GUI app launcher typically doesn't inherit the shell's PATH, so when
+/// there is none, probe the install locations rather than fail with
+/// `ENOENT`. A `wcl.serverPath` set explicitly is used as it is.
+function resolveServerPath(configured: string): string {
+  if (configured !== "wcl" || isOnPath()) {
+    return configured;
   }
-  return configured;
+  return installLocations().find((c) => existsSync(c)) ?? configured;
 }
 
 export function activate(_context: ExtensionContext): void {
@@ -48,6 +63,7 @@ export function activate(_context: ExtensionContext): void {
 
   const clientOptions: LanguageClientOptions = {
     documentSelector: [{ scheme: "file", language: "wcl" }],
+    initializationOptions: { root: config.get<string>("root", "") },
     synchronize: {
       fileEvents: workspace.createFileSystemWatcher("**/*.wcl"),
     },

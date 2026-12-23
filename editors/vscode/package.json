@@ -39,6 +39,11 @@
           "type": "string",
           "default": "wcl",
           "description": "Path to the `wcl` binary that runs the language server (`wcl lsp` is invoked under the hood)."
+        },
+        "wcl.root": {
+          "type": "string",
+          "default": "",
+          "description": "Root document that anchors imports and schemas, relative to the first workspace folder. When empty, `main.wcl` is used if it exists."
         }
       }
     }
@@ -48,7 +53,7 @@
     "watch": "tsc -watch -p ./"
   },
   "dependencies": {
-    "vscode-languageclient": "^10.1.1"
+    "vscode-languageclient": "^12.0.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
