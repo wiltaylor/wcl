@@ -65,7 +65,8 @@ wcl init minimal ./app -D name=app --defaults   # non-interactive
 ```
 
 Built-in templates include `minimal` (a single commented `main.wcl`),
-`website` (custom HTML layout), and three multi-folder wdoc projects:
+`website` (custom HTML layout), `blog` (posts as files, tag pages, a feed and
+a design of its own), and three multi-folder wdoc projects:
 `page`, `book` (sidebar TOC), and `presentation` (slide deck).
 The `page`, `book`, and `presentation` templates lay out `main.wcl` with
 `schema/`, `data/`, and `wdoc/` folders, and project custom data into one

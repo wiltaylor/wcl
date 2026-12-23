@@ -1,0 +1,329 @@
+// The `blog` built-in template: posts as files, a front page that lists them,
+// a page for each tag, a feed, and a design of your own in a `kit`.
+//
+//   wcl init blog ./my-blog
+//
+// Layout it generates:
+//   main.wcl         — imports + the `site`
+//   pages.wcl        — the front page, the tag pages, an ordinary page
+//   posts/*.wcl      — one file for each post
+//   kit/kit.wcl      — the `kit` block: what the design brings, and the feed
+//   kit/post.wcl     — the `post` page kind and the lists of posts
+//   kit/layout.wcl   — the markup, as functions and templates
+//   kit/style.wcl    — the CSS
+//
+// Only `main.wcl` interpolates an answer. The others are raw heredocs, so
+// that their own `${…}` reaches the generated files.
+import <scaffold.wcl>
+
+property "name" {
+  prompt = "Blog name"
+  default = "my-blog"
+}
+
+file "main.wcl" {
+  content = $<<FILE
+// The site. Write a post as a new file in `posts/`: the front page, the tag
+// pages and the feed pick it up.
+//
+//   wcl wdoc serve main.wcl               write, with a live preview
+//   wcl wdoc build main.wcl --out _site   the finished site
+import <wdoc.wcl>
+import "./kit/kit.wcl"
+import "./pages.wcl"
+import "./posts/*.wcl"
+
+site {
+  kit      = :blog                    // the design, from the folder `kit/`
+  title    = "${answer("name")}"
+  summary  = "Notes on what I make."
+  lang     = "en"
+  base_url = "https://example.org/"   // your address: the feed needs it
+  accent   = :blue
+
+  nav {
+    item "Posts" { page = index }
+    item "About" { page = about }
+    item "Feed"  { href = "feed.xml" }
+  }
+}
+FILE
+}
+
+file "pages.wcl" {
+  content = <<'FILE'
+// The pages that are not posts.
+
+listing index {
+  title = "Posts"
+  p "Hello. This is where I write things down."
+}
+
+// One page for each tag that a post carries.
+wdoc_repeater {
+  each = page_terms(posts, fn(p: PageRef) -> list<utf8> p.data.tags)
+  as   = :term
+  listing $"${tag_page(term.name)}" {
+    title = $"Posts about ${term.name}"
+    tag   = term.name
+  }
+}
+
+page about {
+  title = "About"
+  h1 "About"
+  p "Say who you are, and how to reach you."
+}
+FILE
+}
+
+file "posts/hello.wcl" {
+  content = <<'FILE'
+post "posts/hello" {
+  title   = "Hello"
+  date    = "2026-01-12"
+  tags    = ["notes"]
+  summary = "Why this blog exists, and how a post is made."
+
+  p "A post is a `post` block in a file of its own. Its fields are the title, the date, the tags and a summary. The rest of the block is the text."
+
+  h2 "What you can write"
+  p "Every wdoc block works here: lists, tables, code, diagrams."
+
+  code wcl {
+    source = "answer = 6 * 7"
+  }
+
+  p "The [next post](posts/design) shows where the design comes from."
+}
+FILE
+}
+
+file "posts/design.wcl" {
+  content = <<'FILE'
+post "posts/design" {
+  title   = "Changing the design"
+  date    = "2026-01-19"
+  tags    = ["design", "notes"]
+  summary = "The layout is one short file, and it is yours."
+
+  p "The folder `kit/` holds the design. `layout.wcl` has the markup of a page, and `style.wcl` has the colours and the spacing."
+
+  list {
+    li "To change a page's shape, edit a function in `layout.wcl`."
+    li "To add a field to every post, declare it in `post.wcl`."
+    li "To use the design for a second site, copy the folder."
+  }
+}
+FILE
+}
+
+file "kit/kit.wcl" {
+  content = <<'FILE'
+// The design of the blog. A site selects it with `kit = :blog`. Everything
+// it needs is in this folder, so you can copy the folder to another site.
+import <wdoc.wcl>
+import "./post.wcl"
+import "./layout.wcl"
+import "./style.wcl"
+
+kit blog {
+  default_template = :blog
+  theme_toggle     = true
+
+  output "feed.xml"    { render = fn(c: SiteCtx) -> list<Xml> rss(c, map(posts, feed_item)) }
+  output "sitemap.xml" { render = sitemap }
+}
+
+let feed_item = fn(p: PageRef) -> FeedItem {
+  { title: p.title, href: p.href, date: p.data.date, summary: p.data.summary }
+}
+FILE
+}
+
+file "kit/post.wcl" {
+  content = <<'FILE'
+// What a post is, and the lists that the pages show.
+
+// A `post` is a page with these fields. The build checks them, so a post
+// without a date does not reach the site.
+@block("post")
+type Post extends Page {
+  @default(:post) template: symbol
+  @doc("The day of the post, as `2026-01-31`.")
+  date:    utf8
+  @default([]) tags: list<utf8>
+  @doc("One sentence for the lists and the feed.")
+  summary: utf8
+}
+
+// A page with a list of posts: all of them, or those with one tag.
+@block("listing")
+type Listing extends Page {
+  @default(:listing) template: symbol
+  tag: utf8?
+}
+
+// Every post, the newest first.
+let posts = reverse(sort_by(site_pages(:post), fn(p: PageRef) -> utf8 p.data.date))
+
+// The name of the page for a tag.
+let tag_page = fn(tag: utf8) -> utf8 $"tags/${replace(to_lower(tag), " ", "-")}"
+FILE
+}
+
+file "kit/layout.wcl" {
+  content = <<'FILE'
+// The markup of the pages. `html { … }` holds HTML elements, and `...`
+// places a list of them: a slot, or what another function returns.
+
+// Around every page: the header, the footer and the links in the `<head>`.
+let blog_shell = fn(c: TemplateCtx, body: list<Html>) -> list<Html> html {
+  ...css_style(:blog)
+  ...wdoc_head_feed("feed.xml", c.title)
+  header {
+    class = "blog-header"
+    a c.title { class = "blog-name"; href = "index.html" }
+    nav {
+      for e in c.nav {
+        a e.label { href = e.href; class = if nav_current(c, e) { "current" } }
+      }
+    }
+    ...wdoc_part_theme_toggle(c.theme_toggle)
+  }
+  main { class = "blog-main"; ...body }
+  footer { class = "blog-footer"; ...[txt(c.title)] }
+}
+
+// The date and the tags of a post.
+let post_facts = fn(p: PageRef) -> list<Html> html {
+  p {
+    class = "post-facts"
+    time format_date(p.data.date, "%e %B %Y") { datetime = p.data.date }
+    for tag in p.data.tags {
+      a tag { class = "post-tag"; href = $"${tag_page(tag)}.html" }
+    }
+  }
+}
+
+// An ordinary page.
+template blog {
+  slot content: content
+  render = fn(c: TemplateCtx) -> list<Html> blog_shell(c, slot(c, :content))
+}
+
+// A post, with links to the ones beside it.
+template post {
+  slot content: content
+  render = fn(c: TemplateCtx) -> list<Html> {
+    let newer = page_before(posts, c.page);
+    let older = page_after(posts, c.page);
+    blog_shell(c, html {
+      article {
+        h1 c.page.title
+        ...post_facts(c.page)
+        ...slot(c, :content)
+      }
+      nav {
+        class = "post-beside"
+        if older != none { a $"← ${older.title}" { href = older.href; rel = "prev" } }
+        if newer != none { a $"${newer.title} →" { href = newer.href; rel = "next" } }
+      }
+    })
+  }
+}
+
+// A list of posts, below what the page says itself.
+template listing {
+  slot content: content?
+  render = fn(c: TemplateCtx) -> list<Html> {
+    let tag = c.page.data.tag;
+    let shown = filter(posts, fn(p: PageRef) -> bool tag == none || list_contains(p.data.tags, tag));
+    blog_shell(c, html {
+      h1 c.page.title
+      ...slot(c, :content)
+      for p in shown {
+        section {
+          class = "post-entry"
+          h2 { a p.title { href = p.href } }
+          ...post_facts(p)
+          p p.data.summary
+        }
+      }
+    })
+  }
+}
+FILE
+}
+
+file "kit/style.wcl" {
+  content = <<'FILE'
+// The look of the pages. `theme_var(…)` reads the colour theme of the site,
+// so the light and the dark mode both work.
+style "blog" {
+  rules = css {
+    // The theme underlines each link. Only those in the text keep the line.
+    ".blog-header a, .post-facts a, .post-entry h2 a, .post-beside a" {
+      border-bottom = 0
+      text-decoration = :none
+    }
+    ".blog-main h1" { color = theme_var(:heading) }
+    ".blog-header, .blog-main, .blog-footer" {
+      max-width = 42rem
+      margin = [0, :auto]
+      padding = [1.5rem, 1.25rem]
+    }
+    ".blog-header" {
+      display = :flex
+      flex-wrap = :wrap
+      align-items = :center
+      gap = [0.5rem, 1.25rem]
+      border-bottom = [1px, :solid, theme_var(:border)]
+      ".blog-name" { font-weight = 700; font-size = 1.2rem; margin-right = :auto }
+      "nav" { display = :flex; gap = 1.25rem }
+      "a" { color = :inherit }
+      "a.current, a:hover" { color = theme_var(:accent) }
+      ".theme-toggle" {
+        padding = [0.2rem, 0.6rem]
+        cursor = :pointer
+        background = :transparent
+        border = [1px, :solid, theme_var(:border)]
+        border-radius = 999px
+        color = :inherit
+        font = :inherit
+        font-size = 0.8rem
+      }
+    }
+    ".blog-main" { min-height = 60vh; line-height = 1.7 }
+    ".blog-footer" {
+      border-top = [1px, :solid, theme_var(:border)]
+      color = theme_var(:fg_muted)
+      font-size = 0.9rem
+    }
+    ".post-facts" {
+      display = :flex
+      flex-wrap = :wrap
+      gap = 0.75rem
+      color = theme_var(:fg_muted)
+      font-size = 0.9rem
+    }
+    ".post-tag" { color = theme_var(:accent) }
+    ".post-entry" {
+      margin-top = 2.5rem
+      "h2" { margin = 0 }
+      "h2 a" { color = theme_var(:heading) }
+      "h2 a:hover" { color = theme_var(:accent) }
+      "p" { margin = [0.4rem, 0, 0] }
+    }
+    ".post-beside" {
+      display = :flex
+      flex-wrap = :wrap
+      justify-content = :space_between
+      gap = 1rem
+      margin-top = 3rem
+      "a" { color = theme_var(:accent) }
+    }
+  }
+}
+FILE
+}

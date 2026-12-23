@@ -22,6 +22,7 @@ fn list_shows_builtin_templates() {
         .stdout(predicate::str::contains("minimal"))
         .stdout(predicate::str::contains("page"))
         .stdout(predicate::str::contains("book"))
+        .stdout(predicate::str::contains("blog"))
         .stdout(predicate::str::contains("presentation"));
 }
 
@@ -128,6 +129,53 @@ fn init_website_scaffold_checks_and_builds() {
     assert!(
         dest.join("_site/assets/app.js").exists(),
         "website: assets folder not copied into the build"
+    );
+}
+
+/// The `blog` scaffold: a new file in `posts/` reaches the front page, its
+/// tag page and the feed, and the design comes from the kit.
+#[test]
+fn init_blog_scaffold_builds_and_picks_up_a_new_post() {
+    let tmp = TempDir::new().expect("mkdir tempdir");
+    let dest = tmp.path().join("proj");
+    wcl()
+        .args(["init", "blog"])
+        .arg(&dest)
+        .args(["-D", "name=Field Notes", "--defaults"])
+        .assert()
+        .success();
+    std::fs::write(
+        dest.join("posts/third.wcl"),
+        "post \"posts/third\" {\n  title = \"A third\"\n  date = \"2026-02-01\"\n  \
+         tags = [\"New Things\"]\n  summary = \"It is new.\"\n  p \"Text.\"\n}\n",
+    )
+    .expect("write post");
+    wcl()
+        .args(["check", "--eval"])
+        .arg(dest.join("main.wcl"))
+        .assert()
+        .success();
+    wcl()
+        .args(["wdoc", "build"])
+        .arg(dest.join("main.wcl"))
+        .arg("--out")
+        .arg(dest.join("_site"))
+        .assert()
+        .success()
+        .stderr(predicate::str::contains("warning").not());
+
+    let site = dest.join("_site");
+    let front = read_page(site.join("index.html")).expect("read index.html");
+    let (new, old) = (front.find("A third"), front.find("Changing the design"));
+    assert!(new.is_some() && new < old, "newest first: {front}");
+    assert!(front.contains("Field Notes") && front.contains("1 February 2026"));
+    let post = read_page(site.join("posts/third.html")).expect("read the post");
+    assert!(post.contains("href=\"../tags/new-things.html\""), "{post}");
+    assert!(site.join("tags/new-things.html").exists());
+    let feed = std::fs::read_to_string(site.join("feed.xml")).expect("read feed.xml");
+    assert!(
+        feed.contains("https://example.org/posts/third.html"),
+        "{feed}"
     );
 }
 

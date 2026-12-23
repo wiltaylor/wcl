@@ -701,6 +701,8 @@ CONSOLE
 
   p "A site selects one kit. A document with several sites may give each its own."
 
+  p "For a complete one to take apart, run `wcl init blog`. Its design is a kit of four short files: the `kit` block, a page kind for posts, the layouts and the CSS."
+
   h2 "Sidebar footer buttons"
 
   p "The `book` sidebar pins buttons at its bottom. They are a second `nav` of the site, called `footer`:"

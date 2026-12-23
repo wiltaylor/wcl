@@ -708,7 +708,7 @@ page index { sites = [:web]  start = true
     id      = start
     eyebrow = "Getting started"
     title   = "Build and serve it."
-    lede    = "The dev server rebuilds on Enter; the build writes a static site."
+    lede    = "The dev server rebuilds when you save; the build writes a static site."
 
     lp_step "Serve with live preview" { command = "wcl wdoc serve main.wcl" }
     lp_step "Build the static site"   { command = "wcl wdoc build main.wcl --out _site" }

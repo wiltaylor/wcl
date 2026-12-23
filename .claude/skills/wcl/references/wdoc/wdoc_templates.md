@@ -333,6 +333,7 @@ site { kit = :acme  title = "Field notes" }
   library**, for templates, styles, rules and `let` functions. To change one piece, declare the
   same name in the document.
 - A site that does not select the kit gets none of its rules or templates. A site selects one.
+- `wcl init blog` writes a complete kit: the `kit` block, a `post` page kind, layouts, CSS, a feed.
 - Errors: `unknown kit "x" (declared: …)`, `the kit "x" is declared more than once`, and
   ``template "acme" belongs to the kit "acme"; select it with `kit = :acme` on the site``.
 

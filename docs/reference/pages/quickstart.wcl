@@ -370,7 +370,7 @@ CONSOLE
 
   p "The same checker, the same paths, the same errors. Mistype `h1` as `h7` and you get `block kind 'h7' is not allowed inside 'page'`: the message you would get for any block a schema does not admit, because that is exactly what happened."
 
-  p "For a running start on either half, `wcl init` scaffolds a project folder from a template. `wcl init --list` names the built-ins, which include a `minimal` single-file project and four ready-made wdoc ones (`page`, `book`, `website`, `presentation`)."
+  p "For a running start on either half, `wcl init` scaffolds a project folder from a template. `wcl init --list` names the built-ins, which include a `minimal` single-file project and five ready-made wdoc ones (`page`, `book`, `blog`, `website`, `presentation`)."
 
   h2 "Where to go next"
 
