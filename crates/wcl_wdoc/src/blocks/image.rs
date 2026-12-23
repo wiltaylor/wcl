@@ -101,6 +101,7 @@ impl ImageRegistry {
             Some(dir) => dir.join(source),
             None => PathBuf::from(source),
         };
+        crate::sources::note(&src_path);
         let dims = fs::read(&src_path)
             .ok()
             .and_then(|b| crate::blocks::diagram::tileset::image_dims(&b));

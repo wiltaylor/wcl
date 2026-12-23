@@ -503,6 +503,7 @@ Built-in templates:
   minimal
   page
   book
+  blog
   website
   presentation
 
@@ -649,7 +650,7 @@ _md/_wdoc/one-diagram-1.svg
 ## `wcl wdoc serve`
 
 ```console
-$ wcl wdoc serve <file> [--addr ADDR] [--out DIR] [--site NAME]
+$ wcl wdoc serve <file> [--addr ADDR] [--out DIR] [--site NAME] [--manual]
 ```
 
 | Argument | Default | Meaning |
@@ -657,17 +658,19 @@ $ wcl wdoc serve <file> [--addr ADDR] [--out DIR] [--site NAME]
 | `<file>` | — | The entry document. |
 | `--addr` | `127.0.0.1:8080` | Bind address, or `auto` to take the first free port near 8080. |
 | `--out` | a temp directory | Output directory. A temp directory is removed on shutdown. |
+| `--manual` | off | Do not rebuild when a file changes; note the change and rebuild on request. |
 | `--site` | every site | Serve only this site at `/`. Omitted, each site is served under `/<name>/` with a chooser at `/`. |
 
 ```console
 $ wcl wdoc serve main.wcl --out _serve
 rendered 2 pages
 serving http://127.0.0.1:8080  (source: main.wcl, out: _serve)
-auto-rebuild is off — press Enter here to rebuild after edits
+watching for changes — a saved file rebuilds the site
 ```
 
-The watcher **accumulates** changes and rebuilds only when asked — Enter in the console, or
-`POST /__wdoc_rebuild`.
+A saved change to any file the site reads rebuilds it, and the browser reloads. Enter in the
+console, or `POST /__wdoc_rebuild`, asks for a rebuild; with `--manual` nothing else does. See
+[`../wdoc/wdoc_outputs.md`](../wdoc/wdoc_outputs.md).
 
 ## See also
 

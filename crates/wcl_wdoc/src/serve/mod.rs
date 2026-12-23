@@ -1,19 +1,24 @@
 //! The `wcl wdoc serve` dev server: build once, serve the output over HTTP
 //! with a live-reload script, and rebuild on request.
 //!
-//! A `notify` watcher notes which `.wcl` files changed but does not rebuild;
-//! a rebuild runs when asked (Enter on the console, or `POST
-//! /__wdoc_rebuild`), incrementally over the noted files when there are any.
+//! A `notify` watcher follows the files the last build read (see
+//! `crate::sources`) and every `.wcl` file beside the document. A change
+//! starts a rebuild, incrementally over the changed files where that is
+//! enough. With [`Rebuild::OnRequest`] the watcher only notes the change, and
+//! a rebuild runs when asked: Enter on the console, or `POST
+//! /__wdoc_rebuild`. Both of those work in either mode.
 //! Builds run on the blocking pool, so the server keeps answering requests
 //! while one is in progress.
 //!
 //! Compiled only with the `serve` cargo feature, which brings in axum, tokio
 //! and notify.
 
+use std::collections::{BTreeSet, HashSet};
 use std::future::IntoFuture;
 use std::io::ErrorKind;
 use std::net::SocketAddr;
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
@@ -97,6 +102,15 @@ pub enum BindSpec {
     Fixed(SocketAddr),
 }
 
+/// When the dev server rebuilds the site.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Rebuild {
+    /// As soon as a file the site is made of changes.
+    OnChange,
+    /// Only when asked: Enter on the console, or `POST /__wdoc_rebuild`.
+    OnRequest,
+}
+
 impl std::str::FromStr for BindSpec {
     type Err = std::net::AddrParseError;
 
@@ -152,10 +166,15 @@ struct ServeState {
     /// Bumped after every build attempt — success *and* failure — so
     /// a browser parked on the error page reloads when the fix lands.
     generation: tokio::sync::watch::Sender<u64>,
-    /// Source `.wcl` files changed since the last rebuild. The watcher
-    /// accumulates here instead of rebuilding; a rebuild is triggered manually
-    /// (Enter in the console, or `POST /__wdoc_rebuild`) and drains this.
+    /// Files changed since the last build that succeeded. The watcher adds to
+    /// it, and a rebuild takes what is there.
     pending: Mutex<Vec<PathBuf>>,
+    /// Set when a full build failed, so that the next one is full as well:
+    /// nothing says which of the pages in `out` still hold.
+    stale: AtomicBool,
+    /// Every file and folder the builds have read, as [`resolve`] spells
+    /// them. A successful full build replaces the set.
+    sources: Mutex<BTreeSet<PathBuf>>,
     /// Send a [`RebuildReq`] to request a rebuild. The console (stdin Enter)
     /// and the `/__wdoc_rebuild` endpoint both use it; the rebuild worker runs
     /// one build per request and (when asked) reports completion back.
@@ -174,6 +193,8 @@ impl ServeState {
             error: RwLock::new(None),
             generation: tokio::sync::watch::Sender::new(0),
             pending: Mutex::new(Vec::new()),
+            stale: AtomicBool::new(false),
+            sources: Mutex::new(BTreeSet::new()),
             rebuild_tx,
         })
     }
@@ -182,8 +203,11 @@ impl ServeState {
 /// A rebuild request handed to the rebuild worker.
 struct RebuildReq {
     /// Resolved when the build finishes, so the HTTP handler can report the
-    /// result. `None` for the console path.
+    /// result. `None` for the console and the watcher.
     done: Option<tokio::sync::oneshot::Sender<RebuildReport>>,
+    /// Sent by the watcher. It has nothing to do when the build before it
+    /// already took the change; a request by hand builds the site regardless.
+    on_change: bool,
 }
 
 /// What a rebuild did, returned to the `/__wdoc_rebuild` caller.
@@ -206,7 +230,9 @@ fn print_render_warnings(warnings: &[String]) {
 /// bump the live-reload generation.
 fn run_build(file: &Path, out: &Path, site: Option<&str>, state: &ServeState, rebuild: bool) {
     let opts = build_options();
-    match build_with_options(file, out, site, &opts) {
+    let (result, read) = crate::sources::collect(|| build_with_options(file, out, site, &opts));
+    note_sources(state, read, result.is_ok());
+    match result {
         Ok(report) => {
             print_render_warnings(&report.warnings);
             let n = report.count;
@@ -225,6 +251,7 @@ fn run_build(file: &Path, out: &Path, site: Option<&str>, state: &ServeState, re
             );
             log_err!("{}", err.render());
             *state.error.write().unwrap_or_else(|e| e.into_inner()) = Some(err.render_plain());
+            state.stale.store(true, Ordering::Relaxed);
         }
     }
     state.generation.send_modify(|g| *g += 1);
@@ -233,7 +260,8 @@ fn run_build(file: &Path, out: &Path, site: Option<&str>, state: &ServeState, re
 /// Handle one [`RebuildReq`]: drain every pending change and rebuild the
 /// served site. A drained set goes through [`build_incremental`], which scopes
 /// the work to the pages those files declare; nothing pending means a full
-/// build. Records the outcome in `state`, bumps the live-reload generation,
+/// build, and so does a full build that failed before. When the build fails
+/// the changes stay pending, for the next one to render. Records the outcome in `state`, bumps the live-reload generation,
 /// and returns a report.
 fn run_rebuild_request(
     file: &Path,
@@ -243,14 +271,57 @@ fn run_rebuild_request(
 ) -> RebuildReport {
     let opts = build_options();
     let changed = drain_pending(state);
-    let result = if changed.is_empty() {
-        build_with_options(file, out, site, &opts)
-            .map(|r| (format!("{} (full)", page_count(r.count)), r.warnings))
+    let full = state.stale.load(Ordering::Relaxed) || changed.is_empty();
+    let (result, read) = crate::sources::collect(|| {
+        if full {
+            build_with_options(file, out, site, &opts)
+                .map(|r| (RebuildOutcome::Full { pages: r.count }, r.warnings))
+        } else {
+            build_incremental(file, out, site, &opts, &changed).map(|r| (r.outcome, r.warnings))
+        }
+    });
+    let was_full = matches!(&result, Ok((RebuildOutcome::Full { .. }, _)));
+    note_sources(state, read, was_full);
+    if result.is_err() {
+        state.stale.store(full, Ordering::Relaxed);
+        state
+            .pending
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .extend(changed);
     } else {
-        build_incremental(file, out, site, &opts, &changed)
-            .map(|r| (rebuild_summary(r.outcome), r.warnings))
-    };
-    finish_rebuild(state, result)
+        state.stale.store(false, Ordering::Relaxed);
+    }
+    finish_rebuild(
+        state,
+        result.map(|(outcome, warnings)| (rebuild_summary(outcome), warnings)),
+    )
+}
+
+/// Add the paths a build read to `state.sources`. A `complete` build read all
+/// there is, so its paths replace what was known; one that failed, or that
+/// rendered a few pages only, says nothing about the rest.
+fn note_sources(state: &ServeState, read: BTreeSet<PathBuf>, complete: bool) {
+    let mut sources = state.sources.lock().unwrap_or_else(|e| e.into_inner());
+    if complete {
+        sources.clear();
+    }
+    sources.extend(read.iter().map(|p| resolve(p)));
+}
+
+/// `path` without links and `..`, also when the file itself is not there: the
+/// form in which the watcher's paths and a build's paths can be compared.
+fn resolve(path: &Path) -> PathBuf {
+    if let Ok(full) = std::fs::canonicalize(path) {
+        return full;
+    }
+    match (path.parent(), path.file_name()) {
+        (Some(dir), Some(name)) => match std::fs::canonicalize(dir) {
+            Ok(dir) => dir.join(name),
+            Err(_) => path.to_path_buf(),
+        },
+        _ => path.to_path_buf(),
+    }
 }
 
 /// Take every pending changed path, sorted and deduplicated.
@@ -354,6 +425,15 @@ async fn rebuild_worker(
     mut requests: tokio::sync::mpsc::UnboundedReceiver<RebuildReq>,
 ) {
     while let Some(req) = requests.recv().await {
+        if req.on_change
+            && state
+                .pending
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .is_empty()
+        {
+            continue;
+        }
         let run = Arc::clone(&job);
         let report = match tokio::task::spawn_blocking(move || run()).await {
             Ok(report) => report,
@@ -379,13 +459,15 @@ async fn rebuild_worker(
 /// `addr`, and serves the output with the live-reload script injected into
 /// every HTML page. With `site`, only that site is built and served at `/`.
 /// A failed initial build is not fatal: HTML requests get the build-failure
-/// page until a rebuild succeeds. Returns an error only when the server
+/// page until a rebuild succeeds. `rebuild` says whether a change on disk
+/// starts one. Returns an error only when the server
 /// cannot start (the output dir, the watcher, or the bind).
 pub async fn serve(
     file: PathBuf,
     out: Option<PathBuf>,
     addr: BindSpec,
     site: Option<String>,
+    rebuild: Rebuild,
 ) -> Result<(), Box<dyn std::error::Error>> {
     // Resolve the output directory. If `--out` wasn't given, create a
     // TempDir and hold it for the lifetime of `serve` so cleanup runs
@@ -424,15 +506,16 @@ pub async fn serve(
         .filter(|p| !p.as_os_str().is_empty())
         .map(Path::to_path_buf)
         .unwrap_or_else(|| PathBuf::from("."));
+    let watch_root = std::fs::canonicalize(watch_root)?;
 
-    // Rebuilds are triggered manually (not on every file change). Both the
-    // console (stdin Enter) and the `/__wdoc_rebuild` endpoint send on this.
+    // The watcher, the console (stdin Enter) and the `/__wdoc_rebuild`
+    // endpoint all send on this.
     let (rebuild_tx, rebuild_rx) = tokio::sync::mpsc::unbounded_channel::<RebuildReq>();
 
     let state = Arc::new(ServeState::new(&out_dir, rebuild_tx.clone())?);
 
     // Initial build. Failure is non-fatal — HTML requests serve the
-    // build-failure page until the next (manual) rebuild succeeds.
+    // build-failure page until a rebuild succeeds.
     run_build(&file, &out_dir, site.as_deref(), &state, false);
 
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<Event>();
@@ -458,7 +541,13 @@ pub async fn serve(
                     Ok(0) | Err(_) => break,
                     Ok(_) => {
                         // A console Enter rebuilds the whole served site.
-                        if trigger.send(RebuildReq { done: None }).is_err() {
+                        if trigger
+                            .send(RebuildReq {
+                                done: None,
+                                on_change: false,
+                            })
+                            .is_err()
+                        {
                             break;
                         }
                     }
@@ -468,28 +557,48 @@ pub async fn serve(
     }
 
     let bg_state = Arc::clone(&state);
-    // The watcher no longer rebuilds — it accumulates the changed `.wcl` paths
-    // into `state.pending` and notifies the console. A *local* future (not a
-    // detached task) so it drops with `serve`, stopping the inotify thread.
+    // A *local* future (not a detached task) so it drops with `serve`,
+    // stopping the inotify thread.
     let watch_loop = async move {
-        let _watcher = watcher; // keep the watcher alive for this future's lifetime
-        while let Some(event) = rx.recv().await {
-            if !is_relevant(&event) {
+        // Folders outside the document's own that a build read from.
+        let mut elsewhere: HashSet<PathBuf> = HashSet::new();
+        let mut builds = bg_state.generation.subscribe();
+        watch_elsewhere(&mut watcher, &watch_root, &mut elsewhere, &bg_state);
+        loop {
+            let event = tokio::select! {
+                event = rx.recv() => event,
+                _ = builds.changed() => {
+                    watch_elsewhere(&mut watcher, &watch_root, &mut elsewhere, &bg_state);
+                    continue;
+                }
+            };
+            let Some(event) = event else { break };
+            let mut changed = changed_sources(&bg_state, &event);
+            if changed.is_empty() {
                 continue;
             }
             // Coalesce the notify event storm one save fires into a single note.
-            let mut changed: Vec<PathBuf> = wcl_paths(&event);
-            drain_quiet(&mut rx, &mut changed).await;
+            drain_quiet(&mut rx, &bg_state, &mut changed).await;
+            changed.sort();
+            changed.dedup();
             let n = changed.len();
+            let plural = if n == 1 { "" } else { "s" };
             bg_state
                 .pending
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .extend(changed);
-            log_err!(
-                "{n} file change{} pending — press Enter to rebuild",
-                if n == 1 { "" } else { "s" }
-            );
+            match rebuild {
+                Rebuild::OnChange => {
+                    let _ = bg_state.rebuild_tx.send(RebuildReq {
+                        done: None,
+                        on_change: true,
+                    });
+                }
+                Rebuild::OnRequest => {
+                    log_err!("{n} file change{plural} pending — press Enter to rebuild");
+                }
+            }
         }
     };
 
@@ -516,7 +625,13 @@ pub async fn serve(
         file.display(),
         out_dir.display()
     );
-    log_out!("auto-rebuild is off — press Enter here to rebuild after edits");
+    log_out!(
+        "{}",
+        match rebuild {
+            Rebuild::OnChange => "watching for changes — a saved file rebuilds the site",
+            Rebuild::OnRequest => "auto-rebuild is off — press Enter here to rebuild after edits",
+        }
+    );
 
     // Run the server, the watcher, and the rebuild worker concurrently. None
     // completes in normal operation — they run until the Ctrl-C task above
@@ -531,48 +646,88 @@ pub async fn serve(
 }
 
 /// Keep draining the event channel until `QUIET_WINDOW` passes with no
-/// further *relevant* event. Irrelevant events (e.g. the build's own
-/// output writes when `--out` sits inside the watched tree) are
-/// swallowed without extending the window.
-async fn drain_quiet(rx: &mut UnboundedReceiver<Event>, changed: &mut Vec<PathBuf>) {
+/// further change to a source. Other events (e.g. the build's own output
+/// writes when `--out` sits inside the watched tree) are swallowed without
+/// extending the window.
+async fn drain_quiet(
+    rx: &mut UnboundedReceiver<Event>,
+    state: &ServeState,
+    changed: &mut Vec<PathBuf>,
+) {
     let mut deadline = tokio::time::Instant::now() + QUIET_WINDOW;
-    loop {
-        match tokio::time::timeout_at(deadline, rx.recv()).await {
-            Ok(Some(ev)) if is_relevant(&ev) => {
-                changed.extend(wcl_paths(&ev));
-                deadline = tokio::time::Instant::now() + QUIET_WINDOW;
-            }
-            Ok(Some(_)) => {}
-            // Window elapsed quiet, or the channel closed (the outer
-            // loop's recv will observe the closure).
-            Err(_) | Ok(None) => break,
+    // Ends when the window passes quiet, or when the channel closes: the
+    // outer loop's recv observes the closure.
+    while let Ok(Some(event)) = tokio::time::timeout_at(deadline, rx.recv()).await {
+        let more = changed_sources(state, &event);
+        if !more.is_empty() {
+            changed.extend(more);
+            deadline = tokio::time::Instant::now() + QUIET_WINDOW;
         }
     }
 }
 
-/// Whether `event` changed a source file.
-fn is_relevant(event: &Event) -> bool {
-    matches!(
+/// Watch the folder of each source that lies outside `root`, such as a shared
+/// kit in `../kits`. `watched` holds the folders done before. A folder that
+/// cannot be watched is left out: its changes need Enter.
+fn watch_elsewhere(
+    watcher: &mut impl Watcher,
+    root: &Path,
+    watched: &mut HashSet<PathBuf>,
+    state: &ServeState,
+) {
+    let sources = state
+        .sources
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone();
+    for source in sources.iter().filter(|s| !s.starts_with(root)) {
+        let (folder, mode) = if source.is_dir() {
+            (source.as_path(), RecursiveMode::Recursive)
+        } else {
+            match source.parent() {
+                Some(parent) => (parent, RecursiveMode::NonRecursive),
+                None => continue,
+            }
+        };
+        if !watched.contains(folder) && watcher.watch(folder, mode).is_ok() {
+            watched.insert(folder.to_path_buf());
+        }
+    }
+}
+
+/// The paths of `event` that the site is made of. Empty for an event that
+/// changes nothing.
+fn changed_sources(state: &ServeState, event: &Event) -> Vec<PathBuf> {
+    if !matches!(
         event.kind,
         EventKind::Create(_) | EventKind::Modify(_) | EventKind::Remove(_)
-    ) && event.paths.iter().any(|p| is_source_wcl(p))
-}
-
-/// A path the watcher must react to: every `.wcl` file under the watch root
-/// is document source, so the extension is the whole test.
-fn is_source_wcl(p: &Path) -> bool {
-    p.extension().is_some_and(|e| e == "wcl")
-}
-
-/// The document `.wcl` paths an event touched (the granularity
-/// `build_incremental` maps onto pages).
-fn wcl_paths(event: &Event) -> Vec<PathBuf> {
+    ) {
+        return Vec::new();
+    }
+    let sources = state.sources.lock().unwrap_or_else(|e| e.into_inner());
     event
         .paths
         .iter()
-        .filter(|p| is_source_wcl(p))
-        .cloned()
+        .map(|p| resolve(p))
+        .filter(|p| !p.starts_with(&state.out) && !is_editor_file(p))
+        // Any `.wcl` file may be one a folder import picks up next. Of the
+        // others, only what a build read, or what is in a folder it copied.
+        .filter(|p| {
+            p.extension().is_some_and(|e| e == "wcl")
+                || p.ancestors().any(|part| sources.contains(part))
+        })
         .collect()
+}
+
+/// Whether an editor keeps `path` for itself while it saves a file: a backup
+/// (`a.css~`), a swap file (`.a.css.swp`), Vim's write test (`4913`) or an
+/// Emacs lock (`.#a.wcl`).
+fn is_editor_file(path: &Path) -> bool {
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    name.ends_with('~')
+        || name.starts_with(".#")
+        || name == "4913"
+        || (name.starts_with('.') && matches!(name.rsplit('.').next(), Some("swp" | "swx" | "swo")))
 }
 
 /// Live-reload long-poll. Without `?gen=`, answers immediately with the
@@ -605,7 +760,10 @@ async fn handle_rebuild(State(state): State<Arc<ServeState>>) -> Response {
     let (tx, rx) = tokio::sync::oneshot::channel();
     if state
         .rebuild_tx
-        .send(RebuildReq { done: Some(tx) })
+        .send(RebuildReq {
+            done: Some(tx),
+            on_change: false,
+        })
         .is_err()
     {
         return json_error(StatusCode::INTERNAL_SERVER_ERROR, "rebuild worker is gone");

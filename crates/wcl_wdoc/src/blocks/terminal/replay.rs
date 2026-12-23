@@ -282,6 +282,7 @@ pub(super) fn render_replay(
         Some(dir) => dir.join(src_rel),
         None => Path::new(src_rel).to_path_buf(),
     };
+    crate::sources::note(&path);
     let Ok(src) = std::fs::read_to_string(&path) else {
         return format!(
             "<div class=\"{class_attr} wdoc-terminal-error\"{id_attr}>cannot read cast: {}</div>",

@@ -336,7 +336,7 @@ enum Command {
     },
     /// WCL-driven static site generator. Use `wcl wdoc build` for a
     /// one-shot render and `wcl wdoc serve` for a dev server that rebuilds
-    /// on request.
+    /// as you save.
     Wdoc {
         #[command(subcommand)]
         /// The wdoc subcommand to run.
@@ -441,9 +441,10 @@ enum WdocCommand {
         #[arg(long, value_enum, help_heading = "PDF options")]
         page_size: Option<PdfPageSize>,
     },
-    /// Run a local dev server, always serving HTML. Watches the source for `.wcl` changes but
-    /// does not rebuild automatically — press Enter in the console (or
-    /// `POST /__wdoc_rebuild`) to rebuild, then the browser reloads.
+    /// Run a local dev server, always serving HTML. It watches every file the
+    /// site is made of. A saved change rebuilds the site, and the browser
+    /// reloads. Enter in the console, or `POST /__wdoc_rebuild`, rebuilds on
+    /// request.
     Serve {
         /// Path to a WCL source file declaring one or more `page` blocks.
         file: PathBuf,
@@ -459,6 +460,10 @@ enum WdocCommand {
         /// site is served under `/<name>/` with a chooser index at `/`.
         #[arg(long)]
         site: Option<String>,
+        /// Do not rebuild when a file changes. Note the change, and rebuild
+        /// on request only.
+        #[arg(long)]
+        manual: bool,
     },
 }
 
@@ -780,12 +785,18 @@ fn run_wdoc(cmd: WdocCommand) -> u8 {
             addr,
             out,
             site,
+            manual,
         } => {
+            let rebuild = if manual {
+                wcl_wdoc::serve::Rebuild::OnRequest
+            } else {
+                wcl_wdoc::serve::Rebuild::OnChange
+            };
             let rt = match build_runtime() {
                 Ok(rt) => rt,
                 Err(code) => return code,
             };
-            let result = rt.block_on(wcl_wdoc::serve::serve(file, out, addr, site));
+            let result = rt.block_on(wcl_wdoc::serve::serve(file, out, addr, site, rebuild));
             // Tear the runtime down with a bound so a stray in-flight
             // `spawn_blocking` (e.g. a `tokio::fs::read` in the static
             // handler) can never hang process exit on Ctrl-C.

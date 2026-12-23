@@ -139,6 +139,7 @@ fn resolve_listing(
     };
 
     let full = resolve_path(path, base_dir);
+    crate::sources::note(&full);
     let text = std::fs::read_to_string(&full).map_err(|e| {
         IncludeError(format!(
             "code block cannot read `source_file` \"{path}\" ({}): {e}",

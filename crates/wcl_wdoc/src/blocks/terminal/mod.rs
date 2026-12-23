@@ -233,6 +233,7 @@ pub(crate) fn render_terminal_pdf(
             Some(dir) => dir.join(&src_rel),
             None => Path::new(&src_rel).to_path_buf(),
         };
+        crate::sources::note(&path);
         if let Ok(src) = std::fs::read_to_string(&path) {
             let cast = parse_cast(&src, def_cols, def_rows, warnings);
             let g = Geom::new(cast.cols, cast.rows, font_px, line_height, chrome);

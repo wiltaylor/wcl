@@ -63,6 +63,7 @@ mod render;
 mod routes;
 #[cfg(feature = "serve")]
 pub mod serve;
+mod sources;
 mod svg;
 mod visibility;
 

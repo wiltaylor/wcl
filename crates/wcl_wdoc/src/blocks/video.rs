@@ -136,6 +136,7 @@ impl VideoRegistry {
             Some(dir) => dir.join(source),
             None => PathBuf::from(source),
         };
+        crate::sources::note(&src_path);
         let ext = src_path
             .extension()
             .and_then(|e| e.to_str())

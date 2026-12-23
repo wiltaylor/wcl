@@ -83,26 +83,25 @@ in every page.
 $ wcl wdoc serve main.wcl --out _serve
 rendered 2 pages
 serving http://127.0.0.1:8199  (source: main.wcl, out: _serve)
-auto-rebuild is off — press Enter here to rebuild after edits
+watching for changes — a saved file rebuilds the site
 ```
 
-That third line is the design, not a missing feature. The watcher sees every `.wcl` change and
-**accumulates** it:
+A saved change rebuilds the site and the browser reloads. Watched: every file the last build
+**read** (document, imports, pictures, `source_file` listings, `assets` folders, kits, also
+outside the document's folder), plus every `.wcl` file below the document's folder. Other files
+start nothing. While a build fails, every page shows the error.
 
-```console
-2 file changes pending — press Enter to rebuild
-```
-
-There are exactly two ways to ask for a rebuild: press **Enter** in the console where `serve`
-is running, or send `POST /__wdoc_rebuild`.
+To ask for a rebuild, press **Enter** in the console or send `POST /__wdoc_rebuild`. With
+`--manual` these are the only triggers, and the watcher prints
+`2 file changes pending — press Enter to rebuild`.
 
 ```console
 $ curl -s -X POST http://127.0.0.1:8199/__wdoc_rebuild
 {"ok":true,"summary":"2 pages (intro, ref)"}
 ```
 
-The HTTP form **waits** for the build and reports what it did. An editor hook, or a file-watcher
-of your own, can therefore trigger a rebuild and know whether it succeeded. The browser reloads on its
+The HTTP form **waits** for the build and reports what it did. A script can therefore
+trigger a rebuild and know whether it succeeded. The browser reloads on its
 own: each page long-polls `/__wdoc_reload` and reloads when the build generation changes. The
 generation moves on a failed build too, so a browser parked on the error page picks up the fix.
 
@@ -110,8 +109,8 @@ Omitting `--out` gives a temporary directory, removed on shutdown.
 
 ### What a rebuild re-renders
 
-A rebuild drains **every** pending change at once and hands the whole set to the incremental
-builder. There is no scoping below that: it is the changed set, or a full build.
+A rebuild takes **every** change since the last good build and hands the whole set to the
+incremental builder. With no change to take, it builds the whole site.
 
 The incremental builder maps each changed file onto the top-level blocks that came from it.
 Say every changed file contributed only `page` blocks. It then re-renders those pages in place
@@ -129,7 +128,7 @@ rebuilt: 2 pages (full)
 ```
 
 The fallback is deliberately eager, because the failure mode of being clever here is a stale
-page that looks right. Eight kinds of change force a full build: an imported library, a `let`,
+page that looks right. Nine kinds of change force a full build: a file that is not WCL, an imported library, a `let`,
 `fn`, type, field or import beside a page, the page set or its navigation, the CSS, an asset declaration, a repeater, one that pulls in an icon the
 sprite does not have yet, and a file holding a `site` block, which is why editing your
 entry document usually rebuilds everything.

@@ -293,9 +293,9 @@ CONSOLE
     body  = "`check` parses and validates against the schema; it never renders, and the file is read at render time. A `source_file` pointing at nothing passes `wcl check` and fails `wcl wdoc build`. Put the build in CI, not just the check."
   }
 
-  callout "`wdoc serve` does not watch the file" {
+  callout "`wdoc serve` watches the file" {
     kind = :note
-    body  = "The dev server's watcher tracks `.wcl` sources only, so editing the quoted code does not add to its pending-changes note. Rebuilds are manual anyway — press Enter — and a full rebuild re-reads every file-backed listing, so the change does land. It just is not what prompts you to ask for it."
+    body  = "The dev server follows each file that a listing quotes. Save the code, and the page that quotes it shows the new text."
   }
 
   h2 "The language tag"

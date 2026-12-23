@@ -81,19 +81,15 @@ TEXT
 $ wcl wdoc serve main.wcl --out _serve
 rendered 2 pages
 serving http://127.0.0.1:8199  (source: main.wcl, out: _serve)
-auto-rebuild is off — press Enter here to rebuild after edits
+watching for changes — a saved file rebuilds the site
 CONSOLE
   }
 
-  p "That third line is the design, not a missing feature. The watcher sees every `.wcl` change and **accumulates** it. It does not rebuild:"
+  p "Save a file, and the site rebuilds and the page in the browser reloads. The watcher follows what the last build **read**: the document and its imports, a picture, a listing that a `code` block quotes, the folders under `assets`, a kit in another folder. It also follows every `.wcl` file beside the document, because a new one may match an `import \"./posts/*.wcl\"`. A file that the site does not use starts nothing."
 
-  code text {
-    source = <<'TEXT'
-2 file changes pending — press Enter to rebuild
-TEXT
-  }
+  p "When a build fails, every page shows the error. Correct the file, and the pages come back."
 
-  p "A rebuild happens when you ask for one, and there are exactly two ways to ask. Press **Enter** in the console where `serve` is running, or send `POST /__wdoc_rebuild`:"
+  p "You can also ask for a build. Press **Enter** in the console where `serve` is running, or send `POST /__wdoc_rebuild`. With `--manual` these are the only ways: the watcher then counts the changes and waits."
 
   code console {
     source = <<'CONSOLE'
@@ -102,13 +98,13 @@ $ curl -s -X POST http://127.0.0.1:8199/__wdoc_rebuild
 CONSOLE
   }
 
-  p "The HTTP form **waits** for the build and reports what it did. An editor hook, or a file-watcher of your own, can therefore trigger a rebuild and know whether it succeeded. The browser reloads on its own: each page long-polls `/__wdoc_reload` and reloads when the build generation changes. The generation moves on a failed build too, so a browser parked on the error page picks up the fix."
+  p "The HTTP form **waits** for the build and reports what it did. A script can therefore trigger a rebuild and know whether it succeeded. The browser reloads on its own: each page long-polls `/__wdoc_reload` and reloads when the build generation changes. The generation moves on a failed build too, so a browser parked on the error page picks up the fix."
 
   p "Omit `--out` while you are writing and you get a temporary directory that `serve` removes on shutdown."
 
   h3 "What a rebuild re-renders"
 
-  p "A rebuild drains **every** pending change at once and hands the whole set to the incremental builder. There is no scoping below that: it is the changed set, or a full build."
+  p "A rebuild takes **every** change since the last good build and hands the whole set to the incremental builder. With no change to take, it builds the whole site."
 
   p "The incremental builder maps each changed file onto the top-level blocks that came from it. Say every changed file contributed only `page` blocks. It then re-renders those pages in place and leaves the shared site-wide artifacts untouched, among them the icon sprite, the search index and the CSS embedded in each page:"
 
@@ -126,7 +122,7 @@ rebuilt: 2 pages (full)
 TEXT
   }
 
-  p "The fallback is deliberately eager, because the failure mode of being clever here is a stale page that looks right. Eight kinds of change force a full build: an imported library, a `let`, `fn`, type, field or import beside a page, the page set or its navigation, the CSS, an asset declaration, a repeater, one that pulls in an icon the sprite does not have yet, and a file holding a `site` block. That is why editing your entry document usually rebuilds everything."
+  p "The fallback is deliberately eager, because the failure mode of being clever here is a stale page that looks right. Nine kinds of change force a full build: a file that is not WCL, an imported library, a `let`, `fn`, type, field or import beside a page, the page set or its navigation, the CSS, an asset declaration, a repeater, one that pulls in an icon the sprite does not have yet, and a file holding a `site` block. That is why editing your entry document usually rebuilds everything."
 
   p "Navigation deserves a word, because it is the one place a page edit reaches other pages. Every page's sidebar, page list and next/previous links are built from the site's pages: their names, their order, and each one's first `h1` or `chapter_header`. So a full build writes that list to `_wdoc/pages.json`, and a rebuild compares against it. Add, remove or reorder a page, or give one a new first heading, and the lists differ: the rebuild renders everything, and the other pages' navigation stays true. Edit the prose under an unchanged heading and the lists match, so only that page re-renders. The same file holds a digest of every declaration that is not a page, because any page can read one. Change a `let` in `a.wcl` and page `b`, which prints it, re-renders too."
 

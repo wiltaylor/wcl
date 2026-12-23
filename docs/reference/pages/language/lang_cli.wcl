@@ -704,6 +704,7 @@ Built-in templates:
   minimal
   page
   book
+  blog
   website
   presentation
 
@@ -886,7 +887,7 @@ CONSOLE
 
   code console {
     source = <<'CONSOLE'
-$ wcl wdoc serve <file> [--addr ADDR] [--out DIR] [--site NAME]
+$ wcl wdoc serve <file> [--addr ADDR] [--out DIR] [--site NAME] [--manual]
 CONSOLE
   }
 
@@ -897,6 +898,7 @@ CONSOLE
       | "`--addr`" | "`127.0.0.1:8080`" | "Bind address, or `auto` to take the first free port near 8080." |
       | "`--out`"  | "a temp directory" | "Output directory. `serve` removes the temp directory on shutdown." |
       | "`--site`" | "every site"       | "Serve only this site, at `/`. Without this flag, `serve` serves each site under `/<name>/`, with a chooser at `/`." |
+      | "`--manual`" | "off"            | "Do not rebuild when a file changes. Note the change, and rebuild on request." |
   }
 
   code console {
@@ -904,11 +906,11 @@ CONSOLE
 $ wcl wdoc serve main.wcl --out _serve
 rendered 2 pages
 serving http://127.0.0.1:8080  (source: main.wcl, out: _serve)
-auto-rebuild is off — press Enter here to rebuild after edits
+watching for changes — a saved file rebuilds the site
 CONSOLE
   }
 
-  p "The last line is the surprising part, and it is deliberate: the watcher **accumulates** changes and rebuilds only when you ask. [Output targets](wdoc_outputs) covers the loop, the two triggers, and what an incremental rebuild really re-renders."
+  p "`serve` rebuilds when you save, and the open page reloads itself. [Output targets](wdoc_outputs) covers the loop, which files it watches, how to ask for a rebuild by hand, and what an incremental rebuild really re-renders."
 
   h2 "Where to go next"
 

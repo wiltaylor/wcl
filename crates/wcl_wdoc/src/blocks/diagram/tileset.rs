@@ -98,6 +98,7 @@ impl TilesetRegistry {
                 Some(dir) => dir.join(&source),
                 None => PathBuf::from(&source),
             };
+            crate::sources::note(&src_path);
 
             let tile_w = field_i64(&block, "tile_width").unwrap_or(0);
             let tile_h = field_i64(&block, "tile_height").unwrap_or(0);

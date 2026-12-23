@@ -23,7 +23,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use miette::Report;
-use wcl_lang::{Block, Document, Environment, Registry, Value, disk_loader, from_fn};
+use wcl_lang::{Block, Document, Environment, Registry, Value, from_fn};
 
 use crate::css_lint::ClassScan;
 use crate::html::{PageHead, Rendered, favicon_type, render_page, render_styles, stylesheet_link};
@@ -411,6 +411,7 @@ fn build_inner(
     opts: &BuildOptions,
     changed: Option<&[PathBuf]>,
 ) -> Result<BuildPass, BuildError> {
+    crate::sources::note(file);
     let user_src = fs::read_to_string(file)
         .map_err(|e| BuildError::Io(e, format!("read {}", file.display())))?;
 
@@ -422,7 +423,7 @@ fn build_inner(
     // file's own directory, not the wdoc working directory — so disk
     // imports fall through to the disk loader with that base.
     let base_dir = file.parent().map(std::path::Path::to_path_buf);
-    let loader = schema_registry().loader(disk_loader());
+    let loader = schema_registry().loader(crate::sources::noting_loader());
     let mut doc = Document::open_at_with_loader(
         &user_src,
         &name,
@@ -963,6 +964,7 @@ fn build_site(
             .map(|b| spec.kits.assets(b, base_dir))
             .unwrap_or_default()
         {
+            crate::sources::note(&src);
             copy_dir_all(&src, out_dir, Path::new(&entry))
                 .map_err(|e| BuildError::Io(e, format!("copy assets folder {entry}")))?;
         }

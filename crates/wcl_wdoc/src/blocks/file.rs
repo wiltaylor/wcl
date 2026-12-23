@@ -91,6 +91,7 @@ impl FileRegistry {
             Some(base) => base.join(source),
             None => PathBuf::from(source),
         };
+        crate::sources::note(&src_path);
         let base = src_path
             .file_name()
             .and_then(|s| s.to_str())

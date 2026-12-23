@@ -84,14 +84,12 @@ needs to *show* a marker writes that listing inline with `source`.
 `source_file`, an `anchor` the file does not mark, a `lines` range past its end. That is the
 point of the field — an inline copy goes stale silently, a file-backed one cannot.
 
-Two limits worth knowing:
+Two facts worth knowing:
 
 - `wcl check` does **not** catch a broken listing. It parses and schema-validates; it never
   renders, and the read happens at render time. Only `wcl wdoc build` (or a `serve` rebuild)
   reports it.
-- `wcl wdoc serve` does not watch the quoted file. Its watcher only tracks `.wcl`, and
-  rebuilds are manual anyway (press Enter). A **full** rebuild re-reads the file, so editing
-  the code and pressing Enter does pick the change up; it is just not what tells you to.
+- `wcl wdoc serve` watches the quoted file, and a change to it rebuilds the site in full.
 
 ## The language tag
 

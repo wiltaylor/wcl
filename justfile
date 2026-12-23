@@ -104,15 +104,15 @@ workspace-fmt:
 cli-run *ARGS:
     cargo run -p wcl -- {{ARGS}}
 
-# `wdoc serve` watches for changes but rebuilds only on request: press Enter in
-# its console (or POST /__wdoc_rebuild) and the open browser tab then reloads.
+# `wdoc serve` rebuilds when a file of the site changes, and the open browser
+# tab reloads. Pass --manual to rebuild only on Enter.
 
-# Serve examples/wdoc/main.wcl (--site picks one of its four sites; rebuild with Enter)
+# Serve examples/wdoc/main.wcl (--site picks one of its four sites)
 [group('dev')]
 wdoc-serve *ARGS:
     cargo run -p wcl -- wdoc serve examples/wdoc/main.wcl {{ARGS}}
 
-# Serve the wcl.dev landing page (docs/landing/main.wcl); rebuild with Enter
+# Serve the wcl.dev landing page (docs/landing/main.wcl)
 [group('dev')]
 docs-serve *ARGS:
     cargo run -p wcl -- wdoc serve docs/landing/main.wcl --addr 127.0.0.1:8137 {{ARGS}}
@@ -120,7 +120,7 @@ docs-serve *ARGS:
 # Two entries mean two `serve` processes on two ports, so the landing's
 # `./reference/` link does not resolve while serving locally.
 
-# Serve the combined reference book (docs/reference/main.wcl); rebuild with Enter
+# Serve the combined reference book (docs/reference/main.wcl)
 [group('dev')]
 docs-serve-ref *ARGS:
     cargo run -p wcl -- wdoc serve docs/reference/main.wcl --addr 127.0.0.1:8138 {{ARGS}}
