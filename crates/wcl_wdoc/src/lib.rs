@@ -52,6 +52,7 @@ mod css_lint;
 mod dates;
 mod html;
 mod inline;
+mod kits;
 mod markdown;
 mod native;
 mod nav;

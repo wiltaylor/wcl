@@ -6,6 +6,7 @@ use std::collections::HashSet;
 use miette::{NamedSource, Report};
 use wcl_lang::{Block, Document, EvalError, TypeRef};
 
+use crate::kits::Kits;
 use crate::render::label_string;
 
 /// Why a site build failed. Each variant maps to a distinct CLI exit
@@ -306,6 +307,8 @@ pub(crate) fn contract_errors(doc: &Document) -> Vec<Report> {
 fn template_errors(doc: &Document) -> Vec<Report> {
     let mut out = Vec::new();
     let mut seen = HashSet::new();
+    // A kit may have a template that the document replaces.
+    let kits = Kits::read(doc, None, None).unwrap_or_default();
     for (origin, block) in doc.blocks_with_source() {
         if block.kind() != "template" || wcl_lang::is_system_source(origin) {
             continue;
@@ -334,7 +337,7 @@ fn template_errors(doc: &Document) -> Vec<Report> {
                 "has no `render` function, so every page it wraps would be empty".into(),
             );
         }
-        if !seen.insert(name.clone()) {
+        if !seen.insert((kits.owner(origin).map(str::to_string), name.clone())) {
             report(
                 "wdoc::duplicate_template",
                 "declared again here",

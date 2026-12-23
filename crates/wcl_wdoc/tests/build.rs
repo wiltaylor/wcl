@@ -6320,6 +6320,8 @@ page usage { h1 "Usage" {} }
         html.contains("<nav class=\"book-sidebar\">"),
         "sidebar part missing:\n{html}"
     );
+    // The button a narrow screen shows, which opens the sidebar.
+    assert!(html.contains("<button class=\"book-menu\""), "{html}");
     assert!(
         html.contains("class=\"book-chapter current\""),
         "current-chapter highlight missing:\n{html}"
@@ -6842,7 +6844,7 @@ fn book_theme_toggle_is_gated_by_site_flag() {
 
     let off = fixture(false);
     assert!(
-        !off.contains("<button"),
+        !off.contains("class=\"theme-toggle\""),
         "toggle should be gated off:\n{off}"
     );
     assert!(

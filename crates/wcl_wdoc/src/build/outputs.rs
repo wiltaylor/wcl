@@ -9,6 +9,7 @@ use wcl_lang::{Document, Value, VariantPayload};
 use super::assets::{asset_destination, create_parent};
 use super::check::BuildError;
 use super::sites::SiteSpec;
+use crate::kits::site_outputs;
 use crate::render::{escape_html, label_string, map_utf8, record_lower_error};
 
 /// Write every `output` of the site into `out_dir`. `site` is the `SiteCtx`
@@ -23,7 +24,7 @@ pub(super) fn write_outputs(
     let Some(block) = &spec.block else {
         return Ok(());
     };
-    for output in block.blocks().filter(|b| b.kind() == "output") {
+    for output in site_outputs(block) {
         let path = label_string(&output).unwrap_or_default();
         let fail = |why: &str| BuildError::BadPage(format!("output \"{path}\": {why}"));
         if !is_output_path(&path) {

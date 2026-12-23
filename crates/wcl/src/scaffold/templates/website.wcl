@@ -5,7 +5,7 @@
 //
 // Layout it generates:
 //   main.wcl           — imports + the `site` (default template, head assets)
-//   theme.wcl          — your custom `template`, authored as raw HTML + slots
+//   theme.wcl          — your custom `template`: its markup and its slots
 //   components.wcl     — starter landing components (hero / features / steps /
 //                        footer), themed via `--wdoc-*` — edit or replace them
 //   content.wcl        — the page: components + named slots + default content
@@ -17,7 +17,7 @@
 //
 // Only `main.wcl` interpolates a scaffold answer (`${answer("name")}`), so
 // it uses an interpolating heredoc; the others are raw (`<<'TAG'`) so their
-// `wdoc_blocks(c.content)` / `$<<HTML …` / `$"…"` expressions reach the generated files
+// `$"…"` expressions reach the generated files
 // verbatim and are evaluated by `wcl wdoc build`, not at scaffold time.
 import <scaffold.wcl>
 
@@ -51,36 +51,36 @@ MAIN
 
 file "theme.wcl" {
   content = <<'THEME'
-// Your website layout. Paste a design here (a Figma export, a Claude
-// artifact, a hand-built theme) and mark the slots:
+// Your website layout: the markup of the page around the content. Change it
+// as you like. The names it reads are:
 //
-//   ${c.title}                — the site title
-//   slot(c, :content)         — typed placement of the page's authored blocks
-//   slot(c, :name)            — typed placement of a declared named slot
+//   c.title             — the site title
+//   slot(c, :content)   — what the page wrote outside a named slot
+//   slot(c, :footer)    — what the page wrote in `footer { … }`
 //
-// Raw HTML and stdlib parts compose freely: the header below is raw HTML
-// split around `wdoc_part_theme_toggle` (the standard light/dark button),
-// and `wdoc_head_*` helpers add `<head>` content (here, the colour of the browser's bar);
-// the site's `scripts` add the rest.
+// To paste a design you already have as HTML (a Figma export, a hand-built
+// theme), place it with `...[raw(<<'HTML' … HTML)]`. The `wdoc_part_*`
+// functions are pieces of the built-in layouts, and the `wdoc_head_*`
+// functions add to the `<head>`.
 template site_main {
   slot content: content
   slot footer: content?
-  render = fn(c: TemplateCtx) -> list<Html>
-    flatten([
-      wdoc_head_meta("theme-color", "#ffffff"),
-      [el("header", ["nav"], flatten([
-        [raw($<<HTML
-          <a class="brand" href="index.html">${c.title}</a>
-          <nav><a href="#features">Features</a><a href="#start">Get started</a></nav>
-        HTML
-        )],
-        wdoc_part_theme_toggle(c.theme_toggle),
-      ]))],
-      [
-        el("main", ["content"], slot(c, :content)),
-        el("footer", ["foot"], slot(c, :footer)),
-      ],
-    ])
+  render = fn(c: TemplateCtx) -> list<Html> html {
+    ...wdoc_head_meta("theme-color", "#ffffff")
+    header {
+      class = "nav"
+      a c.title { class = "brand"; href = "index.html" }
+      nav {
+        a "Features" { href = "#features" }
+        a "Get started" { href = "#start" }
+      }
+      ...wdoc_part_theme_toggle(c.theme_toggle)
+    }
+    main { class = "content"; ...slot(c, :content) }
+    if slot_filled(c, :footer) {
+      footer { class = "foot"; ...slot(c, :footer) }
+    }
+  }
 }
 THEME
 }

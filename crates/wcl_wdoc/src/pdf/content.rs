@@ -474,7 +474,7 @@ fn accent(doc: &Document, kind: Option<CalloutKind>) -> (u8, u8, u8) {
     let Some(site) = doc.blocks().find(|b| b.kind() == "site") else {
         return fallback;
     };
-    let name = crate::render::field_symbol(&site, "theme")
+    let name = crate::kits::site_symbol(&site, "theme")
         .unwrap_or_else(|| crate::render::DEFAULT_THEME.to_string());
     crate::render::resolve_hues(doc, &name, "light")
         .and_then(|hues| hues.get(kind_hue(kind)).and_then(parse_hex))

@@ -80,6 +80,8 @@ HTML
 
   p "`:webpage` and `:website` overlap, and the difference is what a page may fill. `webpage` offers one hole: the page's loose content. `website` adds the named slots `banner`, `hero`, `sidebar` and `footer`, plus `<head>` assets, so a page can place content in more than one region of the layout."
 
+  p "All four fit a narrow screen. On one, the `book` sidebar becomes a bar at the top with a **Contents** button that opens it."
+
   h2 "Selecting a template"
 
   p "Two fields select a template, and the page wins:"
@@ -316,12 +318,12 @@ Error: wcl::eval::builtin_type
   × '__wdoc_slot': slot `content` is repeated, so each member page fills its
   │ own and the template context has none; read it from a member:
   │ `slot(m, :content)` for each `m` in `c.members`
-     ╭─[<wcl-system>/wdoc/templates.wcl:141:3]
- 140 │ let slot_blocks = fn(c: SlotOwner, name: symbol) -> list<BlockHandle>
- 141 │   __wdoc_slot(c.slots, name, :blocks)
+     ╭─[<wcl-system>/wdoc/templates.wcl:197:3]
+ 196 │ let slot_blocks = fn(c: SlotOwner, name: symbol) -> list<BlockHandle>
+ 197 │   __wdoc_slot(c.slots, name, :blocks)
      ·   ─────────────────┬─────────────────
      ·                    ╰── invalid argument(s)
- 142 │
+ 198 │
      ╰────
 CONSOLE
   }
@@ -492,12 +494,12 @@ HTML
 # From the stdlib. This is the entire `book` template.
 let wdoc_book_layout = fn(c: TemplateCtx) -> list<Html> {
   let m = page_metadata(c);
-  flatten([
-    wdoc_part_book_css(),
-    wdoc_part_sidebar_with_metadata(c, m),
-    wdoc_part_book_content_with_metadata(c, m),
-    wdoc_part_book_rail_with_metadata(m),
-  ])
+  html {
+    ...wdoc_part_book_css()
+    ...wdoc_part_sidebar_with_metadata(c, m)
+    ...wdoc_part_book_content_with_metadata(c, m)
+    ...wdoc_part_book_rail_with_metadata(m)
+  }
 }
 
 template book {
@@ -508,7 +510,7 @@ template book {
 WCL
   }
 
-  p "Every part returns `list<Html>`, so composing them is `flatten([…])`. The catalogue:"
+  p "Every part returns a `list<Html>`, and `...` places one in an `html { … }`. The catalogue:"
 
   table {
     rows:
@@ -518,11 +520,13 @@ WCL
       | "`wdoc_part_home_link(c, cls)`"       | "The back-to-root link on a sub-site. Empty on the root" |
       | "`wdoc_part_search_box(enabled)`"     | "The search input and its results dropdown. Gate it on `c.search`" |
       | "`wdoc_part_theme_toggle(enabled)`"   | "The light and dark button and its script. Gate it on `c.theme_toggle`" |
+      | "`wdoc_part_nav_label(e)`"            | "What a nav entry shows: its icon, if any, and its label" |
+      | "`wdoc_part_menu_tree(c)`"            | "The main nav as a menu, `<ul class=\"menu\">`, with dropdowns" |
+      | "`wdoc_part_menu_entries(c, entries)`" | "The same menu from entries you choose, such as `nav_entries(c, :legal)`" |
+      | "`wdoc_part_menu_script(c)`"          | "The script behind the dropdowns. Empty when the main nav has no nested entries" |
       | "`wdoc_part_webpage_css()`"           | "The `webpage` stylesheet" |
       | "`wdoc_part_header(c)`"               | "`<header class=\"site-header\">` with the site title" |
       | "`wdoc_part_navbar(c)`"               | "`<nav class=\"site-nav\">` with the home link, search and menu" |
-      | "`wdoc_part_menu_tree(c)`"            | "The nested `<ul class=\"menu\">` on its own" |
-      | "`wdoc_part_menu_script(c)`"          | "The one-time dropdown-toggle script. Empty when the nav has no nested entries" |
       | "`wdoc_part_content(c)`"              | "`<main class=\"site-main\">` holding the `content` slot" |
       | "`wdoc_part_book_css()`"              | "The `book` stylesheet" |
       | "`wdoc_part_sidebar(c)` †"            | "The fixed left sidebar: title, home link, search, toggle, TOC, footer buttons" |
@@ -530,7 +534,7 @@ WCL
       | "`wdoc_part_sidebar_footer(c)`"       | "The pinned footer buttons. Empty with no `nav footer`" |
       | "`wdoc_part_book_content(c)` †"       | "The reading column plus its pagination" |
       | "`wdoc_part_book_rail(c)` †"          | "The right-hand \"on this page\" rail. Empty on a page with no h2 or h3" |
-      | "`wdoc_part_pagenav(c)`"              | "The previous and next pair on its own" |
+      | "`wdoc_part_pagenav(c)` †"            | "The previous and next pair on its own" |
       | "`wdoc_part_website_css()`"           | "The `website` stylesheet" |
       | "`wdoc_part_presentation_css()`"      | "The deck stylesheet" |
       | "`wdoc_part_deck(c)`"                 | "The slide grid built from `c.nav`" |
@@ -538,7 +542,7 @@ WCL
       | "`wdoc_part_presentation_player()`"   | "The bundled keyboard player script" |
   }
 
-  p "† Each of these three has a second form taking the metadata: `wdoc_part_sidebar_with_metadata(c, m)`, `wdoc_part_book_content_with_metadata(c, m)` and `wdoc_part_book_rail_with_metadata(m)`. The pair does one thing. The `_with_metadata` form reads the `PageMetadata` you already bound instead of calling `page_metadata` again. Use it when your template touches more than one of the three, as `wdoc_book_layout` does. The rail's form takes `m` alone."
+  p "† Each of these four has a second form taking the metadata: `wdoc_part_sidebar_with_metadata(c, m)`, `wdoc_part_book_content_with_metadata(c, m)`, `wdoc_part_book_rail_with_metadata(m)` and `wdoc_part_pagenav_with_metadata(m)`. The pair does one thing. The `_with_metadata` form reads the `PageMetadata` you already bound instead of calling `page_metadata` again. Use it when your template touches more than one of them, as `wdoc_book_layout` does. The last two take `m` alone."
 
   p "Four whole layouts sit above the parts: `wdoc_webpage_layout(c)`, `wdoc_book_layout(c)`, `wdoc_website_layout(c)` and `wdoc_presentation_layout(c)`."
 
@@ -549,7 +553,7 @@ WCL
   table {
     rows:
       | "You want"                                  | "Do this"                                             | "Costs you" |
-      | "The built-in exactly, plus something"      | "Call the `wdoc_*_layout`, `flatten` your own on the end" | "Nothing" |
+      | "The built-in exactly, plus something"      | "Place the `wdoc_*_layout`, then your own after it"     | "Nothing" |
       | "The built-in minus a region, or reordered" | "Copy the layout's body, drop or move a part"         | "You now own the composition, not the parts" |
       | "Your own chrome entirely"                  | "Compose the shared parts you still want, write the rest with `html { … }`" | "You own the layout" |
   }
@@ -558,12 +562,11 @@ WCL
 
   code wcl {
     source = <<'WCL'
-let narrow_layout = fn(c: TemplateCtx) -> list<Html>
-  flatten([
-    wdoc_part_book_css(),
-    wdoc_part_sidebar(c),
-    wdoc_part_book_content(c),
-  ])
+let narrow_layout = fn(c: TemplateCtx) -> list<Html> html {
+  ...wdoc_part_book_css()
+  ...wdoc_part_sidebar(c)
+  ...wdoc_part_book_content(c)
+}
 WCL
   }
 
@@ -571,6 +574,132 @@ WCL
     kind = :warning
     body  = "Every part, every layout and every member of the `el` family is a plain `let` binding brought in by `import <wdoc.wcl>`. You reach them by bare name, and there is no namespace to hide behind. A `let` of your own named `el`, `raw`, `wdoc_part_sidebar` or `wdoc_book_layout` **shadows the stdlib one** everywhere, inside the library too, and it does not matter which import comes first. That is how you replace a part on purpose. Prefix your own helpers so that you do not do it by accident."
   }
+
+  h2 "Kits"
+
+  p "A template on its own is one block. A design is more: the template, its styles, a colour theme, a logo, perhaps a script. A **kit** is a folder that holds all of it, so a second site can have the same design with two lines. Any `.wcl` file with a `kit` block marks its folder as one:"
+
+  code wcl {
+    filename = "kits/acme/kit.wcl"
+    source = <<'WCL'
+import <wdoc.wcl>
+
+kit acme {
+  default_template = :acme
+  theme            = :nord
+  theme_toggle     = true
+  assets           = ["static"]
+  stylesheets      = ["static/print.css"]
+}
+
+let acme_footer = fn(c: TemplateCtx) -> list<Html> html {
+  footer c.title { class = "acme-footer" }
+}
+
+template acme {
+  slot content: content
+  slot lede:    content?
+  render = fn(c: TemplateCtx) -> list<Html> html {
+    ...css_style(:acme)
+    header {
+      class = "acme-bar"
+      ...wdoc_part_menu_tree(c)
+      ...wdoc_part_theme_toggle(c.theme_toggle)
+    }
+    if slot_filled(c, :lede) { div { class = "acme-lede"; ...slot(c, :lede) } }
+    main { class = "acme-main"; ...slot(c, :content) }
+    ...acme_footer(c)
+    ...wdoc_part_menu_script(c)
+  }
+}
+
+style "acme" {
+  rules = css {
+    ".acme-bar"    { display = :flex; justify-content = :space_between; padding = 1rem }
+    ".acme-lede"   { font-size = 1.4rem; padding = 1rem }
+    ".acme-main"   { max-width = 44rem; padding = 1rem }
+    ".acme-footer" { padding = 1rem; color = theme_var(:fg_muted) }
+  }
+}
+WCL
+  }
+
+  p "Beside it sits the one file it ships as it is:"
+
+  code css {
+    filename = "kits/acme/static/print.css"
+    source = <<'CSS'
+@media print { .acme-bar { display: none } }
+CSS
+  }
+
+  p "The document imports the kit, and the site selects it by name:"
+
+  code wcl {
+    filename = "main.wcl"
+    source = <<'WCL'
+import <wdoc.wcl>
+import "./kits/acme/kit.wcl"
+
+site {
+  kit   = :acme
+  title = "Field notes"
+}
+
+page index {
+  lede { p "What we saw, and when." }
+  h1 "Field notes"
+  p "The kit gives this page its shape."
+}
+WCL
+  }
+
+  code console {
+    source = <<'CONSOLE'
+$ wcl wdoc build main.wcl --out _notes
+wrote 1 page
+$ ls _notes
+_wdoc  index.html  static
+CONSOLE
+  }
+
+  p "The site names no template, no theme and no stylesheet, and has all three. The kit answers for what the site leaves out. How the two combine depends on the field:"
+
+  table {
+    rows:
+      | "Field of a `kit`"                                           | "When the site has it too" |
+      | "`default_template`, `theme`, `accent`, `theme_toggle`, `search`" | "The site's value wins" |
+      | "`stylesheets`, `scripts`, `fonts`"                          | "Both reach the page, the kit's first" |
+      | "`assets`"                                                   | "The build copies both. The site's file wins on the same path" |
+      | "`output`"                                                   | "The build writes both. The site's wins on the same path" |
+  }
+
+  p "Paths in `assets` start at the kit's own folder, not at the document. That is what makes the folder portable: copy it into another project, and it works there."
+
+  h3 "Changing one thing"
+
+  p "Everything the files in a kit's folder declare belongs to the kit, and it ranks between your document and the library. Your document beats the kit, and the kit beats the library. That holds for a `template`, a `style`, a rule in a `stylesheet`, and a function. So to change the footer above, declare the function of that name in `main.wcl` and leave the kit alone:"
+
+  code wcl {
+    source = <<'WCL'
+let acme_footer = fn(c: TemplateCtx) -> list<Html> html {
+  footer "By the field team" { class = "acme-footer" }
+}
+WCL
+  }
+
+  p "This is the reason to build a kit's template from small named functions: each name is a place where a site can put its own version. The kit does not have to plan for it."
+
+  p "A site that selects no kit gets none of the kit's rules, and it cannot use the kit's templates by accident. The build says which line is missing:"
+
+  code console {
+    source = <<'CONSOLE'
+$ wcl wdoc build main.wcl --out _notes      # `default_template = :acme` in place of `kit = :acme`
+template "acme" belongs to the kit "acme"; select it with `kit = :acme` on the site
+CONSOLE
+  }
+
+  p "A site selects one kit. A document with several sites may give each its own."
 
   h2 "Sidebar footer buttons"
 

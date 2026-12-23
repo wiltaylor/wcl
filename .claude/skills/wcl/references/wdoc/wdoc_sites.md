@@ -37,6 +37,7 @@ These tags are legal at the top level of a wdoc document:
 | `page` | one rendered page |
 | `site` | one output site |
 | `template` | a custom layout |
+| `kit` | a whole design in a folder, for a site to select |
 | `theme`, `stylesheet`, `style`, `class` | styling |
 | `inline_pattern` | a custom prose pattern |
 | `iconset`, `tileset` | asset registries |
@@ -64,6 +65,7 @@ site docs {
 | --- | --- | --- |
 | label | `identifier?` | The site name. Required once the document declares more than one site. It names the output subdirectory, so only `A-Za-z0-9_-` are legal in it, even when quoted. It is also what `page.sites` references. |
 | `root` | `bool?` | `true` renders this site at `/`; the others go under `/<name>/`. At most one site may set it. |
+| `kit` | `symbol?` | Names a `kit` block, which supplies defaults for the fields below. See [`wdoc_templates.md`](wdoc_templates.md#kits). |
 | `default_template` | `symbol?` | `:webpage`, `:book`, `:presentation`, `:website`, or the name of your own `template`. |
 | `title` | `utf8?` | Shown in the header or the sidebar, and in the browser tab as `<page title> — <site title>`. |
 | `summary` | `utf8?` | A one-line description. No built-in template renders it; a template of your own can read it off the site block. |

@@ -1,0 +1,45 @@
+// ── Kits ───────────────────────────────────────────────────────────
+//
+// A kit is a folder that holds one design: templates, styles, components and
+// the files they need. A document imports it and a site selects it.
+//
+//   import "./kits/acme/kit.wcl"
+//   site { kit = :acme  title = "Docs" }
+//
+// The file with the `kit` block marks the folder. Whatever the files in that
+// folder declare belongs to the kit, and ranks between the document's own
+// declarations and the library's: a `template`, `style` or rule of the
+// document replaces the kit's, and the kit's replaces the library's. A site
+// that does not select the kit gets none of its rules or templates.
+namespace wdoc
+
+@block("kit")
+type Kit {
+  @doc("The name a site selects the kit by.")
+  @inline(0) name: identifier
+
+  // Defaults: a site that sets the same field wins.
+  @doc("The template of a page that names none.")
+  default_template: symbol?
+  @doc("The colour theme, which may be a `theme` block of the kit.")
+  theme:            symbol?
+  @doc("The accent hue.")
+  accent:           symbol?
+  @doc("Whether the pages carry a light/dark toggle.")
+  theme_toggle:     bool?
+  @doc("Whether the site has a search box.")
+  search:           bool?
+
+  // Lists: the kit's entries come first, then the site's.
+  @doc("Stylesheet links for every page, as on a `site`.")
+  stylesheets:      list<utf8>?
+  @doc("Script links for every page, as on a `site`.")
+  scripts:          list<utf8>?
+  @doc("Web-font stylesheet links for every page, as on a `site`.")
+  fonts:            list<utf8>?
+  @doc("Folders to copy into the site's output. A path starts at the kit's own folder. A file of the site with the same path wins.")
+  assets:           list<utf8>?
+
+  @doc("Files to write beside the pages. An `output` of the site with the same path wins.")
+  @children("output") outputs: list<SiteOutput>
+}

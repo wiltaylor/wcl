@@ -21,11 +21,10 @@ use std::fmt::Write as _;
 
 use wcl_lang::{Block, Document};
 
-use crate::render::{
-    DEFAULT_THEME, HUES, chain_field, chain_metric, chain_role, field_symbol, theme_chain,
-};
+use crate::render::{DEFAULT_THEME, HUES, chain_field, chain_metric, chain_role, theme_chain};
 
 use super::{RenderedCss, render_styles};
+use crate::kits::{Kits, site_symbol};
 
 /// The 18 `Palette` roles, paired with the CSS custom-property suffix
 /// (`bg_alt` → `--wdoc-bg-alt`). Emission order is fixed so output is
@@ -140,19 +139,20 @@ fn theme_metric_vars(chain: &[Block<'_>], out: &mut String) {
 /// unknown name also falls back to `forge`.
 pub(crate) fn site_theme_css(
     doc: &Document,
+    kits: &Kits,
     site_block: Option<&Block<'_>>,
     warnings: &crate::render::Warnings,
 ) -> Option<RenderedCss> {
     let block = site_block?;
 
     // The `theme` symbol names a `theme` block; default to `forge`.
-    let name = field_symbol(block, "theme").unwrap_or_else(|| DEFAULT_THEME.to_string());
+    let name = site_symbol(block, "theme").unwrap_or_else(|| DEFAULT_THEME.to_string());
 
     // The active accent: a `site.accent` hue wins (re-points `--wdoc-accent`
     // at that hue var); otherwise the theme's own `accent` role drives it
     // (via `--wdoc-accent-pal`). So a theme looks "designed" out of the box,
     // and `accent = :green` still overrides on demand.
-    let accent_expr = match field_symbol(block, "accent") {
+    let accent_expr = match site_symbol(block, "accent") {
         Some(a) if HUES.contains(&a.as_str()) => format!("var(--wdoc-{a})"),
         _ => "var(--wdoc-accent-pal)".to_string(),
     };
@@ -186,7 +186,7 @@ pub(crate) fn site_theme_css(
         }
     }
 
-    let styles = render_styles(doc);
+    let styles = render_styles(doc, kits);
     // The two subtree palettes below are written here rather than in WCL
     // (their declarations come from palette data), so this module declares
     // their class names for the lint itself.

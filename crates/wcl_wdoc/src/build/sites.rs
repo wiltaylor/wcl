@@ -2,10 +2,12 @@
 //! the links between them name real pages.
 
 use std::collections::HashSet;
+use std::path::Path;
 
 use wcl_lang::{Block, Document, Value};
 
 use super::check::BuildError;
+use crate::kits::Kits;
 use crate::pages::is_page;
 use crate::render::{
     MAX_LOWER_DEPTH, expand_repeater_children, field_bool, field_id, field_symbol_list_opt,
@@ -43,6 +45,8 @@ pub(crate) struct SiteSpec<'a> {
     pub(crate) name: Option<String>,
     /// The `site` config block, or `None` for the synthetic default.
     pub(crate) block: Option<Block<'a>>,
+    /// The kits the document imports, and the one this site selects.
+    pub(crate) kits: Kits,
     /// The site's pages, in source order.
     pub(crate) pages: Vec<Block<'a>>,
 }
@@ -51,6 +55,8 @@ pub(crate) struct SiteSpec<'a> {
 /// `site` block, returns a single synthetic default site owning every
 /// page (reproducing the pre-multi-site bare flat build).
 pub(crate) fn collect_site_specs<'a>(
+    doc: &Document,
+    base_dir: Option<&Path>,
     site_blocks: &[Block<'a>],
     all_pages: &[Block<'a>],
 ) -> Result<Vec<SiteSpec<'a>>, BuildError> {
@@ -58,6 +64,7 @@ pub(crate) fn collect_site_specs<'a>(
         return Ok(vec![SiteSpec {
             name: None,
             block: None,
+            kits: Kits::read(doc, None, base_dir).map_err(BuildError::BadPage)?,
             pages: all_pages.to_vec(),
         }]);
     }
@@ -124,7 +131,7 @@ pub(crate) fn collect_site_specs<'a>(
         }
     }
 
-    Ok(site_blocks
+    site_blocks
         .iter()
         .zip(names)
         .map(|(block, name)| {
@@ -133,13 +140,14 @@ pub(crate) fn collect_site_specs<'a>(
                 .filter(|p| block_in_site(p, name.as_deref()))
                 .cloned()
                 .collect();
-            SiteSpec {
+            Ok(SiteSpec {
                 name,
                 block: Some(block.clone()),
+                kits: Kits::read(doc, Some(block), base_dir).map_err(BuildError::BadPage)?,
                 pages,
-            }
+            })
         })
-        .collect())
+        .collect()
 }
 
 /// The `site` block's inline name label, if any.

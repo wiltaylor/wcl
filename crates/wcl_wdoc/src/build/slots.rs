@@ -7,7 +7,7 @@ use wcl_lang::{Block, DeclName, Document, TypeRef};
 
 use super::check::BuildError;
 use super::sites::{SiteSpec, block_in_site, page_name};
-use crate::html::find_template;
+use crate::kits::literal_default_template;
 use crate::pages::{is_page, type_template};
 use crate::render::{MAX_LOWER_DEPTH, expand_repeater_children, label_string};
 
@@ -61,14 +61,13 @@ pub(super) fn validate_slot_contracts(
     if let Some(template_name) = spec
         .block
         .as_ref()
-        .and_then(|site| site.field("default_template"))
-        .and_then(|field| field.literal_symbol())
-        && let Some(template) = find_template(doc, template_name)
+        .and_then(|site| literal_default_template(site).flatten())
+        && let Some(template) = spec.kits.template(doc, &template_name)
     {
         let slots = declared_slots(&template);
         if declares_collection(&slots) {
-            validate_collection_site_slots(spec, template_name, &slots)?;
-            validated_collection_templates.insert(template_name.to_string());
+            validate_collection_site_slots(spec, &template_name, &slots)?;
+            validated_collection_templates.insert(template_name);
         }
     }
 
@@ -88,19 +87,15 @@ pub(super) fn validate_slot_contracts(
             name.to_string()
         } else if let Some(name) = type_template(page) {
             name
-        } else if let Some(field) = spec
-            .block
-            .as_ref()
-            .and_then(|site| site.field("default_template"))
-        {
-            let Some(name) = field.literal_symbol() else {
+        } else if let Some(name) = spec.block.as_ref().and_then(literal_default_template) {
+            let Some(name) = name else {
                 continue;
             };
-            name.to_string()
+            name
         } else {
             continue;
         };
-        let Some(template) = find_template(doc, &template_name) else {
+        let Some(template) = spec.kits.template(doc, &template_name) else {
             continue; // the existing unknown-template diagnostic owns this case
         };
         let declared = declared_slots(&template);
@@ -124,9 +119,9 @@ pub(super) fn validate_slot_contracts(
             && spec
                 .block
                 .as_ref()
-                .and_then(|site| site.field("default_template"))
-                .and_then(|field| field.literal_symbol())
-                != Some(template_name.as_str())
+                .and_then(|site| literal_default_template(site).flatten())
+                .as_ref()
+                != Some(&template_name)
         {
             let page_name = page_name(page).unwrap_or_else(|| "<unnamed>".to_string());
             return Err(BuildError::BadPage(format!(
@@ -327,10 +322,9 @@ pub(super) fn site_declared_slot_names(doc: &Document, spec: &SiteSpec<'_>) -> H
     if let Some(name) = spec
         .block
         .as_ref()
-        .and_then(|site| site.field("default_template"))
-        .and_then(|field| field.literal_symbol())
+        .and_then(|site| literal_default_template(site).flatten())
     {
-        templates.insert(name.to_string());
+        templates.insert(name);
     }
     for page in &spec.pages {
         let own = page.field("template");
@@ -339,7 +333,7 @@ pub(super) fn site_declared_slot_names(doc: &Document, spec: &SiteSpec<'_>) -> H
     }
     templates
         .into_iter()
-        .filter_map(|name| find_template(doc, &name))
+        .filter_map(|name| spec.kits.template(doc, &name))
         .flat_map(|template| declared_slots(&template))
         .map(|slot| slot.name)
         .collect()

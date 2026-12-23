@@ -155,63 +155,59 @@ style "presentation_css" {
   }
 }
 
-// Static deck chrome: the progress bar, slide counter, and nav-hint
-// arrows. The player updates the bar width, counter text, and which
-// arrows are lit; here we just emit the scaffolding.
-let deck_chrome = raw(
-  "<div class=\"deck-progress\"><div class=\"deck-progress-bar\"></div></div><div class=\"deck-counter\"></div><div class=\"deck-nav-hint\"><span class=\"deck-hint-up\">↑</span><span class=\"deck-hint-left\">←</span><span class=\"deck-hint-down\">↓</span><span class=\"deck-hint-right\">→</span></div>")
+// The template's stylesheet. Leave it out to bring your own.
+let wdoc_part_presentation_css = fn() -> list<Html> [css_style(:presentation_css)]
 
-// One slide → `<div class="deck-slide">` holding the rendered body and a
-// hidden speaker-notes aside.
-let deck_slide_el = fn(s: PageHandle) -> Html
-  el("div", ["deck-slide"], [
-    el("div", ["deck-slide-inner"], slot(s, :content)),
-    el("aside", ["deck-notes"], slot(s, :notes)),
-  ])
+// The slides: a `<section>` per top-level entry of the main nav, with a slide
+// for each page it links to. The player shows the notes of a slide in its
+// overlay.
+let wdoc_part_deck = fn(c: TemplateCtx) -> list<Html> html {
+  div {
+    class = "deck"
+    for e in c.nav {
+      section {
+        class = "deck-section"
+        for p in nav_pages([e]) {
+          for s in filter(c.members, fn(m: PageHandle) -> bool m.name == p.name) {
+            div {
+              class = "deck-slide"
+              div { class = "deck-slide-inner"; ...slot(s, :content) }
+              aside { class = "deck-notes"; ...slot(s, :notes) }
+            }
+          }
+        }
+      }
+    }
+  }
+}
 
-// One top-level nav entry → `<section class="deck-section">` holding a slide
-// per page it links to, itself included.
-let deck_section_el = fn(c: TemplateCtx, e: NavEntry) -> Html
-  el("section", ["deck-section"], flatten(map(nav_pages([e]), fn(p: PageRef) -> list<Html>
-    map(filter(c.members, fn(m: PageHandle) -> bool m.name == p.name), deck_slide_el))))
+// The progress bar, the slide counter and the arrows. The player fills in the
+// first two, and lights the arrows that lead somewhere.
+let wdoc_part_deck_chrome = fn() -> list<Html> html {
+  div { class = "deck-progress"; div { class = "deck-progress-bar" } }
+  div { class = "deck-counter" }
+  div {
+    class = "deck-nav-hint"
+    span "↑" { class = "deck-hint-up" }
+    span "←" { class = "deck-hint-left" }
+    span "↓" { class = "deck-hint-down" }
+    span "→" { class = "deck-hint-right" }
+  }
+}
 
-// ── Public template parts (presentation) ────────────────────────────
-//
-// Composable building blocks for a deck `template`, matching the
-// `wdoc_part_*` parts in `templates.wcl`. Compose with `flatten([…])`.
-
-// The deck's stylesheet — full-viewport slides, fragment fades, the
-// progress bar / counter / nav-hint / notes-overlay styling.
-let wdoc_part_presentation_css = fn() -> list<Html> [
-  css_style(:presentation_css),
-]
-
-// The slide grid (`<div class="deck">`): one `<section>` per top-level entry
-// of the main nav, each holding its slides. Driven by the bundled `presentation.js` player.
-let wdoc_part_deck = fn(c: TemplateCtx) -> list<Html> [
-  el("div", ["deck"], map(c.nav, fn(e: NavEntry) -> Html deck_section_el(c, e))),
-]
-
-// The static deck chrome: the progress bar, slide counter, and nav-hint
-// arrows (the player updates them as you navigate).
-let wdoc_part_deck_chrome = fn() -> list<Html> [deck_chrome]
-
-// The presentation layout owns its browser player just like any other
-// template-owned asset. The host copies this bundled script when the returned
-// HTML requests it; the nav itself does not opt a collection into it.
+// The script that moves through the deck. The build copies the bundled
+// `presentation.js` for a template that places this part.
 let wdoc_part_presentation_player = fn() -> list<Html> [
   raw("<!--wdoc:bundled-script:presentation.js-->"),
 ]
 
-// The full default `presentation` layout: style, deck grid, deck chrome,
-// and its player asset.
-let wdoc_presentation_layout = fn(c: TemplateCtx) -> list<Html>
-  flatten([
-    wdoc_part_presentation_css(),
-    wdoc_part_deck(c),
-    wdoc_part_deck_chrome(),
-    wdoc_part_presentation_player(),
-  ])
+// The whole layout, which is all the template is.
+let wdoc_presentation_layout = fn(c: TemplateCtx) -> list<Html> html {
+  ...wdoc_part_presentation_css()
+  ...wdoc_part_deck(c)
+  ...wdoc_part_deck_chrome()
+  ...wdoc_part_presentation_player()
+}
 
 // Stdlib `presentation` template: a single-file slide deck. The whole
 // site renders to one `index.html`; ← → navigate sections, ↑ ↓ the

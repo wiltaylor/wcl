@@ -21,19 +21,13 @@ template site_main {
   slot content: content
   slot hero:    content?
   slot footer:  content?
-  render = fn(c: TemplateCtx) -> list<Html>
-    flatten([
-      wdoc_head_meta("theme-color", "#ffffff"),
-      [
-        raw($<<HTML
-          <header class="nav"><a class="brand" href="index.html">${c.title}</a></header>
-        HTML
-        ),
-        el("section", ["hero"],    slot(c, :hero)),
-        el("main",    ["content"], slot(c, :content)),
-        el("footer",  ["foot"],    slot(c, :footer)),
-      ],
-    ])
+  render = fn(c: TemplateCtx) -> list<Html> html {
+    ...wdoc_head_meta("theme-color", "#ffffff")
+    header { class = "nav"; a c.title { class = "brand"; href = "index.html" } }
+    if slot_filled(c, :hero) { section { class = "hero"; ...slot(c, :hero) } }
+    main { class = "content"; ...slot(c, :content) }
+    footer { class = "foot"; ...slot(c, :footer) }
+  }
 }
 ```
 
@@ -76,13 +70,9 @@ That renders:
 Placement and inspection:
 
 - `slot(c, :name)` places the fill, and falls back to the declaration's default.
-- `slot_blocks(c, :name)` returns the raw handles. Use it to branch on whether a page filled a
-  slot at all:
-
-  ```wcl
-  let aside = slot_blocks(c, :sidebar);
-  el("div", ["ws-layout", if len(aside) > 0 { "has-aside" }], …)
-  ```
+- `slot_filled(c, :name)` is `true` when the page filled the slot. Guard an optional slot's
+  wrapper with it, or an empty element reaches the page.
+- `slot_blocks(c, :name)` returns the raw handles, to count or sort them.
 
 - `content` is the **reserved** slot name. Every loose page block fills it implicitly, and it
   must be declared with a `content` type.
@@ -164,7 +154,7 @@ helpers wrap the common cases:
 A `head { … }` element of an `html { … }` literal does the same.
 
 **wdoc hoists a `Head` from the layout's top level only.** Return it in the list `render` gives
-back, or in a part's list that `flatten` merges into it. A `Head` nested inside the body renders
+back, or in a part's list that `...` places there. A `Head` nested inside the body renders
 to nothing. It never leaks into `<body>`.
 
 ## The built-in `:website` layout
@@ -207,8 +197,10 @@ page index { start = true
 }
 ```
 
-Copy it as a starting point. `wdoc_website_layout(c)` is the template's whole body, and
-`wdoc_part_website_css()` is its stylesheet. Drop that one part to supply your own CSS.
+Copy it as a starting point. `wdoc_website_layout(c)` is the template's whole body. Its parts:
+`wdoc_part_website_css()` (drop it to supply your own CSS), `website_header(c)`,
+`website_body(c)`, `wdoc_part_menu_script(c)`. Each returns `list<Html>`. To share a design
+between sites, make a [kit](wdoc_templates.md#kits).
 
 ## The scaffold
 

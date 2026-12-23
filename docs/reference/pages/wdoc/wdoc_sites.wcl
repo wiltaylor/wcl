@@ -283,7 +283,8 @@ WCL
       | "Field"              | "What it does"                                                        | "Covered in" |
       | "the label"          | "The site name. Optional for one site, required for two or more."     | "[One document, several sites](#one-document-several-sites)" |
       | "`root`"             | "Render this site at the output root instead of a subdirectory."      | "[One document, several sites](#one-document-several-sites)" |
-      | "`default_template`" | "`:book`, `:webpage`, `:presentation`, or your own."                  | "[Templates and layouts](wdoc_templates)" |
+      | "`kit`"              | "The kit that gives this site its design."                            | "[Kits](wdoc_templates#kits)" |
+      | "`default_template`" | "`:book`, `:webpage`, `:website`, `:presentation`, or your own."      | "[Templates and layouts](wdoc_templates)" |
       | "`title`"            | "The site title, shown in the chrome and in every page's `<title>`."  | "This chapter" |
       | "`lang`"             | "The language of the text, such as `en`. It becomes the `lang` of every page's `<html>`." | "This chapter" |
       | "`base_url`"         | "The address the site is published at. A feed or a sitemap needs it." | "[Files beside the pages](#files-beside-the-pages)" |
@@ -519,6 +520,7 @@ _acme/index.html
 _acme/product.html
 _acme/_wdoc/favicon.svg
 _acme/_wdoc/pages.json
+_acme/_wdoc/style-wdoc_menu_css.css
 _acme/_wdoc/style-webpage_css.css
 _acme/_wdoc/wdoc.css
 CONSOLE

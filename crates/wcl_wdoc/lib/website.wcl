@@ -1,69 +1,17 @@
 // ── The `website` template ──────────────────────────────────────────
 //
-// A Hugo-style layout variant for building marketing / product sites: you
-// bring the "fancy" HTML/CSS (a design exported from Figma, a Claude
-// artifact, a hand-built theme) and slot wdoc-rendered content into it.
+// A shell for a product site: a sticky header, a full-width banner and hero,
+// the content with an optional column beside it, and a footer. A page fills
+// the named slots with bare blocks (`hero { … }`), and everything else in it
+// is the `content`.
 //
-// Two seams make this work, on top of the ordinary `template` mechanism:
-//
-//   • Named SLOTS. A layout declares `slot hero: content?`; a page fills it
-//     with a bare `hero { … }` block and the layout places it with
-//     `slot(c, :hero)`. Everything else implicitly fills reserved `content`.
-//
-//   • HEAD assets. A layout emits `Html::Head { … }` at the TOP
-//     LEVEL of its fundamentals to add `<link>` / `<script>` / `<meta>` /
-//     fonts to the page `<head>` — wrap the common cases with the
-//     `wdoc_head_*` helpers below. (The `site` block's `stylesheets` /
-//     `scripts` / `fonts` fields do the same declaratively, and `assets`
-//     copies an externally-built folder verbatim into the output.)
-//
-// A layout can combine raw-HTML fragments with typed slot placements and
-// `${c.title}` interpolation. See the `website` scaffold (`wcl init website`)
-// and the Websites reference page for a worked example. The default layout
-// below is composed from parts so it stays robust when a slot is absent.
-
+// Use it as it is, or copy the layout into a template of your own and change
+// the markup. To bring a design with its own CSS and scripts, add them with
+// the site's `stylesheets`, `scripts`, `fonts` and `assets`, or make a `kit`.
+// It paints with the `--wdoc-*` variables, so it follows the site's `theme`
+// and `accent`.
 namespace wdoc
 
-// A `<link rel="stylesheet" href>` added to the page `<head>`. `href` is
-// emitted verbatim, so it may be a URL, a copied `assets` path, or a
-// shipped `file`. Return it at a template's top level to take effect.
-let wdoc_head_stylesheet = fn(href: utf8) -> list<Html> [
-  Html::Head { children: [
-    ela("link", [], [["rel", "stylesheet"], ["href", href]], []),
-  ] },
-]
-
-// A deferred `<script src defer>` added to the page `<head>`.
-let wdoc_head_script = fn(src: utf8) -> list<Html> [
-  Html::Head { children: [
-    ela("script", [], [["src", src], ["defer", ""]], []),
-  ] },
-]
-
-// A web-font `<link rel="stylesheet" href>` (e.g. a Google Fonts URL).
-// Identical to `wdoc_head_stylesheet`; named for intent at the call site.
-let wdoc_head_font = fn(href: utf8) -> list<Html>
-  wdoc_head_stylesheet(href)
-
-// A `<meta name content>` tag added to the page `<head>` (description,
-// viewport, an Open Graph `og:*` name, …).
-let wdoc_head_meta = fn(name: utf8, content: utf8) -> list<Html> [
-  Html::Head { children: [
-    ela("meta", [], [["name", name], ["content", content]], []),
-  ] },
-]
-
-// Verbatim head HTML — an escape hatch for anything the typed helpers
-// don't cover (a `<base>`, a preconnect, an inline `<style>`, …).
-let wdoc_head_raw = fn(html: utf8) -> list<Html> [
-  Html::Head { children: [ raw(html) ] },
-]
-
-// ── The default layout ──────────────────────────────────────────────
-//
-// A clean, theme-aware shell you can use as-is or copy and replace with
-// your own design. It paints from the same `--wdoc-*` theme variables as
-// the rest of wdoc, so it follows the site `theme` / `accent`.
 style "website_css" {
   rules = css {
     "html" { scroll-padding-top = 4.5rem }
@@ -74,7 +22,8 @@ style "website_css" {
       display = :flex
       align-items = :center
       justify-content = :space_between
-      gap = 1.5rem
+      flex-wrap = :wrap
+      gap = [0.6rem, 1.5rem]
       padding = [0.9rem, "clamp(1rem, 5vw, 3rem)"]
       background = theme_var_or(:bg, "#fff")
       border-bottom = [1px, :solid, theme_var_or(:border, "rgba(127,127,127,0.3)")]
@@ -84,14 +33,7 @@ style "website_css" {
         color = :inherit
         text-decoration = :none
       }
-      "ul.menu" {
-        list-style = :none
-        margin = 0
-        padding = 0
-        display = :flex
-        gap = 1.25rem
-        align-items = :center
-      }
+      "> ul.menu" { gap = [0.4rem, 1.25rem] }
       "ul.menu a" { color = :inherit; text-decoration = :none; opacity = 0.85 }
     }
     ".ws-header ul.menu a:hover, .ws-header ul.menu a.current" {
@@ -130,7 +72,7 @@ style "website_css" {
     }
     ".ws-layout" {
       display = :grid
-      grid-template-columns = 1fr
+      grid-template-columns = "minmax(0, 1fr)"
       gap = 2.5rem
       max-width = 70rem
       margin = [0, :auto]
@@ -138,7 +80,7 @@ style "website_css" {
       box-sizing = :border_box
       "&.has-aside" { grid-template-columns = ["minmax(0, 1fr)", 16rem] }
     }
-    media "(max-width: 48rem)" { ".ws-layout" { "&.has-aside" { grid-template-columns = 1fr } } }
+    media "(max-width: 48rem)" { ".ws-layout" { "&.has-aside" { grid-template-columns = "minmax(0, 1fr)" } } }
     ".ws-aside" { font-size = 0.95rem }
     // The main column. The grid on `.ws-layout` places it, so it needs no
     // rule of its own; the class is the hook a site styles it through.
@@ -152,72 +94,55 @@ style "website_css" {
   }
 }
 
-// The `website` template's stylesheet — include it to inherit the
-// default header / hero / layout / footer styling, or drop it for your own.
-let wdoc_part_website_css = fn() -> list<Html> [
-  css_style(:website_css),
-]
+// The template's stylesheet. Leave it out to bring your own.
+let wdoc_part_website_css = fn() -> list<Html> [css_style(:website_css)]
 
-// The sticky site header: the title as a home link plus the main `nav`, and a
-// right-side controls cluster — the search box and the light/dark theme
-// toggle — when the site enables them (`search` / `theme_toggle`).
-let website_header = fn(c: TemplateCtx) -> Html
-  el("header", ["ws-header"], flatten([
-    [ ela("a", ["ws-brand"],
-        [["href", if c.home_href == "" { "index.html" } else { c.home_href }]],
-        [txt(c.title)]) ],
-    wdoc_part_menu_tree(c),
-    website_header_controls(c),
-  ]))
-
-// The header's right-side controls: search + theme toggle, wrapped in a
-// `.ws-controls` cluster. Empty when neither feature is enabled, so
-// sites that set neither flag get exactly the header they had before.
-let website_header_controls = fn(c: TemplateCtx) -> list<Html>
-  if c.search || c.theme_toggle {
-    [ el("div", ["ws-controls"], flatten([
-        wdoc_part_search_box(c.search),
-        wdoc_part_theme_toggle(c.theme_toggle),
-      ])) ]
-  } else { [] }
-
-// A named slot wrapped in `<tag class>`, or nothing when the page does not
-// fill it (so the wrapper is never emitted empty).
-let website_slot_section = fn(c: TemplateCtx, name: symbol, tag: utf8, cls: utf8) -> list<Html> {
-  if len(slot_blocks(c, name)) == 0 { [] }
-  else { [ el(tag, [cls], slot(c, name)) ] }
+// The header: the title, which links home, the main nav, and the search box
+// and the light/dark button when the site has them.
+let website_header = fn(c: TemplateCtx) -> list<Html> html {
+  header {
+    class = "ws-header"
+    a c.title {
+      class = "ws-brand"
+      href = if c.home_href == "" { "index.html" } else { c.home_href }
+    }
+    ...wdoc_part_menu_tree(c)
+    if c.search || c.theme_toggle {
+      div {
+        class = "ws-controls"
+        ...wdoc_part_search_box(c.search)
+        ...wdoc_part_theme_toggle(c.theme_toggle)
+      }
+    }
+  }
 }
 
-// The main content area: the default `content` plus, when the page
-// fills `sidebar`, an `<aside>` next to it (two-column).
-let website_body = fn(c: TemplateCtx) -> Html {
-  let aside = slot_blocks(c, :sidebar);
-  el("div", ["ws-layout", if len(aside) > 0 { "has-aside" }], flatten([
-    [ el("main", ["ws-main"], slot(c, :content)) ],
-    if len(aside) == 0 { [] }
-    else { [ el("aside", ["ws-aside"], slot(c, :sidebar)) ] },
-  ]))
+// The content, and beside it what the page puts in `sidebar`.
+let website_body = fn(c: TemplateCtx) -> list<Html> html {
+  div {
+    class = ["ws-layout", if slot_filled(c, :sidebar) { "has-aside" }]
+    main { class = "ws-main"; ...slot(c, :content) }
+    if slot_filled(c, :sidebar) {
+      aside { class = "ws-aside"; ...slot(c, :sidebar) }
+    }
+  }
 }
 
-// The site footer. Its title fallback belongs to the slot declaration below,
-// so every caller places the same resolved slot value.
-let website_footer = fn(c: TemplateCtx) -> Html
-  el("footer", ["ws-footer"], slot(c, :footer))
-
-// The full default `website` layout: style, header, optional banner and
-// hero slot, the content body (+ optional sidebar), and the footer.
-// The `website` template is exactly this — copy its body and swap parts
-// to retheme.
-let wdoc_website_layout = fn(c: TemplateCtx) -> list<Html>
-  flatten([
-    wdoc_part_website_css(),
-    [ website_header(c) ],
-    website_slot_section(c, :banner, "div", "ws-banner"),
-    website_slot_section(c, :hero, "section", "ws-hero"),
-    [ website_body(c) ],
-    [ website_footer(c) ],
-    wdoc_part_menu_script(c),
-  ])
+// The whole layout, which is all the template is.
+let wdoc_website_layout = fn(c: TemplateCtx) -> list<Html> html {
+  ...wdoc_part_website_css()
+  ...website_header(c)
+  if slot_filled(c, :banner) {
+    div { class = "ws-banner"; ...slot(c, :banner) }
+  }
+  if slot_filled(c, :hero) {
+    section { class = "ws-hero"; ...slot(c, :hero) }
+  }
+  ...website_body(c)
+  // The slot has a default, so there is always something to show.
+  footer { class = "ws-footer"; ...slot(c, :footer) }
+  ...wdoc_part_menu_script(c)
+}
 
 template website {
   slot content: content

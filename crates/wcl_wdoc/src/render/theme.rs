@@ -11,6 +11,8 @@
 
 use wcl_lang::{Block, Document};
 
+use crate::kits::site_symbol;
+
 use super::{escape_html, field_symbol, field_utf8, label_string};
 
 /// Theme used when a site declares none.
@@ -213,18 +215,18 @@ pub(crate) fn resolve_ui_theme(site: Option<&Block<'_>>) -> UiTheme {
     let Some(site) = site else {
         return UiTheme::default();
     };
-    let theme = field_symbol(site, "ui_theme")
-        .or_else(|| field_symbol(site, "theme"))
+    let theme = site_symbol(site, "ui_theme")
+        .or_else(|| site_symbol(site, "theme"))
         .unwrap_or_else(|| DEFAULT_THEME.to_string());
-    let accent_raw = field_symbol(site, "ui_accent")
-        .or_else(|| field_symbol(site, "accent"))
+    let accent_raw = site_symbol(site, "ui_accent")
+        .or_else(|| site_symbol(site, "accent"))
         .unwrap_or_default();
     let accent = if HUES.contains(&accent_raw.as_str()) {
         accent_raw
     } else {
         "blue".to_string()
     };
-    let mode = match field_symbol(site, "ui_mode").as_deref() {
+    let mode = match site_symbol(site, "ui_mode").as_deref() {
         Some("light") => "light".to_string(),
         _ => "dark".to_string(),
     };

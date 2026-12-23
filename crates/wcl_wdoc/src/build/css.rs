@@ -8,8 +8,9 @@ use wcl_lang::{Block, Document};
 use super::assets::{BOOK_FONT_FILES, write_asset};
 use super::check::BuildError;
 use super::incremental::digest;
-use super::sites::block_in_site;
+use super::sites::{SiteSpec, block_in_site};
 use crate::html::{render_class, render_rules, site_theme_css, stylesheet_link};
+use crate::kits::{Kits, Rank};
 use crate::render::{
     MAX_LOWER_DEPTH, Warnings, expand_component_children, expand_instance_children,
     expand_repeater_children,
@@ -34,7 +35,9 @@ use crate::routes::relativize_css;
 pub(super) struct CssBuckets {
     /// Rules from the embedded stdlib, emitted before the theme.
     pub(super) lib_rules: Vec<String>,
-    /// Rules the document authored, emitted after the theme so they win.
+    /// Rules of the site's kit, emitted after the theme.
+    pub(super) kit_rules: Vec<String>,
+    /// Rules the document authored, emitted last so they win.
     pub(super) user_rules: Vec<String>,
     /// Every class name any rule selects, whichever bucket it landed in.
     pub(super) declared: BTreeSet<String>,
@@ -47,7 +50,8 @@ pub(super) struct CssBuckets {
 pub(super) struct SiteCss {
     /// The library's rules, then the colour theme.
     pub(super) base: String,
-    /// The document's own rules, which follow and so win.
+    /// The rules of the site's kit and then the document's own, which
+    /// follow and so win.
     pub(super) own: String,
     /// Every class name any rule selects.
     pub(super) declared: BTreeSet<String>,
@@ -130,16 +134,15 @@ pub(super) fn bundled_asset_refs(css: &str) -> Vec<&str> {
 /// `wdoc_instance`, or a `wdoc_component` instance) is expanded and its
 /// generated blocks collected recursively — so a repeater driven by data
 /// can emit `class` blocks (the "repeater anywhere" hook for design-system
-/// classes). `is_lib` is the origin, carried through expansion. Non-CSS,
+/// classes). `rank` is the origin, carried through expansion. Non-CSS,
 /// non-generator blocks (pages, etc.) contribute nothing, exactly as before.
 ///
 /// A `font_face` rule naming a bundled font this site does not ship is dropped
 /// (see [`BundledFonts`]). The test is on the *file named*, not on where the
-/// rule was written: `is_lib` marks any imported file, a user's own pages
-/// included, so it says nothing about whose font this is.
+/// rule was written.
 pub(super) fn collect_css_block(
     b: &Block<'_>,
-    is_lib: bool,
+    rank: Rank,
     fonts: BundledFonts,
     css: &mut CssBuckets,
 ) {
@@ -155,11 +158,13 @@ pub(super) fn collect_css_block(
                 // An empty `class "name" {}` declares its name and emits
                 // nothing — the way an author says a hook is deliberate.
                 if !rule.text.is_empty() {
-                    if is_lib {
-                        css.lib_rules.push(rule.text);
-                    } else {
-                        css.authored.extend(rule.classes);
-                        css.user_rules.push(rule.text);
+                    match rank {
+                        Rank::Library => css.lib_rules.push(rule.text),
+                        Rank::Kit => css.kit_rules.push(rule.text),
+                        Rank::Author => {
+                            css.authored.extend(rule.classes);
+                            css.user_rules.push(rule.text);
+                        }
                     }
                 }
             }
@@ -171,25 +176,25 @@ pub(super) fn collect_css_block(
         "style" => {
             let rules = render_rules(b, |_| true);
             css.declared.extend(rules.classes.iter().cloned());
-            if !is_lib && !rules.text.is_empty() {
+            if rank == Rank::Author && !rules.text.is_empty() {
                 css.authored.extend(rules.classes);
             }
         }
         _ if b.binding_scope_depth() > MAX_LOWER_DEPTH => {}
         "wdoc_repeater" => {
             for c in expand_repeater_children(b) {
-                collect_css_block(&c, is_lib, fonts, css);
+                collect_css_block(&c, rank, fonts, css);
             }
         }
         "wdoc_instance" => {
             for c in expand_instance_children(b) {
-                collect_css_block(&c, is_lib, fonts, css);
+                collect_css_block(&c, rank, fonts, css);
             }
         }
         kind => {
             if let Some(def) = b.doc().kind_declarer(kind) {
                 for c in expand_component_children(b, &def) {
-                    collect_css_block(&c, is_lib, fonts, css);
+                    collect_css_block(&c, rank, fonts, css);
                 }
             }
         }
@@ -235,31 +240,43 @@ pub(super) fn link_css(
 /// one, the document's own rules in the other.
 pub(super) fn site_css(
     doc: &Document,
-    site_name: Option<&str>,
-    site_block: Option<&Block<'_>>,
+    spec: Option<&SiteSpec<'_>>,
     fonts: BundledFonts,
     warnings: &Warnings,
 ) -> SiteCss {
+    let no_kits = Kits::default();
+    let kits = spec.map_or(&no_kits, |spec| &spec.kits);
+    let site_name = spec.and_then(|spec| spec.name.as_deref());
     let mut css = CssBuckets::default();
     for (origin, b) in doc.blocks_with_source() {
         if !block_in_site(&b, site_name) {
             continue;
         }
+        // The rules of a kit another site selects are not this site's.
+        let Some(rank) = kits.rank(origin) else {
+            continue;
+        };
         // Library (embedded-stdlib) vs authored origin, carried through
         // generator expansion so a user `wdoc_repeater` that emits `class`
         // blocks still lands in the user bucket (and thus wins over library
         // defaults).
-        collect_css_block(&b, is_library_source(origin), fonts, &mut css);
+        collect_css_block(&b, rank, fonts, &mut css);
     }
     let CssBuckets {
         lib_rules,
+        mut kit_rules,
         user_rules,
         mut declared,
         authored,
     } = css;
     // The colour theme sits between the library rules (whose defaults it
     // overrides) and the user rules (which still win).
-    let theme_css = site_theme_css(doc, site_block, warnings);
+    let theme_css = site_theme_css(
+        doc,
+        kits,
+        spec.and_then(|spec| spec.block.as_ref()),
+        warnings,
+    );
     if let Some(theme) = &theme_css {
         declared.extend(theme.classes.iter().cloned());
     }
@@ -275,7 +292,10 @@ pub(super) fn site_css(
         .join("\n");
     SiteCss {
         base,
-        own: user_rules.join("\n"),
+        own: {
+            kit_rules.extend(user_rules);
+            kit_rules.join("\n")
+        },
         declared,
         authored,
     }

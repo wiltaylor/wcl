@@ -71,7 +71,7 @@ pub fn markdown(
     if all_pages.is_empty() {
         return Err(BuildError::BadPage("no `page` blocks to render".into()));
     }
-    let specs = collect_site_specs(&site_blocks, &all_pages)?;
+    let specs = collect_site_specs(&doc, base_dir.as_deref(), &site_blocks, &all_pages)?;
     let root_site = root_site_name(&specs)?;
 
     let build_set: Vec<&SiteSpec> = match site_filter {
@@ -217,7 +217,7 @@ fn markdown_site(
     let default_template = spec
         .block
         .as_ref()
-        .and_then(|b| crate::render::field_symbol(b, "default_template"));
+        .and_then(|b| crate::kits::site_symbol(b, "default_template"));
     patterns.set_site_context(spec.name.clone(), default_template);
 
     let start = site_start_page(spec)?;

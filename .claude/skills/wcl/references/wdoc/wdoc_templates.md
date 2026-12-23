@@ -40,6 +40,8 @@ With neither field set, a page renders bare: its blocks go straight into `<body>
 | `:website` | A slot-driven marketing shell: sticky header, `banner`, `hero`, content plus `sidebar`, `footer`. | the main `nav`, as a menu |
 | `:presentation` | A slide deck rendered as one `index.html`. | the main `nav`, as slides |
 
+On a narrow screen `:book` folds its sidebar into a top bar with a "Contents" button.
+
 All four are ordinary `template` blocks in the standard library, each a composition of the
 public parts listed below, so you can call, extend or rebuild any of them.
 
@@ -71,10 +73,10 @@ So the slots have two owners, and each is read from its own handle:
 | unrepeated | the `site` | `slot(c, :name)` |
 
 ```wcl
-render = fn(c: TemplateCtx) -> list<Html> flatten([
-  slot(c, :intro),
-  flatten(map(c.members, fn(m: PageHandle) -> list<Html> slot(m, :content))),
-])
+render = fn(c: TemplateCtx) -> list<Html> html {
+  ...slot(c, :intro)
+  for m in c.members { ...slot(m, :content) }
+}
 ```
 
 Reading a slot from the wrong owner stops the build, naming the right one:
@@ -131,11 +133,11 @@ page index {
 slot must be declared with a `content` type.
 
 Place a slot from the layout with `slot(c, :name)`. Ask whether a page filled it with
-`slot_blocks(c, :name)`, which returns the raw handles:
+`slot_filled(c, :name)` (a `bool`). `slot_blocks(c, :name)` returns the raw handles. Guard the
+element around an optional slot, or an empty box reaches the page:
 
 ```wcl
-let aside = slot_blocks(c, :sidebar);
-el("div", ["layout", if len(aside) > 0 { "has-aside" }], …)
+if slot_filled(c, :sidebar) { aside { ...slot(c, :sidebar) } }
 ```
 
 Filling a slot that no layout on this site declares is a build error:
@@ -217,7 +219,7 @@ page's body, so calling it in several parts costs nothing extra.
 ## The public parts
 
 You rarely build a layout from raw fundamentals. The standard library exposes its own chrome as
-composable **parts**. Each one returns `list<Html>`. Compose them with `flatten([…])`.
+composable **parts**. Each one returns `list<Html>`. Place one in `html { … }` with `...`.
 
 Shared:
 
@@ -228,6 +230,10 @@ Shared:
 | `wdoc_part_search_box(enabled)` | The search box and its stylesheet. Empty when `enabled` is false. |
 | `wdoc_part_theme_toggle(enabled)` | The light/dark toggle button and its one-time script. |
 | `wdoc_part_home_link(c, cls)` | The back-to-root link for a sub-site. Empty otherwise. |
+| `wdoc_part_nav_label(e)` | A nav entry's icon, if any, and its label. |
+| `wdoc_part_menu_tree(c)` | The main nav as `<ul class="menu">` with dropdowns, and its stylesheet. |
+| `wdoc_part_menu_entries(c, entries)` | The same list from entries you choose. No stylesheet: add `...css_style(:wdoc_menu_css)` when `wdoc_part_menu_tree` is not on the page. |
+| `wdoc_part_menu_script(c)` | The one-time dropdown-toggle script. Empty when no entry has children. |
 
 Webpage:
 
@@ -238,8 +244,6 @@ Webpage:
 | `wdoc_part_header(c)` | The site-title `<header class="site-header">`. |
 | `wdoc_part_navbar(c)` | The `<nav class="site-nav">`: back-link, search box, and the menu. |
 | `wdoc_part_content(c)` | The `content` slot inside `<main class="site-main">`. |
-| `wdoc_part_menu_tree(c)` | The nested `<ul class="menu">` alone. |
-| `wdoc_part_menu_script(c)` | The one-time dropdown-toggle script. Empty when no entry has children. |
 
 Book:
 
@@ -254,8 +258,9 @@ Book:
 | `wdoc_part_toc_tree(c)` | The nested `<ul class="book-toc">` alone. |
 | `wdoc_part_pagenav(c)` | The previous/next links alone. |
 
-Three of those parts also have a `_with_metadata` twin: `wdoc_part_sidebar_with_metadata(c, m)`,
-`wdoc_part_book_content_with_metadata(c, m)` and `wdoc_part_book_rail_with_metadata(m)`. Call
+Four of those parts also have a `_with_metadata` twin: `wdoc_part_sidebar_with_metadata(c, m)`,
+`wdoc_part_book_content_with_metadata(c, m)`, `wdoc_part_book_rail_with_metadata(m)` and
+`wdoc_part_pagenav_with_metadata(m)`. Call
 `page_metadata(c)` once. Then pass the result to each twin you use.
 
 Website and presentation parts have their own references:
@@ -292,6 +297,44 @@ template app_home {
   }
 }
 ```
+
+## Kits
+
+A **kit** is a folder with one design: templates, styles, a theme, components and their files. A
+file with a `kit` block marks the folder. The document imports it, and a site selects it.
+
+```wcl
+// kits/acme/kit.wcl
+import <wdoc.wcl>
+kit acme {
+  default_template = :acme
+  theme            = :nord
+  assets           = ["static"]            // relative to the kit's folder
+  stylesheets      = ["static/print.css"]  // an href, relative to the output
+}
+template acme { … }
+style "acme" { rules = css { … } }
+
+// main.wcl
+import <wdoc.wcl>
+import "./kits/acme/kit.wcl"
+site { kit = :acme  title = "Field notes" }
+```
+
+| `kit` field | With the same field on the `site` |
+| --- | --- |
+| label (`identifier`) | the name `kit = :name` selects |
+| `default_template`, `theme`, `accent` (`symbol?`), `theme_toggle`, `search` (`bool?`) | the site's value wins |
+| `stylesheets`, `scripts`, `fonts` (`list<utf8>?`) | both, the kit's first |
+| `assets` (`list<utf8>?`) | both; the site's file wins on the same path |
+| `output` blocks | both; the site's wins on the same path |
+
+- Everything declared in the kit's folder belongs to the kit. **Rank: document, then kit, then
+  library**, for templates, styles, rules and `let` functions. To change one piece, declare the
+  same name in the document.
+- A site that does not select the kit gets none of its rules or templates. A site selects one.
+- Errors: `unknown kit "x" (declared: …)`, `the kit "x" is declared more than once`, and
+  ``template "acme" belongs to the kit "acme"; select it with `kit = :acme` on the site``.
 
 ## Writing HTML with `html { … }`
 

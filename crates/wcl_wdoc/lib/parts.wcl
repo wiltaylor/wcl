@@ -1,0 +1,308 @@
+// ── Template parts ─────────────────────────────────────────────────
+//
+// Pieces of markup that any template may place. Each is a function that
+// returns `list<Html>`, so a template writes `...wdoc_part_navbar(c)` in its
+// `html { … }`. The built-in layouts are only compositions of these: use a
+// whole `wdoc_*_layout`, or copy its body and swap a part.
+//
+// A part resolves by its bare name across `import <wdoc.wcl>`. A `let` of
+// your own with the same name replaces it, in the built-in layouts too.
+namespace wdoc
+
+// Whole-page parts ───────────────────────────────────────────────────
+//
+// A template may return one `html` element instead of the contents of a body.
+// It is then the whole page, and wdoc adds only what the page asks for.
+//
+//   render = fn(c: TemplateCtx) -> list<Html> html {
+//     html {
+//       lang = c.lang
+//       head { ...wdoc_part_head(c) }
+//       body { class = "wdoc-body"; ...slot(c, :content) }
+//     }
+//   }
+
+// What wdoc puts in the `<head>` of an ordinary page: the character set, the
+// viewport, the title, the icon and the stylesheets.
+let wdoc_part_head = fn(c: TemplateCtx) -> list<Html> html {
+  meta { charset = "utf-8" }
+  meta { name = "viewport"; content = "width=device-width, initial-scale=1" }
+  title c.head_title
+  link { rel = "icon"; type = if c.favicon_type != "" { c.favicon_type }; href = c.favicon }
+  ...wdoc_part_styles()
+}
+
+// Only the stylesheets: the library's rules and the theme, the document's own
+// rules, and the site's `stylesheets`, `fonts` and `scripts`. Without it, a
+// whole page links only the `css_style` parts it uses.
+let wdoc_part_styles = fn() -> list<Html> [raw("<!--wdoc:styles-->")]
+
+// A link to a feed the site writes, for a feed reader to find:
+// `wdoc_head_feed("feed.xml", c.title)` at a template's top level.
+let wdoc_head_feed = fn(href: utf8, title: utf8) -> list<Html> html {
+  head { link { rel = "alternate"; type = "application/rss+xml"; title = title; href = href } }
+}
+
+// Additions to the head ──────────────────────────────────────────────
+//
+// Each of these goes at the top level of what a template returns. wdoc moves
+// it to the page's `<head>`. A `head { … }` element does the same for
+// anything they do not cover.
+
+// A stylesheet link. The address goes out as written, so it may be a URL, a
+// path in a copied `assets` folder, or a shipped `file`.
+let wdoc_head_stylesheet = fn(href: utf8) -> list<Html> html {
+  head { link { rel = "stylesheet"; href = href } }
+}
+
+// A deferred script.
+let wdoc_head_script = fn(src: utf8) -> list<Html> html {
+  head { script { src = src; defer = true } }
+}
+
+// A web font's stylesheet, such as a Google Fonts URL.
+let wdoc_head_font = fn(href: utf8) -> list<Html>
+  wdoc_head_stylesheet(href)
+
+// A `<meta name content>`: a description, an Open Graph `og:*` name.
+let wdoc_head_meta = fn(name: utf8, content: utf8) -> list<Html> html {
+  head { meta { name = name; content = content } }
+}
+
+// Head markup as written, for what the typed elements do not cover.
+let wdoc_head_raw = fn(text: utf8) -> list<Html> html {
+  head { ...[raw(text)] }
+}
+
+// Shared parts ───────────────────────────────────────────────────────
+
+// The link back to the root site, on a page of another site. Empty on the
+// root site and in a document with one site. `cls` is the class it carries.
+let wdoc_part_home_link = fn(c: TemplateCtx, cls: utf8) -> list<Html> html {
+  if c.home_href != "" {
+    a format("← {}", c.home_title) { class = cls; href = c.home_href }
+  }
+}
+
+// What a navigation entry shows: its icon, when it has one, and its label.
+let wdoc_part_nav_label = fn(e: NavEntry) -> list<Html>
+  if e.icon == "" { [txt(e.label)] } else { [icon(e.icon, []), txt(format(" {}", e.label))] }
+
+style "wdoc_search_css" {
+  rules = css {
+    ".wdoc-search" { position = :relative; margin = [0, 0, 0.75rem] }
+    ".wdoc-search-input" {
+      width = 100pct
+      box-sizing = :border_box
+      padding = [0.3rem, 0.5rem]
+      font = :inherit
+      color = :inherit
+      background = theme_var_or(:bg, "transparent")
+      border = [1px, :solid, theme_var_or(:border, "rgba(127,127,127,0.4)")]
+      border-radius = 4px
+    }
+    ".wdoc-search-results" {
+      display = :none
+      position = :absolute
+      z-index = 10
+      left = 0
+      right = 0
+      max-height = 60vh
+      overflow-y = :auto
+      background = theme_var_or(:bg_alt, "#fff")
+      border = [1px, :solid, theme_var_or(:border, "rgba(127,127,127,0.4)")]
+      border-radius = 4px
+      box-shadow = [0, 4px, 16px, "rgba(0,0,0,0.25)"]
+      "&.open" { display = :block }
+    }
+    ".wdoc-search-hit" {
+      display = :block
+      padding = [0.45rem, 0.6rem]
+      text-decoration = :none
+      color = :inherit
+      border-bottom = [1px, :solid, theme_var_or(:border, "rgba(127,127,127,0.2)")]
+      "&:last-child" { border-bottom = :none }
+      "&:hover" { background = "rgba(127,127,127,0.12)" }
+    }
+    ".wdoc-search-hit-title" { display = :block; font-weight = 600 }
+    ".wdoc-search-hit-snippet" {
+      display = :block
+      font-size = 0.85em
+      opacity = 0.75
+      margin-top = 0.15rem
+    }
+    ".wdoc-search-empty" { padding = [0.45rem, 0.6rem]; opacity = 0.7 }
+    ".site-nav .wdoc-search" {
+      display = :inline_block
+      margin = [0, 0, 0, 1rem]
+      min-width = 14rem
+      vertical-align = :middle
+    }
+  }
+}
+
+// The search box and its list of results; empty unless `enabled`. Pass it
+// `c.search`. The bundled `wdoc-search.js` drives it on a site that sets
+// `search = true`.
+let wdoc_part_search_box = fn(enabled: bool) -> list<Html> html {
+  if enabled {
+    ...css_style(:wdoc_search_css)
+    div {
+      class = "wdoc-search"
+      input {
+        class = "wdoc-search-input"
+        type = :search
+        placeholder = "Search…"
+        aria-label = "Search this site"
+      }
+      div { class = "wdoc-search-results" }
+    }
+  }
+}
+
+let theme_toggle_js = <<'JS'
+(function () {
+  var root = document.documentElement;
+  try {
+    var saved = localStorage.getItem('wdoc-theme');
+    if (saved) root.setAttribute('data-theme', saved);
+  } catch (e) {}
+  window.wdocToggleTheme = function () {
+    var light = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+    var current = root.getAttribute('data-theme') || (light ? 'light' : 'dark');
+    var next = current === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('wdoc-theme', next); } catch (e) {}
+  };
+})();
+JS
+
+// The light/dark button and its script; empty unless `enabled`. Pass it
+// `c.theme_toggle`. The script applies the choice the reader made before, and
+// `wdocToggleTheme` flips `data-theme` on `<html>` and stores it. Without
+// that attribute the page follows the system's preference.
+let wdoc_part_theme_toggle = fn(enabled: bool) -> list<Html> html {
+  if enabled {
+    button "◐ Theme" { class = "theme-toggle"; onclick = "wdocToggleTheme()" }
+    script {
+      ...[raw(theme_toggle_js)]
+    }
+  }
+}
+
+// The menu: a row of entries, each list below it a box that opens under its
+// button. A dropdown comes after the row it hangs from, for the cascade.
+style "wdoc_menu_css" {
+  rules = css {
+    "ul.menu" {
+      list-style = :none
+      margin = 0
+      padding = 0
+      display = :flex
+      gap = 1rem
+      align-items = :center
+      flex-wrap = :wrap
+    }
+    "ul.menu li" { position = :relative }
+    ".menu-toggle, .menu-link, .menu-label" {
+      display = :inline_block
+      padding = [0.1rem, 0]
+      font = :inherit
+      color = :inherit
+      background = :none
+      border = :none
+      cursor = :pointer
+      text-decoration = :none
+      white-space = :nowrap
+    }
+    ".menu-label" { cursor = :default }
+    ".menu-toggle::after" { content = "\" ▾\""; opacity = 0.7 }
+    "a.menu-link.current" { font-weight = 600; color = theme_var_or(:accent, "inherit") }
+    "ul.menu ul.menu" {
+      display = :none
+      position = :absolute
+      top = 100pct
+      left = 0
+      flex-direction = :column
+      align-items = :stretch
+      gap = 0.15rem
+      min-width = 10rem
+      padding = 0.4rem
+      background = theme_var_or(:bg, "#fff")
+      border = [1px, :solid, theme_var_or(:border, "#ccc")]
+      border-radius = 6px
+      box-shadow = [0, 6px, 20px, "rgba(0,0,0,0.18)"]
+      z-index = 30
+    }
+    "li.open > ul.menu" { display = :flex }
+    "ul.menu ul.menu ul.menu" { top = 0; left = 100pct }
+  }
+}
+
+// The main nav as nested `<ul class="menu">` lists. An entry with entries
+// below it is a button that opens them, one with an address is a link, and
+// any other is plain text. The link of the current page carries `current`.
+let wdoc_part_menu_tree = fn(c: TemplateCtx) -> list<Html> html {
+  ...css_style(:wdoc_menu_css)
+  ...wdoc_part_menu_entries(c, c.nav)
+}
+
+// The same lists for entries of your choice, such as `nav_entries(c, :more)`,
+// without the stylesheet.
+let wdoc_part_menu_entries = fn(c: TemplateCtx, entries: list<NavEntry>) -> list<Html> html {
+  if len(entries) > 0 {
+    ul {
+      class = "menu"
+      for e in entries {
+        li {
+          class = if len(e.children) > 0 { "has-submenu" }
+          if len(e.children) > 0 {
+            button { class = "menu-toggle"; type = :button; ...wdoc_part_nav_label(e) }
+          } else if e.href == "" {
+            span { class = "menu-label"; ...wdoc_part_nav_label(e) }
+          } else {
+            a {
+              class = ["menu-link", if nav_current(c, e) { "current" }]
+              href = e.href
+              ...wdoc_part_nav_label(e)
+            }
+          }
+          ...wdoc_part_menu_entries(c, e.children)
+        }
+      }
+    }
+  }
+}
+
+// A hook for a document that restyles its menus. The rules use `.menu`.
+class "has-submenu" {}
+
+let menu_js = <<'JS'
+(function () {
+  function closeAll(keep) {
+    document.querySelectorAll('.menu li.open').forEach(function (li) {
+      if (!keep || !li.contains(keep)) li.classList.remove('open');
+    });
+  }
+  document.addEventListener('click', function (event) {
+    var toggle = event.target.closest && event.target.closest('.menu .menu-toggle');
+    if (!toggle) return closeAll(null);
+    event.preventDefault();
+    var li = toggle.parentNode;
+    var open = !li.classList.contains('open');
+    closeAll(li);
+    li.classList.toggle('open', open);
+  });
+})();
+JS
+
+// The script that opens the menu's lists. A click on an entry opens it and
+// closes the others; a click elsewhere closes all. Empty when no entry of the
+// main nav has entries below it.
+let wdoc_part_menu_script = fn(c: TemplateCtx) -> list<Html> html {
+  if any(c.nav, fn(e: NavEntry) -> bool len(e.children) > 0) {
+    script {
+      ...[raw(menu_js)]
+    }
+  }
+}

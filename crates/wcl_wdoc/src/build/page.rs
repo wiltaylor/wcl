@@ -14,8 +14,7 @@ use super::sites::{SiteSpec, collect_duplicate_id};
 use super::slots::{declared_slots, expand_page_repeaters, site_declared_slot_names};
 use crate::css_lint::ClassScan;
 use crate::html::{
-    CollectionTemplateInput, PageHead, Rendered, find_template, render_block, render_page,
-    render_template,
+    CollectionTemplateInput, PageHead, Rendered, render_block, render_page, render_template,
 };
 use crate::inline::InlinePatterns;
 use crate::render::{field_bool, field_utf8};
@@ -300,7 +299,7 @@ pub(super) fn build_normal_page(
         crate::pages::page_template(page).or_else(|| ctx.default_template.map(str::to_string));
     let resolved_template = template_name
         .as_deref()
-        .and_then(|name| find_template(ctx.doc, name));
+        .and_then(|name| ctx.spec.kits.template(ctx.doc, name));
     let slot_names: HashSet<String> = resolved_template
         .as_ref()
         .map(declared_slots)
@@ -345,10 +344,10 @@ pub(super) fn build_normal_page(
     };
     let rendered = match template_name {
         Some(name) => {
-            let Some(tmpl) = find_template(ctx.doc, &name) else {
-                return Err(BuildError::BadTemplate(format!(
-                    "unknown template \"{name}\""
-                )));
+            let Some(tmpl) = ctx.spec.kits.template(ctx.doc, &name) else {
+                return Err(BuildError::BadTemplate(
+                    ctx.spec.kits.unknown_template(ctx.doc, &name),
+                ));
             };
             let title = ctx
                 .site_title

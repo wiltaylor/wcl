@@ -64,23 +64,22 @@ template landing {
   slot hero: content?
   slot sidebar: content?
   slot footer: content?
-  render = fn(c: TemplateCtx) -> list<Html>
-    flatten([
-      wdoc_head_meta("description", "Nimbus — ship faster."),
-      [
-        css_style(:landing_css),
-        el("header", ["nav"], [
-          el("span", ["brand"], [txt(c.title)]),
-          el("nav", [], [raw("<a href=\"index.html\">Home</a>")]),
-        ]),
-        el("section", ["hero"], slot(c, :hero)),
-        el("div", ["wrap"], [
-          el("main", [], slot(c, :content)),
-          el("aside", [], slot(c, :sidebar)),
-        ]),
-        el("footer", ["foot"], slot(c, :footer)),
-      ],
-    ])
+  render = fn(c: TemplateCtx) -> list<Html> html {
+    ...wdoc_head_meta("description", "Nimbus — ship faster.")
+    ...css_style(:landing_css)
+    header {
+      class = "nav"
+      span c.title { class = "brand" }
+      nav { a "Home" { href = "index.html" } }
+    }
+    if slot_filled(c, :hero) { section { class = "hero"; ...slot(c, :hero) } }
+    div {
+      class = "wrap"
+      main { ...slot(c, :content) }
+      aside { ...slot(c, :sidebar) }
+    }
+    footer { class = "foot"; ...slot(c, :footer) }
+  }
 }
 
 page index { sites = [:web]  start = true

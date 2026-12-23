@@ -192,10 +192,11 @@ pub fn pdf(
         return Err(PdfError::BadDoc("no `page` blocks to render".into()));
     }
     let specs =
-        crate::build::collect_site_specs(&site_blocks, &all_pages).map_err(|e| match e {
-            crate::build::BuildError::BadPage(m) => PdfError::BadDoc(m),
-            _ => PdfError::BadDoc("could not group pages into sites".into()),
-        })?;
+        crate::build::collect_site_specs(&doc, base_dir.as_deref(), &site_blocks, &all_pages)
+            .map_err(|e| match e {
+                crate::build::BuildError::BadPage(m) => PdfError::BadDoc(m),
+                _ => PdfError::BadDoc("could not group pages into sites".into()),
+            })?;
 
     // Which sites to render: a `--site` filter, else every declared site.
     let build_set: Vec<&crate::build::SiteSpec> = match site_filter {
@@ -251,9 +252,9 @@ pub fn pdf(
     let (card_fill, card_stroke) = match site_blocks.first() {
         Some(site) => {
             let theme =
-                crate::render::field_symbol(site, "theme").unwrap_or_else(|| "forge".to_string());
+                crate::kits::site_symbol(site, "theme").unwrap_or_else(|| "forge".to_string());
             let accent =
-                crate::render::field_symbol(site, "accent").unwrap_or_else(|| "blue".to_string());
+                crate::kits::site_symbol(site, "accent").unwrap_or_else(|| "blue".to_string());
             let roles = crate::render::resolve_roles(&doc, &theme, &accent, "light");
             (roles.bg_alt, roles.border)
         }
@@ -294,7 +295,7 @@ pub fn pdf(
             let default_template = spec
                 .block
                 .as_ref()
-                .and_then(|b| crate::render::field_symbol(b, "default_template"));
+                .and_then(|b| crate::kits::site_symbol(b, "default_template"));
             patterns.set_site_context(spec.name.clone(), default_template);
             // One physical page per page block, ordered by the main nav (start page
             // first, then the nav's pages, then any remaining pages in source order).

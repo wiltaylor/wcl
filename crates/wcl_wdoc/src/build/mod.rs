@@ -26,11 +26,12 @@ use miette::Report;
 use wcl_lang::{Block, Document, Environment, Registry, Value, disk_loader, from_fn};
 
 use crate::css_lint::ClassScan;
-use crate::html::{PageHead, Rendered, favicon_type, find_template, render_page, stylesheet_link};
+use crate::html::{PageHead, Rendered, favicon_type, render_page, render_styles, stylesheet_link};
 use crate::inline::InlinePatterns;
+use crate::kits::{site_bool, site_list, site_symbol};
 use crate::nav::SiteNavs;
 use crate::pages::{page_ref, page_title};
-use crate::render::{Warnings, escape_html, field_bool, field_symbol, field_utf8, field_utf8_list};
+use crate::render::{Warnings, escape_html, field_utf8};
 use crate::routes::{other_site_href, page_href};
 use assets::{
     WDOC_SEARCH_JS, copy_dir_all, write_asset, write_book_font_assets, write_default_favicon,
@@ -103,6 +104,10 @@ pub fn schema_registry() -> Registry {
         include_str!("../../lib/presentation.wcl"),
     );
     r.register("wdoc/website.wcl", include_str!("../../lib/website.wcl"));
+    r.register("wdoc/kits.wcl", include_str!("../../lib/kits.wcl"));
+    r.register("wdoc/parts.wcl", include_str!("../../lib/parts.wcl"));
+    r.register("wdoc/webpage.wcl", include_str!("../../lib/webpage.wcl"));
+    r.register("wdoc/book.wcl", include_str!("../../lib/book.wcl"));
     r.register("wdoc/xml.wcl", include_str!("../../lib/xml.wcl"));
     r.register("wdoc/inline.wcl", include_str!("../../lib/inline.wcl"));
     r.register(
@@ -446,7 +451,7 @@ fn build_inner(
     // with none a synthetic default site reproduces the bare flat output.
     let site_blocks: Vec<Block> = doc.blocks().filter(|b| b.kind() == "site").collect();
     let all_pages = collect_pages(&doc)?;
-    let specs = collect_site_specs(&site_blocks, &all_pages)?;
+    let specs = collect_site_specs(&doc, base_dir.as_deref(), &site_blocks, &all_pages)?;
 
     // At most one site may be the `root` site (rendered flat at the
     // output root instead of a subdirectory).
@@ -643,7 +648,7 @@ fn build_inner(
             // so only the global/unscoped CSS). Each site's bundled assets
             // live under its own subdirectory, so the chooser's own `_wdoc/`
             // carries no fonts and its CSS must name none.
-            let chooser_css = site_css(&doc, None, None, BundledFonts::default(), &warnings);
+            let chooser_css = site_css(&doc, None, BundledFonts::default(), &warnings);
             write_chooser_index(out_dir, &chooser_css, &build_set, &scan)?;
         }
 
@@ -784,13 +789,7 @@ fn build_site(
     // The stylesheets: bundled theme + structured rules, scoped
     // to this site (global blocks plus those whose `sites` list names it).
     let site_warnings = Warnings::default();
-    let css = site_css(
-        doc,
-        spec.name.as_deref(),
-        spec.block.as_ref(),
-        fonts,
-        &site_warnings,
-    );
+    let css = site_css(doc, Some(spec), fonts, &site_warnings);
     // This site's contribution to the class lint. Every site contributes,
     // because a rule scoped to one site would read as dead in the others.
     scan.record_rules(&css.declared, &css.authored);
@@ -821,26 +820,21 @@ fn build_site(
     let default_template = spec
         .block
         .as_ref()
-        .and_then(|b| field_symbol(b, "default_template"));
+        .and_then(|b| site_symbol(b, "default_template"));
     validate_slot_contracts(doc, spec)?;
     let start = site_start_page(spec)?;
     let site_title = spec.block.as_ref().and_then(|b| field_utf8(b, "title"));
     let theme_toggle = spec
         .block
         .as_ref()
-        .and_then(|b| field_bool(b, "theme_toggle"))
-        .unwrap_or(false);
-    let search = spec
-        .block
-        .as_ref()
-        .and_then(|b| field_bool(b, "search"))
-        .unwrap_or(false);
+        .is_some_and(|b| site_bool(b, "theme_toggle"));
+    let search = spec.block.as_ref().is_some_and(|b| site_bool(b, "search"));
     players.search = search;
     // A repeated slot declares a collection template. Collection-ness comes
     // entirely from the selected layout contract, never from its name.
     let collection_template = default_template
         .as_deref()
-        .and_then(|name| find_template(doc, name))
+        .and_then(|name| spec.kits.template(doc, name))
         .filter(|template| declares_collection(&declared_slots(template)));
     let is_collection = collection_template.is_some();
 
@@ -908,7 +902,7 @@ fn build_site(
     let images = crate::blocks::image::ImageRegistry::new(base_dir.map(Path::to_path_buf));
     let videos = crate::blocks::video::VideoRegistry::new(base_dir.map(Path::to_path_buf));
     let files = crate::blocks::file::FileRegistry::new(base_dir.map(Path::to_path_buf));
-    let inline_patterns = InlinePatterns::load(
+    let mut inline_patterns = InlinePatterns::load(
         doc,
         page_names,
         spec.name.clone(),
@@ -922,6 +916,7 @@ fn build_site(
         files,
         crate::inline::Backend::Html,
     );
+    inline_patterns.set_styles(render_styles(doc, &spec.kits));
     inline_patterns.set_site_context(spec.name.clone(), default_template.clone());
     // Wireframe (`wf_*`) elements bake from this site's UI theme.
     inline_patterns.set_ui_theme(crate::render::resolve_ui_theme(spec.block.as_ref()));
@@ -962,16 +957,12 @@ fn build_site(
     // Folders copied verbatim into this site's output (e.g. a Vite `dist/`),
     // so a layout can reference externally-built CSS/JS by its output path.
     if write_shared {
-        for entry in spec
+        for (src, entry) in spec
             .block
             .as_ref()
-            .map(|b| field_utf8_list(b, "assets"))
+            .map(|b| spec.kits.assets(b, base_dir))
             .unwrap_or_default()
         {
-            let src = match base_dir {
-                Some(dir) => dir.join(&entry),
-                None => PathBuf::from(&entry),
-            };
             copy_dir_all(&src, out_dir, Path::new(&entry))
                 .map_err(|e| BuildError::Io(e, format!("copy assets folder {entry}")))?;
         }
@@ -1236,13 +1227,13 @@ fn site_head_extra(site: Option<&Block<'_>>) -> String {
         return String::new();
     };
     let mut out = String::new();
-    for href in field_utf8_list(site, "stylesheets")
+    for href in site_list(site, "stylesheets")
         .iter()
-        .chain(field_utf8_list(site, "fonts").iter())
+        .chain(site_list(site, "fonts").iter())
     {
         out.push_str(&stylesheet_link(href));
     }
-    for src in field_utf8_list(site, "scripts") {
+    for src in site_list(site, "scripts") {
         out.push_str(&format!(
             "<script src=\"{}\" defer></script>",
             escape_html(&src)

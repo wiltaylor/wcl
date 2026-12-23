@@ -1,0 +1,466 @@
+// ── The `book` template ────────────────────────────────────────────
+//
+// A manual in the style of mdBook: a fixed sidebar with the table of
+// contents, the content in a reading column with links to the previous and the
+// next page, and the headings of the page on the right. The table of contents
+// is the site's main `nav`; the buttons at the foot of the sidebar are its
+// `nav footer`.
+//
+// `page_metadata(c)` gives what several of the parts read. Each of those has
+// a `…_with_metadata` form, so that a layout computes it once.
+namespace wdoc
+
+style "book_css" {
+  rules = css {
+    ".book-sidebar" {
+      position = :fixed
+      top = 0
+      left = 0
+      width = 16rem
+      height = 100vh
+      overflow-y = :auto
+      box-sizing = :border_box
+      padding = 1rem
+      border-right = [1px, :solid, theme_var(:border)]
+      background = theme_var(:bg_alt)
+      display = :flex
+      flex-direction = :column
+      font-family = theme_var(:font_head)
+      scrollbar-width = :thin
+      scrollbar-color = [theme_var(:border_strong), :transparent]
+      "&::-webkit-scrollbar" { width = 9px }
+      "&::-webkit-scrollbar-thumb" {
+        background = theme_var(:border_strong)
+        border-radius = 999px
+        border = [2px, :solid, theme_var(:bg_alt)]
+      }
+    }
+    ".book-title" {
+      font-weight = 600
+      font-size = 0.8rem
+      letter-spacing = 0.1em
+      text-transform = :uppercase
+      color = theme_var(:fg_muted)
+      margin-bottom = 0.9rem
+    }
+    ".book-home" {
+      display = :block
+      margin-bottom = 0.6rem
+      opacity = 0.8
+      text-decoration = :none
+      color = :inherit
+      "&:hover" { opacity = 1; text-decoration = :underline }
+    }
+    ".book-sidebar" {
+      "ul.book-toc" { list-style = :none; margin = 0; padding-left = 0 }
+      "ul.book-toc ul.book-toc" { padding-left = 0.85rem }
+      "a.book-chapter" {
+        display = :block
+        padding = [0.25rem, 0, 0.25rem, 0.6rem]
+        border-left = [2px, :solid, :transparent]
+        color = theme_var(:fg_muted)
+        text-decoration = :none
+      }
+      "a.book-chapter:hover" { color = theme_var(:fg) }
+      "a.book-chapter.current" {
+        color = theme_var(:accent)
+        border-left-color = theme_var(:accent)
+        font-weight = 600
+      }
+      ".book-section" {
+        display = :block
+        padding = [0.5rem, 0, 0.15rem]
+        font-weight = 600
+        font-size = 0.72rem
+        letter-spacing = 0.06em
+        text-transform = :uppercase
+        color = theme_var(:fg_subtle)
+      }
+      ".book-toc-row" { display = :flex; align-items = :baseline }
+    }
+    ".book-sidebar .book-toc-row > a.book-chapter, .book-sidebar .book-toc-row > .book-section" {
+      flex = [1, 1, :auto]
+    }
+    ".book-sidebar" {
+      ".book-toc-toggle" {
+        flex = [0, 0, 1rem]
+        cursor = :pointer
+        user-select = :none
+        text-align = :center
+        opacity = 0.55
+      }
+      ".book-toc-toggle:hover" { opacity = 1 }
+      "li.book-branch > .book-toc-row" { cursor = :pointer; user-select = :none }
+      "li.book-branch > .book-toc-row:hover > .book-toc-toggle" { opacity = 1 }
+      "li.book-branch > .book-toc-row > .book-toc-toggle::before" {
+        content = "\"▸\""
+        display = :inline_block
+        transition = [:transform, 0.12s, :ease]
+      }
+      "li.book-branch.open > .book-toc-row > .book-toc-toggle::before" {
+        transform = "rotate(90deg)"
+      }
+      "li.book-branch > ul.book-toc" { display = :none }
+      "li.book-branch.open > ul.book-toc" { display = :block }
+    }
+    ".book-content" {
+      margin-left = 16rem
+      margin-right = 15rem
+      min-height = 100vh
+      box-sizing = :border_box
+      // The reading column's width comes from the theme's `metrics.measure`
+      // (see `theme.wcl`); the fallback is the 60rem the book has always used.
+      ".book-measure" {
+        max-width = theme_var_or(:measure, "60rem")
+        margin = [0, :auto]
+        padding = [2.5rem, 3.5rem, 6rem]
+        background = theme_var(:book_bg)
+        min-height = 100vh
+        box-sizing = :border_box
+        font-family = theme_var(:font_body)
+      }
+    }
+    ".theme-toggle" {
+      display = :block
+      margin = [0, 0, 0.75rem]
+      padding = [0.25rem, 0.7rem]
+      cursor = :pointer
+      background = theme_var(:bg_alt)
+      border = [1px, :solid, theme_var(:border_strong)]
+      border-radius = 999px
+      color = :inherit
+      font = :inherit
+      font-family = theme_var(:font_head)
+      font-size = 0.8rem
+    }
+    ".book-pagenav" {
+      display = :grid
+      grid-template-columns = [1fr, 1fr]
+      gap = 1rem
+      margin-top = 3.5rem
+      ".book-nav" {
+        display = :block
+        padding = [0.9rem, 1.1rem]
+        border = [1px, :solid, theme_var(:border)]
+        border-radius = 8px
+        background = theme_var(:book_bg)
+        text-decoration = :none
+        color = theme_var(:heading)
+        font-family = theme_var(:font_head)
+        font-weight = 600
+      }
+      ".book-nav:hover" { border-color = theme_var(:accent) }
+      ".book-nav-next" { grid-column = 2; text-align = :right }
+    }
+    // The previous-page link takes column 1 by default, so it carries no
+    // rule — the class is the hook a book restyles it through.
+    ".book-nav-prev" {  }
+    ".book-sidebar-footer" {
+      position = :sticky
+      bottom = 0
+      margin = [:auto, -1rem, -1rem]
+      padding = [0.6rem, 1rem]
+      background = theme_var(:bg_alt)
+      border-top = [1px, :solid, theme_var(:border)]
+      display = :flex
+      flex-direction = :column
+      gap = 0.4rem
+    }
+    ".book-footer-btn" {
+      display = :flex
+      align-items = :center
+      justify-content = :center
+      padding = [0.45rem, 0.6rem]
+      text-decoration = :none
+      color = :inherit
+      border = [1px, :solid, theme_var(:border)]
+      border-radius = 6px
+      opacity = 0.85
+      "&:hover" { opacity = 1; border-color = theme_var(:accent) }
+      "&.current" { color = theme_var(:accent); border-color = theme_var(:accent); opacity = 1 }
+      ".wdoc-icon" { width = 1.4em; height = 1.4em; flex = [0, 0, :auto] }
+    }
+    ".book-rail" {
+      position = :fixed
+      top = 0
+      right = 0
+      width = 15rem
+      height = 100vh
+      overflow-y = :auto
+      box-sizing = :border_box
+      padding = [2.5rem, 1.4rem]
+      font-family = theme_var(:font_head)
+      scrollbar-width = :thin
+      scrollbar-color = [theme_var(:border_strong), :transparent]
+    }
+    ".book-rail-title" {
+      font-size = 0.72rem
+      font-weight = 600
+      letter-spacing = 0.1em
+      text-transform = :uppercase
+      margin-bottom = 0.9rem
+    }
+    ".book-onpage" { display = :flex; flex-direction = :column }
+    ".book-onpage-link" {
+      display = :block
+      padding = [0.2rem, 0, 0.2rem, 0.7rem]
+      font-size = 0.82rem
+      line-height = 1.35
+      text-decoration = :none
+      "&.level-3" { padding-left = 1.5rem; font-size = 0.78rem }
+    }
+    // `level-2` is the rail's default indent (the link's own padding), so
+    // only `level-3` adds one. Declared because the level class is
+    // interpolated (`format("level-{}", h.level)`) and reaches the markup.
+    ".level-2" {  }
+    media "(max-width: 82rem)" {
+      ".book-rail" { display = :none }
+      ".book-content" { margin-right = 0 }
+    }
+    // On a narrow screen the sidebar is a bar above the page: the title and a
+    // button, which opens the rest of it.
+    ".book-menu" { display = :none }
+    media "(max-width: 56rem)" {
+      ".book-sidebar" {
+        position = :sticky
+        z-index = 5
+        width = :auto
+        height = :auto
+        max-height = 100vh
+        padding = [0.6rem, 1rem]
+        border-right = 0
+        border-bottom = [1px, :solid, theme_var(:border)]
+        flex-direction = :row
+        flex-wrap = :wrap
+        align-items = :center
+        justify-content = :space_between
+        "> *" { flex = [1, 0, 100pct] }
+        "> .book-title" { flex = [0, 1, :auto]; margin = 0 }
+        "> .book-menu" {
+          display = :block
+          flex = [0, 0, :auto]
+          padding = [0.3rem, 0.8rem]
+          cursor = :pointer
+          background = :transparent
+          border = [1px, :solid, theme_var(:border_strong)]
+          border-radius = 6px
+          color = :inherit
+          font = :inherit
+          font-size = 0.85rem
+        }
+        "&:not(.open) > :not(.book-title):not(.book-menu)" { display = :none }
+        "&.open > .book-menu" { margin-bottom = 0.75rem }
+      }
+      ".book-sidebar-footer" { position = :static; margin = [0.75rem, 0, 0]; padding = [0.6rem, 0] }
+      ".book-content" { margin-left = 0 }
+      ".book-content .book-measure" { padding = [1.5rem, 1.1rem, 4rem] }
+      ".book-pagenav" { grid-template-columns = 1fr }
+      ".book-pagenav .book-nav-next" { grid-column = 1 }
+      "html" { scroll-padding-top = 4rem }
+    }
+  }
+}
+
+// The template's stylesheet. Leave it out to bring your own.
+let wdoc_part_book_css = fn() -> list<Html> [css_style(:book_css)]
+
+// The table of contents as nested lists. An entry with entries below it
+// carries `book-branch`, and `open` on the way to the current page.
+let book_toc = fn(entries: list<NavEntry>, m: PageMetadata) -> list<Html> html {
+  if len(entries) > 0 {
+    ul {
+      class = "book-toc"
+      for e in entries {
+        li {
+          class = if len(e.children) > 0 {
+            ["book-branch", if list_contains(m.active_path, e) { "open" }]
+          }
+          div {
+            class = "book-toc-row"
+            // In every row, so that they line up. The stylesheet draws an
+            // arrow in those of a branch.
+            span { class = "book-toc-toggle" }
+            if e.href == "" {
+              span { class = "book-section"; ...wdoc_part_nav_label(e) }
+            } else {
+              a {
+                class = ["book-chapter", if e.href == m.current_href { "current" }]
+                href = e.href
+                ...wdoc_part_nav_label(e)
+              }
+            }
+          }
+          ...book_toc(e.children, m)
+        }
+      }
+    }
+  }
+}
+
+let wdoc_part_toc_tree = fn(c: TemplateCtx) -> list<Html>
+  book_toc(c.nav, page_metadata(c))
+
+// The links to the previous and the next page of the main nav. Empty for a
+// page the nav does not have.
+let wdoc_part_pagenav_with_metadata = fn(m: PageMetadata) -> list<Html> html {
+  if m.previous != none || m.next != none {
+    nav {
+      class = "book-pagenav"
+      if m.previous != none {
+        a $"← ${m.previous.label}" { class = "book-nav book-nav-prev"; href = m.previous.href }
+      }
+      if m.next != none {
+        a $"${m.next.label} →" { class = "book-nav book-nav-next"; href = m.next.href }
+      }
+    }
+  }
+}
+
+let wdoc_part_pagenav = fn(c: TemplateCtx) -> list<Html>
+  wdoc_part_pagenav_with_metadata(page_metadata(c))
+
+// The buttons at the foot of the sidebar, one per entry of `nav footer`. An
+// entry with an icon shows only that, and its label is the tooltip.
+let wdoc_part_sidebar_footer = fn(c: TemplateCtx) -> list<Html> {
+  let buttons = nav_entries(c, :footer);
+  html {
+    if len(buttons) > 0 {
+      div {
+        class = "book-sidebar-footer"
+        for b in buttons {
+          a {
+            class = ["book-footer-btn", if nav_current(c, b) { "current" }]
+            href = b.href
+            title = b.label
+            aria-label = b.label
+            ...if b.icon == "" { [txt(b.label)] } else { [icon(b.icon, [])] }
+          }
+        }
+      }
+    }
+  }
+}
+
+let book_sidebar_js = <<'JS'
+(function () {
+  var sidebar = document.querySelector('.book-sidebar');
+  if (!sidebar) return;
+  // The sidebar is the offset parent of its entries, and the browser clamps
+  // a position that is out of range.
+  var current = sidebar.querySelector('.book-chapter.current');
+  if (current) sidebar.scrollTop = current.offsetTop - sidebar.clientHeight / 2;
+  sidebar.addEventListener('click', function (event) {
+    var menu = event.target.closest('.book-menu');
+    if (menu) {
+      menu.setAttribute('aria-expanded', String(sidebar.classList.toggle('open')));
+      return;
+    }
+    // A link goes to its page. The rest of a branch's row opens the branch.
+    if (event.target.closest('a')) return;
+    var row = event.target.closest('.book-toc-row');
+    var branch = row && row.parentNode;
+    if (branch && branch.classList.contains('book-branch')) {
+      event.preventDefault();
+      branch.classList.toggle('open');
+    }
+  });
+})();
+JS
+
+// The sidebar: the title, the link to the root site, the search box, the
+// light/dark button, the table of contents and the footer. Its script puts
+// the current page in view, opens and closes the branches, and works the
+// button a narrow screen shows.
+let wdoc_part_sidebar_with_metadata = fn(c: TemplateCtx, m: PageMetadata) -> list<Html> html {
+  nav {
+    class = "book-sidebar"
+    div c.title { class = "book-title" }
+    button "Contents" { class = "book-menu"; type = :button; aria-expanded = "false" }
+    ...wdoc_part_home_link(c, "book-home")
+    ...wdoc_part_search_box(c.search)
+    ...wdoc_part_theme_toggle(c.theme_toggle)
+    ...book_toc(c.nav, m)
+    ...wdoc_part_sidebar_footer(c)
+    script {
+      ...[raw(book_sidebar_js)]
+    }
+  }
+}
+
+let wdoc_part_sidebar = fn(c: TemplateCtx) -> list<Html>
+  wdoc_part_sidebar_with_metadata(c, page_metadata(c))
+
+// The content in the reading column, and the page links below it.
+let wdoc_part_book_content_with_metadata = fn(c: TemplateCtx, m: PageMetadata) -> list<Html> html {
+  main {
+    class = "book-content"
+    div {
+      class = "book-measure"
+      ...slot(c, :content)
+      ...wdoc_part_pagenav_with_metadata(m)
+    }
+  }
+}
+
+let wdoc_part_book_content = fn(c: TemplateCtx) -> list<Html>
+  wdoc_part_book_content_with_metadata(c, page_metadata(c))
+
+let book_rail_js = <<'JS'
+(function () {
+  var links = [].slice.call(document.querySelectorAll('.book-onpage-link'));
+  if (!links.length || !window.IntersectionObserver) return;
+  var byId = {};
+  links.forEach(function (link) { byId[link.getAttribute('href').slice(1)] = link; });
+  var observer = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (!entry.isIntersecting) return;
+      links.forEach(function (link) { link.classList.remove('active'); });
+      if (byId[entry.target.id]) byId[entry.target.id].classList.add('active');
+    });
+  }, { rootMargin: '0px 0px -75% 0px' });
+  Object.keys(byId).forEach(function (id) {
+    var heading = document.getElementById(id);
+    if (heading) observer.observe(heading);
+  });
+})();
+JS
+
+// "On this page": a link per `h2` and `h3`. Its script marks the one in view.
+// Empty on a page with no such heading.
+let wdoc_part_book_rail_with_metadata = fn(m: PageMetadata) -> list<Html> html {
+  if len(m.headings) > 0 {
+    aside {
+      class = "book-rail"
+      div "On this page" { class = "book-rail-title" }
+      nav {
+        class = "book-onpage"
+        for h in m.headings {
+          a h.title { class = ["book-onpage-link", $"level-${h.level}"]; href = $"#${h.id}" }
+        }
+      }
+      script {
+        ...[raw(book_rail_js)]
+      }
+    }
+  }
+}
+
+let wdoc_part_book_rail = fn(c: TemplateCtx) -> list<Html>
+  wdoc_part_book_rail_with_metadata(page_metadata(c))
+
+// The whole layout, which is all the template is.
+let wdoc_book_layout = fn(c: TemplateCtx) -> list<Html> {
+  let m = page_metadata(c);
+  html {
+    ...wdoc_part_book_css()
+    ...wdoc_part_sidebar_with_metadata(c, m)
+    ...wdoc_part_book_content_with_metadata(c, m)
+    ...wdoc_part_book_rail_with_metadata(m)
+  }
+}
+
+template book {
+  slot content: content
+  render = fn(c: TemplateCtx) -> list<Html>
+    wdoc_book_layout(c)
+}

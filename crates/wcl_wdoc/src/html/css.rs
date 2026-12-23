@@ -7,6 +7,7 @@ use std::fmt::Write as _;
 use miette::Report;
 use wcl_lang::{Block, Document, Value};
 
+use crate::kits::{Kits, Rank};
 use crate::render::*;
 
 /// One rendered chunk of CSS: the text a page embeds, plus every class name
@@ -373,10 +374,10 @@ pub(crate) struct NamedStyle {
     pub(crate) library: bool,
 }
 
-/// Render every named style once for reuse across a site's page loop. One the
-/// author wrote replaces the library's of the same name.
-pub(crate) fn render_styles(doc: &Document) -> BTreeMap<String, NamedStyle> {
-    let mut styles: BTreeMap<String, NamedStyle> = BTreeMap::new();
+/// Render every named style once for reuse across a site's page loop: of two
+/// with one name, the one that ranks higher.
+pub(crate) fn render_styles(doc: &Document, kits: &Kits) -> BTreeMap<String, NamedStyle> {
+    let mut found: BTreeMap<String, (Rank, Block<'_>)> = BTreeMap::new();
     for (origin, block) in doc.blocks_with_source() {
         if block.kind() != "style" {
             continue;
@@ -384,14 +385,21 @@ pub(crate) fn render_styles(doc: &Document) -> BTreeMap<String, NamedStyle> {
         let Some(name) = label_string(&block) else {
             continue;
         };
-        let library = wcl_lang::is_system_source(origin);
-        if library && styles.contains_key(&name) {
+        let Some(rank) = kits.rank(origin) else {
             continue;
+        };
+        if found.get(&name).is_none_or(|(best, _)| rank < *best) {
+            found.insert(name, (rank, block));
         }
-        let css = render_rules(&block, |_| true);
-        styles.insert(name, NamedStyle { css, library });
     }
-    styles
+    found
+        .into_iter()
+        .map(|(name, (rank, block))| {
+            let css = render_rules(&block, |_| true);
+            let library = rank == Rank::Library;
+            (name, NamedStyle { css, library })
+        })
+        .collect()
 }
 
 /// At-rules that hold other rules, so inside a rule they wrap it.

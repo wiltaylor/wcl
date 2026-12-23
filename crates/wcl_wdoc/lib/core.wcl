@@ -40,6 +40,8 @@ type Site {
   // its own subdirectory (a single site renders flat at the output
   // root). Absent ⇒ pages render bare. See `Page.sites` for membership.
   @children("site")           sites:       list<SiteConfig>
+  // The designs the document imports. See `kits.wcl`.
+  @children("kit")            kits:        list<Kit>
 }
 
 // A named, structured set of rules in a stylesheet of its own. Only a page whose

@@ -24,7 +24,7 @@ use crate::blocks::file::FileRegistry;
 use crate::blocks::icons::IconRegistry;
 use crate::blocks::image::ImageRegistry;
 use crate::blocks::video::VideoRegistry;
-use crate::html::render_styles;
+use crate::html::NamedStyle;
 use crate::pdf::ir::{FontFamily, InlineRun, TextStyle};
 use crate::render::{ALLOWED_URL_SCHEMES, UrlUse, escape_html, url_allowed, url_scheme};
 use crate::routes;
@@ -69,7 +69,7 @@ pub(crate) struct InlinePatterns {
     compiled: Vec<CompiledPattern>,
     /// Named structured styles, rendered once per site rather than resolving
     /// and re-rendering their blocks for every page template invocation.
-    styles: BTreeMap<String, crate::html::NamedStyle>,
+    styles: BTreeMap<String, NamedStyle>,
     /// Names of the styles the page being rendered uses, in order of first use.
     used_styles: RefCell<Vec<String>>,
     /// Names of every `page` in the current site, used by `render_link`
@@ -261,7 +261,7 @@ impl InlinePatterns {
         }
         InlinePatterns {
             compiled,
-            styles: render_styles(doc),
+            styles: BTreeMap::new(),
             used_styles: RefCell::new(Vec::new()),
             page_names,
             current_site,
@@ -284,6 +284,11 @@ impl InlinePatterns {
         }
     }
 
+    /// Give the pages the named styles their templates may use.
+    pub(crate) fn set_styles(&mut self, styles: BTreeMap<String, NamedStyle>) {
+        self.styles = styles;
+    }
+
     /// Record that the page being rendered uses the `style` block `name`, so
     /// the page links its stylesheet.
     pub(crate) fn use_style(&self, name: &str) {
@@ -299,7 +304,7 @@ impl InlinePatterns {
     }
 
     /// The styles used since the last call, in order of first use.
-    pub(crate) fn take_used_styles(&self) -> Vec<(String, &crate::html::NamedStyle)> {
+    pub(crate) fn take_used_styles(&self) -> Vec<(String, &NamedStyle)> {
         std::mem::take(&mut *self.used_styles.borrow_mut())
             .into_iter()
             .filter_map(|name| {

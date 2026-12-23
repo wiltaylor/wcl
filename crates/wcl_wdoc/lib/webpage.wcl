@@ -1,0 +1,114 @@
+// ── The `webpage` template ─────────────────────────────────────────
+//
+// A plain website page: a title header, a bar with the site's main `nav`, and
+// the content in a card.
+namespace wdoc
+
+// The `webpage` template's own CSS, in a stylesheet that its pages link.
+// It styles only this template's regions, so
+// it lives with the template rather than as a global rule — uses flex /
+// gap / descendant selectors a bare `class` can't express. `.site-header`
+// colour/weight is the bundled `class "site-header"`.
+//
+// The header and content share one centred, max-width reading column
+// (`margin-inline: auto` + horizontal padding) so pages read like a
+// normal website rather than hugging the left edge on wide screens.
+//
+// The nav is a full-width sticky bar: it breaks out of the column
+// (`max-width: none; margin: 0`) so its background + bottom border span
+// the viewport, stays pinned on scroll (`position: sticky; top: 0`), and
+// re-aligns its links to the header/content column with auto side gutters
+// (`max(1.25rem, calc((100% - 48rem) / 2 + 1.25rem))`, floored on narrow
+// screens). The `+ 1.25rem` matches the header's own inner padding, so the
+// first nav link lines up exactly with the heading text above it.
+// `var(--wdoc-bg)` keeps content from bleeding through; `scroll-padding-top`
+// keeps in-page anchor jumps from landing under the bar.
+//
+// The content sits in a distinct card while the page keeps the theme's
+// normal background. The card fill is a *small* `color-mix` off the page
+// `bg` toward the text colour (a slight lift — lighter on dark themes,
+// darker on light ones), so it stays close to the page background yet
+// keeps a visible offset on every theme, even low-contrast ones (a plain
+// `bg`→`bg-alt` step reads as no box on some). A `--wdoc-border` outline +
+// a real shadow finish the box (`var(--wdoc-bg-alt)` is the no-`color-mix`
+// fallback for old browsers). `.site-home` uses `color: inherit` so the
+// back-link follows the page theme instead of the UA's default link blue.
+style "webpage_css" {
+  rules = css {
+    ".site-header, .site-main" {
+      max-width = 48rem
+      margin-left = :auto
+      margin-right = :auto
+      padding-left = 1.25rem
+      padding-right = 1.25rem
+      box-sizing = :border_box
+    }
+    ".site-header" { padding-top = 1rem }
+    ".site-nav" {
+      position = :sticky
+      top = 0
+      z-index = 10
+      display = :flex
+      gap = 1rem
+      background = theme_var_or(:bg, "#fff")
+      border-bottom = [1px, :solid, theme_var_or(:border, "#ccc")]
+      padding = [0.6rem, "max(1.25rem, calc((100% - 48rem) / 2 + 1.25rem))"]
+      margin-bottom = 1.5rem
+      box-sizing = :border_box
+      "a" { text-decoration = :none }
+    }
+    ".site-home" { font-weight = 600; color = :inherit }
+    ".site-nav" {
+    }
+    ".site-main" {
+      display = :block
+      // The first is for a browser without `color-mix`.
+      background = theme_var_or(:bg_alt, "#ffffff")
+      background = "color-mix(in srgb, var(--wdoc-bg) 90%, var(--wdoc-fg) 10%)"
+      border = [1px, :solid, theme_var_or(:border, "rgba(127,127,127,0.35)")]
+      border-radius = 12px
+      padding = [1.75rem, 2rem, 2.25rem]
+      margin-bottom = 2.5rem
+      box-shadow = [[0, 1px, 2px, "rgba(0,0,0,0.12)"], [0, 12px, 30px, "rgba(0,0,0,0.18)"]]
+    }
+    "html" { scroll-padding-top = 4rem }
+  }
+}
+
+// The template's stylesheet. Leave it out to bring your own.
+let wdoc_part_webpage_css = fn() -> list<Html> [css_style(:webpage_css)]
+
+// The site's title.
+let wdoc_part_header = fn(c: TemplateCtx) -> list<Html> html {
+  header c.title { class = "site-header" }
+}
+
+// The bar: the link to the root site, the search box and the main nav.
+let wdoc_part_navbar = fn(c: TemplateCtx) -> list<Html> html {
+  nav {
+    class = "site-nav"
+    ...wdoc_part_home_link(c, "site-home")
+    ...wdoc_part_search_box(c.search)
+    ...wdoc_part_menu_tree(c)
+  }
+}
+
+// The page's content.
+let wdoc_part_content = fn(c: TemplateCtx) -> list<Html> html {
+  main { class = "site-main"; ...slot(c, :content) }
+}
+
+// The whole layout, which is all the template is.
+let wdoc_webpage_layout = fn(c: TemplateCtx) -> list<Html> html {
+  ...wdoc_part_webpage_css()
+  ...wdoc_part_header(c)
+  ...wdoc_part_navbar(c)
+  ...wdoc_part_content(c)
+  ...wdoc_part_menu_script(c)
+}
+
+template webpage {
+  slot content: content
+  render = fn(c: TemplateCtx) -> list<Html>
+    wdoc_webpage_layout(c)
+}

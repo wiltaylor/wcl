@@ -63,7 +63,7 @@ document through `wcl check`, `wcl get` and `wcl wdoc build`.
 Documents and presentation:
 
 - [`wdoc_sites.md`](references/wdoc/wdoc_sites.md) — the entry document, the `site` block, `page` blocks, page kinds of your own, the `nav` block, the output tree.
-- [`wdoc_templates.md`](references/wdoc/wdoc_templates.md) — the three template kinds, the template context, the template parts, writing HTML with `html { … }`, the `el` constructor family.
+- [`wdoc_templates.md`](references/wdoc/wdoc_templates.md) — the three template kinds, the template context, the template parts, kits, writing HTML with `html { … }`, the `el` constructor family.
 - [`wdoc_websites.md`](references/wdoc/wdoc_websites.md) — the website template, named slots and the slot contract, head assets, the assets folder.
 - [`wdoc_presentations.md`](references/wdoc/wdoc_presentations.md) — a `nav` as a slide grid, `fragment` and `notes`, and how a deck builds on each target.
 - [`wdoc_styling.md`](references/wdoc/wdoc_styling.md) — `theme`, `palette` and `metrics`, theme inheritance with `extends`, the built-in themes, typography, the `stylesheet` block and its typed `css { … }`, the older rule blocks, scoped palettes.

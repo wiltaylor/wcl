@@ -27,35 +27,27 @@ page wdoc_websites {
   code wcl {
     filename = "main.wcl"
     source = <<'WCL'
-# main.wcl — a whole website: this document plus assets/site.css.
+// main.wcl — a whole website: this document plus assets/site.css.
 import <wdoc.wcl>
-
-# Wrap a slot in `<tag class>` only when the page fills it, so an unfilled
-# optional slot leaves no empty wrapper behind.
-let section_for = fn(c: TemplateCtx, name: symbol, tag: utf8, cls: utf8) -> list<Html>
-  if len(slot_blocks(c, name)) == 0 { [] }
-  else { [ el(tag, [cls], slot(c, name)) ] }
 
 template acme {
   slot hero:    content?
   slot content: content
   slot footer:  content = fn(c: SlotOwner) -> list<Html> [raw("&copy; Acme")]
 
-  render = fn(c: TemplateCtx) -> list<Html>
-    flatten([
-      wdoc_head_meta("theme-color", "#ffffff"),
-      [
-        raw($<<HTML
-          <header class="bar"><a href="index.html">${c.title}</a></header>
-        HTML
-        ),
-      ],
-      section_for(c, :hero, "section", "hero"),
-      [
-        el("main", ["prose"], slot(c, :content)),
-        el("footer", ["foot"], slot(c, :footer)),
-      ],
-    ])
+  render = fn(c: TemplateCtx) -> list<Html> html {
+    ...wdoc_head_meta("theme-color", "#ffffff")
+    header {
+      class = "bar"
+      a c.title { href = "index.html" }
+    }
+    // Only when the page fills it, so no empty box is left behind.
+    if slot_filled(c, :hero) {
+      section { class = "hero"; ...slot(c, :hero) }
+    }
+    main { class = "prose"; ...slot(c, :content) }
+    footer { class = "foot"; ...slot(c, :footer) }
+  }
 }
 
 site acme {
@@ -82,9 +74,7 @@ page pricing {
   h2 "Pricing"
   p "No hero here, so no empty `<section>` either."
 
-  footer {
-    p "Prices exclude tax."
-  }
+  footer { p "Prices exclude tax." }
 }
 WCL
   }
@@ -216,22 +206,25 @@ WCL
 
   h3 "Placing a slot"
 
-  p "Inside `render`, two functions read a slot. `slot(c, name)` returns the placement, a `list<Html>` you drop wherever the design wants it. `slot_blocks(c, name)` returns the raw block handles, so it can tell you whether the page filled the slot at all:"
+  p "Inside `render`, `slot(c, name)` returns the placement, a `list<Html>` you drop wherever the design wants it. `slot_filled(c, name)` answers whether the page put anything there:"
 
   code wcl {
     source = <<'WCL'
-# Place the content, unconditionally.
-el("main", ["prose"], slot(c, :content))
+// Place the content, always.
+main { class = "prose"; ...slot(c, :content) }
 
-# Place the hero only when there is one, so no empty wrapper is emitted.
-if len(slot_blocks(c, :hero)) == 0 { [] }
-else { [ el("section", ["hero"], slot(c, :hero)) ] }
+// Place the hero only when there is one, so no empty wrapper is emitted.
+if slot_filled(c, :hero) {
+  section { class = "hero"; ...slot(c, :hero) }
+}
 WCL
   }
 
-  p "That guard earns its two extra lines. `slot(c, :hero)` on an unfilled optional slot returns an empty list, and `el(\"section\", [\"hero\"], [])` still emits `<section class=\"hero\"></section>`, an empty box that your CSS will happily give four rems of padding. The built-in layout packages the same guard as `website_slot_section(c, name, tag, cls)`. The worked example above packages it as `section_for`."
+  p "That guard earns its line. `slot(c, :hero)` on an unfilled optional slot returns an empty list, and the `section` around it would still reach the page: an empty box that your CSS will happily give four rems of padding."
 
-  p "Both functions refuse a name the calling template did not declare. That is a render-time error rather than a contract error, because here it is the layout that is wrong, not the page:"
+  p "A third function, `slot_blocks(c, name)`, returns the block handles themselves, for a layout that wants to count or sort what the page wrote."
+
+  p "All three refuse a name the calling template did not declare. That is a render-time error rather than a contract error, because here it is the layout that is wrong, not the page:"
 
   code console {
     source = <<'CONSOLE'
@@ -239,25 +232,25 @@ $ wcl wdoc build main.wcl --out _site        # `slot hero` and the `hero { … }
 wcl::eval::builtin_type
 
   × '__wdoc_slot': template references slot `hero` but does not declare it
-    ╭─[main.wcl:10:1]
-  9 │
- 10 │ template acme {
-    · ──────┬──────
-    ·       ╰── in this `template`
- 11 │   slot content: content
-    ╰────
+   ╭─[main.wcl:4:1]
+ 3 │
+ 4 │ template acme {
+   · ──────┬──────
+   ·       ╰── in this `template`
+ 5 │   slot content: content
+   ╰────
   help: the wdoc library raised this while rendering the block; the report
         below shows where
 
 Error: wcl::eval::builtin_type
 
   × '__wdoc_slot': template references slot `hero` but does not declare it
-     ╭─[<wcl-system>/wdoc/templates.wcl:141:3]
- 140 │ let slot_blocks = fn(c: SlotOwner, name: symbol) -> list<BlockHandle>
- 141 │   __wdoc_slot(c.slots, name, :blocks)
+     ╭─[<wcl-system>/wdoc/templates.wcl:197:3]
+ 196 │ let slot_blocks = fn(c: SlotOwner, name: symbol) -> list<BlockHandle>
+ 197 │   __wdoc_slot(c.slots, name, :blocks)
      ·   ─────────────────┬─────────────────
      ·                    ╰── invalid argument(s)
- 142 │
+ 198 │
      ╰────
 CONSOLE
   }
@@ -401,18 +394,15 @@ HTML
       | "`wdoc_head_raw(html)`"           | "verbatim head HTML: a `<base>`, a preconnect, an inline `<style>`" |
   }
 
-  p "Each returns a `list<Html>`, so they compose into the `flatten([…])` a layout is usually built from:"
+  p "Each returns a `list<Html>`, so `...` places it in the layout:"
 
   code wcl {
     source = <<'WCL'
-render = fn(c: TemplateCtx) -> list<Html>
-  flatten([
-    wdoc_head_meta("theme-color", "#ffffff"),
-    wdoc_head_raw("<link rel=\"preconnect\" href=\"https://fonts.example\">"),
-    [
-      el("main", ["prose"], slot(c, :content)),
-    ],
-  ])
+render = fn(c: TemplateCtx) -> list<Html> html {
+  ...wdoc_head_meta("theme-color", "#ffffff")
+  ...wdoc_head_raw("<link rel=\"preconnect\" href=\"https://fonts.example\">")
+  main { class = "prose"; ...slot(c, :content) }
+}
 WCL
   }
 
@@ -420,7 +410,7 @@ WCL
 
   callout "Top level only" {
     kind = :warning
-    body  = "A `Head` is hoisted into `<head>` only when it is an element of the list `render` returned. A `Head` nested inside an element's `children` renders to **nothing**. It does not leak into the `<body>`, and it does not warn. If a head helper had no effect, check that it is not sitting inside an `el(…)` call."
+    body  = "A `Head` is hoisted into `<head>` only when it is an element of the list `render` returned. A `Head` nested inside an element's `children` renders to **nothing**. It does not leak into the `<body>`, and it does not warn. If a head helper had no effect, check that it is not sitting inside another element."
   }
 
   h2 "The assets folder"
@@ -531,29 +521,31 @@ WCL
 
   code wcl {
     source = <<'WCL'
-let wdoc_website_layout = fn(c: TemplateCtx) -> list<Html>
-  flatten([
-    wdoc_part_website_css(),
-    [ website_header(c) ],
-    website_slot_section(c, :banner, "div", "ws-banner"),
-    website_slot_section(c, :hero,   "section", "ws-hero"),
-    [ website_body(c) ],
-    [ website_footer(c) ],
-    wdoc_part_menu_script(c),
-  ])
+let wdoc_website_layout = fn(c: TemplateCtx) -> list<Html> html {
+  ...wdoc_part_website_css()
+  ...website_header(c)
+  if slot_filled(c, :banner) {
+    div { class = "ws-banner"; ...slot(c, :banner) }
+  }
+  if slot_filled(c, :hero) {
+    section { class = "ws-hero"; ...slot(c, :hero) }
+  }
+  ...website_body(c)
+  footer { class = "ws-footer"; ...slot(c, :footer) }
+  ...wdoc_part_menu_script(c)
+}
 WCL
   }
 
   list {
     li "**`wdoc_part_website_css()`.** The default header, hero, grid and footer styling, as a stylesheet of its own. Drop this line and every other part still works, unstyled."
-    li "**`website_header(c)`.** The sticky `<header class=\"ws-header\">`: the site title as a link home, then the nav, then the controls."
-    li "**The nav.** The site's main `nav`, via `wdoc_part_menu_tree(c)`. Nested items are dropdowns, and the entry for the current page carries the `current` class."
-    li "**`website_header_controls(c)`.** The right-hand cluster: `wdoc_part_search_box` when the site sets `search = true`, and `wdoc_part_theme_toggle` when it sets `theme_toggle = true`. With neither flag set the layout emits no cluster, so the header keeps the shape it had before."
+    li "**`website_header(c)`.** The sticky `<header class=\"ws-header\">`: the site title as a link home, then the nav, then the controls. The nav is the site's main `nav`, drawn by `wdoc_part_menu_tree(c)`: nested items are dropdowns, and the entry for the current page carries the `current` class. The controls are `wdoc_part_search_box` when the site sets `search = true` and `wdoc_part_theme_toggle` when it sets `theme_toggle = true`. With neither, there is no controls box. On a narrow screen the three wrap onto lines of their own."
     li "**`website_body(c)`.** `<main>`, plus an `<aside>` beside it only when the page filled `sidebar`. The `has-aside` class on the wrapper is what switches the grid to two columns."
-    li "**`website_footer(c)`.** `<footer class=\"ws-footer\">` around the `footer` slot. It places the slot unconditionally, because the slot's own default guarantees something is there."
+    li "**The footer.** It places the slot without a guard, because the slot's own default guarantees something is there."
+    li "**`wdoc_part_menu_script(c)`.** The script behind the dropdowns. Empty when the nav has none."
   }
 
-  p "Each of those parts is an ordinary `let` binding in the wdoc standard library, so your own layout may call any of them. The controls cluster and the menu tree are the two worth taking: they read site configuration you would otherwise have to re-implement."
+  p "Each of those parts is an ordinary `let` binding in the wdoc standard library, so your own layout may call any of them. [Template parts](wdoc_templates#template-parts) has the full list. To use one design for several sites, put the layout, its styles and its files in a [kit](wdoc_templates#kits)."
 
   h2 "Scaffolding a project"
 
@@ -573,7 +565,7 @@ wrote 1 page
 CONSOLE
   }
 
-  p "It writes a five-file project: `main.wcl` (the imports and the `site`, with `assets` and `scripts` already wired), `theme.wcl` (a slot-declaring layout built from raw HTML), `components.wcl` (starter landing components for a hero, feature cards, steps and a footer, plus their style rules), `content.wcl` (one page, built from those components plus named fills), and `assets/app.js`. Every file is meant to be edited or thrown away. [The CLI](lang_cli) covers `wcl init` and how it finds a template."
+  p "It writes a five-file project: `main.wcl` (the imports and the `site`, with `assets` and `scripts` already wired), `theme.wcl` (a slot-declaring layout in `html { … }`), `components.wcl` (starter landing components for a hero, feature cards, steps and a footer, plus their style rules), `content.wcl` (one page, built from those components plus named fills), and `assets/app.js`. Every file is meant to be edited or thrown away. [The CLI](lang_cli) covers `wcl init` and how it finds a template."
 
   h2 "What a website is not"
 

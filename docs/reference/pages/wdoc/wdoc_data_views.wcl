@@ -847,7 +847,7 @@ CONSOLE
 
   p "The build is green and the page is empty. Two `component` blocks are in the file. The repeater rendered nothing at all, because `each = pages` resolved to the other declaration. Nothing failed. The check is a **warning**, and the repeater's silent-on-a-non-list rule swallowed the rest."
 
-  p "The names to avoid are the ones wdoc's own `@document` already gathers. At the time of writing that is `pages`, `sites`, `components`, `partials`, `bodies`, `generators`, `includes`, `agents`, `styles`, `themes`, `templates`, `patterns`, `iconsets`, `tilesets`, `classes`, `bases`, `font_faces`, `media` and `keyframes`. Do not learn the list. A wdoc release may add to it. Notice instead how many of them are the natural name for a data-view gather."
+  p "The names to avoid are the ones wdoc's own `@document` already gathers. At the time of writing that is `pages`, `sites`, `kits`, `components`, `partials`, `bodies`, `generators`, `styles`, `stylesheets`, `classes`, `themes`, `templates`, `patterns`, `iconsets` and `tilesets`. Do not learn the list. A wdoc release may add to it. Notice instead how many of them are the natural name for a data-view gather."
 
   p "The fix is one word. Name yours `sw_components`, `catalog_pages`, `service_bodies`. Then let the warning be the thing that tells you, because it always will."
 

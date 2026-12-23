@@ -129,22 +129,6 @@ fn render_whole_page(head: &PageHead<'_>, page: &Rendered, scripts: &str) -> Str
     format!("<!DOCTYPE html>\n{html}\n")
 }
 
-/// Find a `@block("template")` instance by its inline name. One the author
-/// wrote replaces the library's of the same name, wherever its import sits.
-pub(crate) fn find_template<'a>(doc: &'a Document, name: &str) -> Option<Block<'a>> {
-    let mut library = None;
-    for (origin, block) in doc.blocks_with_source() {
-        if block.kind() != "template" || label_string(&block).as_deref() != Some(name) {
-            continue;
-        }
-        if !wcl_lang::is_system_source(origin) {
-            return Some(block);
-        }
-        library.get_or_insert(block);
-    }
-    library
-}
-
 /// A rendered template, split into the page `<body>` and any `<head>`
 /// content the template emitted via top-level `Html::Head`
 /// fundamentals (hoisted out of the body — see [`head_fundamental_html`]).
