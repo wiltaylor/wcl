@@ -135,7 +135,11 @@ impl Document {
                                 .map_err(|e| e.with_origin(&doc.named_source_for_block(b)))?;
                         }
                         (ast::Item::Import(_), _) => match force_import(doc, cell) {
-                            Some(Ok(li)) => walk(doc, &li.items, &li.cells, &li.file_ns, map)?,
+                            Some(Ok(li)) => {
+                                for li in li.with_eager_imports() {
+                                    walk(doc, &li.items, &li.cells, &li.file_ns, map)?;
+                                }
+                            }
                             Some(Err(e)) => return Err(e.clone()),
                             None => {}
                         },
@@ -379,10 +383,16 @@ fn match_block_label_in_items(
             // load ends the search: the block might have been in it.
             (ast::Item::Import(_), _) => match force_import(doc, cell) {
                 Some(Ok(li)) => {
-                    if let Some(found) =
-                        match_block_label_in_items(doc, &li.items, &li.cells, &li.file_ns, name)?
-                    {
-                        return Ok(Some(found));
+                    for li in li.with_eager_imports() {
+                        if let Some(found) = match_block_label_in_items(
+                            doc,
+                            &li.items,
+                            &li.cells,
+                            &li.file_ns,
+                            name,
+                        )? {
+                            return Ok(Some(found));
+                        }
                     }
                 }
                 Some(Err(e)) => return Err(e.clone()),

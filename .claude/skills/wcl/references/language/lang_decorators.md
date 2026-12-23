@@ -61,7 +61,7 @@ Structural — these are the schema language; see [`lang_schemas.md`](lang_schem
 | `@block(name, required_fields?, required_children?, max_children?)` | type | An authorable block kind. |
 | `@table(name)` | type | A pipe-table row schema. |
 | `@child(kind)` | field | Exactly one nested block of that kind (zero or one if optional). |
-| `@children(kind, min?, max?)` | field | A list of nested blocks of that kind. |
+| `@children(kind, min?, max?)` | field | A list of nested blocks of that kind. A bare interface name in place of the kind takes every block whose type `extends` it, at the document root too. |
 | `@inline(slot)` | field | Bind the field to a zero-based positional slot (a block label, or a decorator argument). |
 | `@default(value)` | field | The value the field takes when omitted; makes it optional. |
 | `@schemaless(reason?, annotations?)` | type, field | Switch validation off for this node. |

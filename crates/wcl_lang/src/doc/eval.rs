@@ -256,6 +256,10 @@ struct EvalCaller<'a, 'c> {
 }
 
 impl<'a> crate::functions::Caller for EvalCaller<'a, '_> {
+    fn document(&self) -> Option<&crate::Document> {
+        Some(self.doc)
+    }
+
     fn call_fn(&mut self, f: &FnValue, args: &[Value]) -> Result<Value, String> {
         let _profile_guard = self
             .doc

@@ -16,7 +16,7 @@ use super::Document;
 use super::cells::ItemCells;
 use super::decorators::first_positional_utf8;
 use super::views::{
-    Block, BuiltinDecorator, DeclName, DeclaresKind, TypeDecl, TypeField, UnionDecl,
+    Block, BuiltinDecorator, ChildKind, DeclName, DeclaresKind, TypeDecl, TypeField, UnionDecl,
 };
 
 impl Document {
@@ -670,19 +670,33 @@ impl<'a> DocSchemas<'a> {
     /// slots — a structurally-matched top-level block bypasses the
     /// kind check against any of these.
     pub(crate) fn union_slots(&self) -> Vec<UnionDecl<'a>> {
-        let mut out: Vec<UnionDecl<'a>> = Vec::new();
-        for s in &self.schemas {
-            for f in s.effective_fields() {
-                if let Some(u) = f
-                    .children_kind_or_union()
-                    .and_then(|k| k.as_union().copied())
-                    .or_else(|| f.child_kind_or_union().and_then(|k| k.as_union().copied()))
-                {
-                    out.push(u);
-                }
-            }
-        }
-        out
+        self.child_slots(|k| k.as_union().copied())
+    }
+
+    /// `true` if any member has a `@child(I)` / `@children(I)` slot whose
+    /// interface `kind` descends from: the root's twin of the interface
+    /// slots a block's own children fill.
+    pub(crate) fn admits_through_interface(&self, block: &Block<'_>) -> bool {
+        let slots = self.child_slots(|k| k.as_interface().copied());
+        !slots.is_empty()
+            && block.schema().is_some_and(|t| {
+                slots
+                    .iter()
+                    .any(|iface| t.is_descendant_of(&iface.full_name()))
+            })
+    }
+
+    /// What `pick` reads off each gathering slot of every member.
+    fn child_slots<T>(&self, pick: impl Fn(&ChildKind<'a>) -> Option<T>) -> Vec<T> {
+        self.schemas
+            .iter()
+            .flat_map(|s| s.effective_fields())
+            .filter_map(|f| {
+                f.children_kind_or_union()
+                    .and_then(|k| pick(&k))
+                    .or_else(|| f.child_kind_or_union().and_then(|k| pick(&k)))
+            })
+            .collect()
     }
 
     /// Names of the member schemas, joined for diagnostics.

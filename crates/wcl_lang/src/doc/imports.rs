@@ -28,7 +28,7 @@ use crate::parser::Parser;
 use crate::symbols::SymbolIndex;
 
 use super::Document;
-use super::cells::{ItemCellKind, ItemCells, LoadedImport};
+use super::cells::{ItemCellKind, ItemCells, LoadedImport, file_cells};
 use super::loader::FileLoader;
 use super::lookup::NameIndex;
 use super::types::declarations::check_lazy_import;
@@ -158,6 +158,13 @@ fn load_import_lazily(
     system: bool,
     path_span: Span,
 ) -> Result<LoadedImport, EvalError> {
+    if !system && is_import_pattern(path_str) {
+        return Err(EvalError::import_failed(
+            path_str,
+            "a path with a `*` in it can only be imported at the top level of a file".to_string(),
+            path_span,
+        ));
+    }
     let loader = doc.loader();
     let path = resolve_import_path_kind(base_dir, path_str, system)
         .map_err(|e| EvalError::import_failed(path_str, e, path_span))?;
@@ -183,11 +190,7 @@ fn load_import_lazily(
     )
     .map_err(|e| EvalError::import_rejected(path_str, e, path_span))?;
 
-    let cells = parsed_ast
-        .items
-        .iter()
-        .map(|i| ItemCells::build(i, imported_base.as_deref()))
-        .collect();
+    let cells = file_cells(&parsed_ast.items, imported_base.as_deref());
     let loaded = LoadedImport {
         path,
         source: src.into(),
@@ -204,7 +207,8 @@ fn load_import_lazily(
 }
 
 /// The cached result of `cell`'s in-block import, loading it first if
-/// no read has yet. `None` when `cell` is not an import.
+/// no read has yet. `None` when `cell` is not an import, and for a
+/// top-level one, whose files are already in the `eager_imports` of its own.
 pub(super) fn force_import<'c>(
     doc: &Document,
     cell: &'c ItemCells,
@@ -215,6 +219,7 @@ pub(super) fn force_import<'c>(
         base_dir,
         path_span,
         loaded,
+        top_level: false,
     } = &cell.kind
     else {
         return None;
@@ -337,6 +342,67 @@ pub(super) fn resolve_import_path(base_dir: Option<&Path>, path: &str) -> Result
         .map_err(|e| format!("failed to resolve '{}': {e}", joined.display()))
 }
 
+/// Whether an import path names a set of files rather than one.
+fn is_import_pattern(path: &str) -> bool {
+    path.contains('*')
+}
+
+/// Every file a top-level import names: the one path it spells, or each file
+/// a pattern such as `"./posts/*.wcl"` matches, in path order. The importing
+/// file is left out of its own pattern.
+fn resolve_import_paths(
+    base_dir: Option<&Path>,
+    imp: &ast::ImportDecl,
+    importer_file: &str,
+) -> Result<Vec<PathBuf>, String> {
+    if imp.system || !is_import_pattern(&imp.path) {
+        return resolve_import_path_kind(base_dir, &imp.path, imp.system).map(|p| vec![p]);
+    }
+    // The part before the first segment with a `*` is an ordinary folder.
+    let (folder, pattern) = match imp.path[..imp.path.find('*').unwrap_or(0)].rfind('/') {
+        Some(slash) => (&imp.path[..slash + 1], &imp.path[slash + 1..]),
+        None => ("./", imp.path.as_str()),
+    };
+    let folder = resolve_import_path(base_dir, folder)?;
+    let importer = super::loader::canonical_path(Path::new(importer_file)).ok();
+    let mut found = Vec::new();
+    find_imports(&folder, "", pattern, &mut found)
+        .map_err(|e| format!("failed to read the folder '{}': {e}", folder.display()))?;
+    found.retain(|path| Some(path) != importer.as_ref());
+    if found.is_empty() {
+        return Err(format!("no file in '{}' matches it", folder.display()));
+    }
+    found.sort();
+    Ok(found)
+}
+
+/// Collect the files below `folder` whose path from the pattern's folder
+/// matches `pattern`. A hidden file or folder is skipped, and a linked folder
+/// is not entered, so a loop of links cannot trap the walk.
+fn find_imports(
+    folder: &Path,
+    prefix: &str,
+    pattern: &str,
+    out: &mut Vec<PathBuf>,
+) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(folder)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let Some(name) = name.to_str().filter(|name| !name.starts_with('.')) else {
+            continue;
+        };
+        let rel = format!("{prefix}{name}");
+        if entry.file_type()?.is_dir() {
+            if pattern.contains('/') || pattern.contains("**") {
+                find_imports(&entry.path(), &format!("{rel}/"), pattern, out)?;
+            }
+        } else if crate::functions::glob_match(pattern, &rel) && entry.path().is_file() {
+            out.push(super::loader::canonical_path(&entry.path())?);
+        }
+    }
+    Ok(())
+}
+
 /// Extract the file-namespace declared by the first `NamespaceDecl`
 /// (if any) in an items list.
 pub(super) fn first_namespace(items: &[ast::Item]) -> Vec<String> {
@@ -368,7 +434,7 @@ pub(super) fn expand_top_level_imports(
         let ast::Item::Import(imp) = item else {
             continue;
         };
-        let path = resolve_import_path_kind(base_dir, &imp.path, imp.system).map_err(|msg| {
+        let paths = resolve_import_paths(base_dir, imp, importer_file).map_err(|msg| {
             open_error(
                 importer_source,
                 importer_file,
@@ -377,71 +443,69 @@ pub(super) fn expand_top_level_imports(
                 "cannot resolve import",
             )
         })?;
-        // A path still in `loading` is an ancestor of the current import
-        // chain — a real cycle, and an error.
-        if state.loading.contains(&path) {
-            return Err(open_error(
-                importer_source,
-                importer_file,
-                format!("import cycle detected at '{}'", path.display()),
-                imp.path_span,
-                "cycle",
-            ));
+        for path in paths {
+            // A path still in `loading` is an ancestor of the current import
+            // chain — a real cycle, and an error.
+            if state.loading.contains(&path) {
+                return Err(open_error(
+                    importer_source,
+                    importer_file,
+                    format!("import cycle detected at '{}'", path.display()),
+                    imp.path_span,
+                    "cycle",
+                ));
+            }
+            // A path already loaded elsewhere in the document — a repeated
+            // import (e.g. `import <wdoc.wcl>` in several files) or a diamond
+            // — is a no-op: the module's declarations are already spliced
+            // into the tree, so importing it again would only duplicate them.
+            if !state.seen.insert(path.clone()) {
+                continue;
+            }
+            state.loading.insert(path.clone());
+
+            let src = loader(&path).map_err(|e| {
+                open_error(
+                    importer_source,
+                    importer_file,
+                    format!("failed to read '{}': {e}", path.display()),
+                    imp.path_span,
+                    "io error",
+                )
+            })?;
+            let display = path.display().to_string();
+            let (parsed_ast, parsed_symbols) = Parser::new(&src, &display).parse_source()?;
+            let imported_base = path.parent().map(Path::to_path_buf);
+            let file_ns = first_namespace(&parsed_ast.items);
+
+            // Recursively process the imported file's own top-level imports.
+            let mut child_eager: Vec<LoadedImport> = Vec::new();
+            expand_top_level_imports(
+                &parsed_ast.items,
+                imported_base.as_deref(),
+                state,
+                &mut child_eager,
+                &display,
+                &src,
+                loader,
+            )?;
+
+            // Build cells for the imported file with its own base_dir.
+            let cells = file_cells(&parsed_ast.items, imported_base.as_deref());
+
+            out.push(LoadedImport {
+                path: path.clone(),
+                source: src.into(),
+                file_ns,
+                items: parsed_ast.items,
+                cells,
+                symbols: parsed_symbols,
+                name_index: OnceLock::new(),
+                eager_imports: child_eager,
+            });
+
+            state.loading.remove(&path);
         }
-        // A path already loaded elsewhere in the document — a repeated
-        // import (e.g. `import <wdoc.wcl>` in several files) or a diamond
-        // — is a no-op: the module's declarations are already spliced
-        // into the tree, so importing it again would only duplicate them.
-        if !state.seen.insert(path.clone()) {
-            continue;
-        }
-        state.loading.insert(path.clone());
-
-        let src = loader(&path).map_err(|e| {
-            open_error(
-                importer_source,
-                importer_file,
-                format!("failed to read '{}': {e}", path.display()),
-                imp.path_span,
-                "io error",
-            )
-        })?;
-        let display = path.display().to_string();
-        let (parsed_ast, parsed_symbols) = Parser::new(&src, &display).parse_source()?;
-        let imported_base = path.parent().map(Path::to_path_buf);
-        let file_ns = first_namespace(&parsed_ast.items);
-
-        // Recursively process the imported file's own top-level imports.
-        let mut child_eager: Vec<LoadedImport> = Vec::new();
-        expand_top_level_imports(
-            &parsed_ast.items,
-            imported_base.as_deref(),
-            state,
-            &mut child_eager,
-            &display,
-            &src,
-            loader,
-        )?;
-
-        // Build cells for the imported file with its own base_dir.
-        let cells = parsed_ast
-            .items
-            .iter()
-            .map(|i| ItemCells::build(i, imported_base.as_deref()))
-            .collect();
-
-        out.push(LoadedImport {
-            path: path.clone(),
-            source: src.into(),
-            file_ns,
-            items: parsed_ast.items,
-            cells,
-            symbols: parsed_symbols,
-            name_index: OnceLock::new(),
-            eager_imports: child_eager,
-        });
-
-        state.loading.remove(&path);
     }
     Ok(())
 }

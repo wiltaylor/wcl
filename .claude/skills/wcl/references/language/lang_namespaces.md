@@ -139,7 +139,7 @@ Two declarations of the same kind string in the **same** namespace are an error
 
 ## Imports
 
-Two forms, told apart by how the path is written.
+Three forms, told apart by how the path is written.
 
 **Disk import** — a quoted path, resolved relative to the **importing file** and then
 canonicalised. A path that does not exist fails when the document opens.
@@ -147,6 +147,15 @@ canonicalised. A path that does not exist fails when the document opens.
 ```wcl
 import "./pages/values.wcl"
 import "../shared/types.wcl"
+```
+
+**Folder import** — a quoted path with `*`, `?` or `**` imports every matching file, sorted by
+path. It skips dot-files and the importing file. No match is an error. It is legal only at the
+top level of a file, not inside a block.
+
+```wcl
+import "./posts/*.wcl"      // one folder
+import "./posts/**/*.wcl"   // and the folders below it
 ```
 
 **System import** — an angle-bracket path, served by the host program through a `Registry`

@@ -173,12 +173,9 @@ pub(crate) enum ItemCellKind {
     /// block's `table_rows` projection cache, keyed by field name.
     Table,
     /// Lazy import. Populated on first read-access of the enclosing
-    /// block, through `imports::force_import`. Top-level imports also
-    /// get this cell; they are expanded eagerly into
-    /// `Document::eager_imports` at `open_with` time, but a walk that
-    /// follows every import edge (the decorator check, the root
-    /// connection-operand index) loads them through it again. The
-    /// load's declaration check skips a file the document opened with.
+    /// block, through `imports::force_import`. A top-level import also
+    /// gets this cell, marked `top_level`: its files are in the
+    /// `eager_imports` of the file that names them, so nothing loads it.
     Import {
         /// As written in the source.
         path: String,
@@ -191,6 +188,8 @@ pub(crate) enum ItemCellKind {
         /// document had no base directory (e.g. `Document::open`),
         /// which surfaces as an `ImportFailed` on first access.
         base_dir: Option<PathBuf>,
+        /// Written at the top level of a file, not in a block.
+        top_level: bool,
         /// The loaded file, populated on first access.
         loaded: OnceLock<Result<LoadedImport, EvalError>>,
     },
@@ -281,20 +280,43 @@ pub(crate) struct LoadedImport {
     pub(crate) eager_imports: Vec<LoadedImport>,
 }
 
+impl LoadedImport {
+    /// This file, then every file it imports at its top level, transitively.
+    pub(crate) fn with_eager_imports(&self) -> Vec<&LoadedImport> {
+        let mut out = vec![self];
+        for imp in &self.eager_imports {
+            out.extend(imp.with_eager_imports());
+        }
+        out
+    }
+}
+
 /// One empty cell per decorator, index-aligned with `decs`.
 pub(crate) fn make_decorator_cells(decs: &[ast::Decorator]) -> Vec<DecoratorCell> {
     (0..decs.len()).map(|_| DecoratorCell::default()).collect()
+}
+
+/// The cache cells for a file's top-level `items`.
+pub(crate) fn file_cells(items: &[ast::Item], base_dir: Option<&Path>) -> Vec<ItemCells> {
+    items
+        .iter()
+        .map(|item| {
+            let mut cell = ItemCells::build(item, base_dir);
+            if let ItemCellKind::Import { top_level, .. } = &mut cell.kind {
+                *top_level = true;
+            }
+            cell
+        })
+        .collect()
 }
 
 impl BlockCells {
     /// Build a cache tree mirroring `items`. `base_dir` is where relative
     /// imports inside them will resolve from.
     pub(crate) fn build(items: &[ast::Item], base_dir: Option<&Path>) -> Self {
-        let cells = items
-            .iter()
-            .map(|item| ItemCells::build(item, base_dir))
-            .collect();
-        Self { items: cells }
+        Self {
+            items: file_cells(items, base_dir),
+        }
     }
 }
 
@@ -444,6 +466,7 @@ impl ItemCells {
                     path_span: imp.path_span,
                     system: imp.system,
                     base_dir: base_dir.map(Path::to_path_buf),
+                    top_level: false,
                     loaded: OnceLock::new(),
                 },
             },

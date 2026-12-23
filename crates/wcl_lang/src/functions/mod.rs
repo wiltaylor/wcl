@@ -25,6 +25,7 @@ mod diagnostics;
 mod list;
 mod math;
 mod paths;
+pub(crate) use paths::glob_match;
 mod record;
 mod reflect;
 mod string;

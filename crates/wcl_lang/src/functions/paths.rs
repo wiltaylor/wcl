@@ -207,7 +207,7 @@ fn parse_class(chars: &[char], open: usize) -> Option<(Tok, usize)> {
 // ─── Matching a concrete path ────────────────────────────────────────
 
 /// Whether `path` matches the glob `pattern`.
-fn glob_match(pattern: &str, path: &str) -> bool {
+pub(crate) fn glob_match(pattern: &str, path: &str) -> bool {
     let pat = parse_glob(pattern);
     let segs: Vec<Vec<char>> = segments(path).iter().map(|s| s.chars().collect()).collect();
     segs_match(&pat, &segs)

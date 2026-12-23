@@ -195,6 +195,21 @@ wcl::parse
 CONSOLE
   }
 
+  h3 "Importing a folder"
+
+  p "A quoted path may be a pattern. It then names every file that matches, so a folder of similar files needs one line and not one line per file:"
+
+  code wcl {
+    source = <<'WCL'
+import "./posts/*.wcl"      # every .wcl file in posts/
+import "./posts/**/*.wcl"   # the same, and in the folders below it
+WCL
+  }
+
+  p "In a pattern, `*` and `?` match inside one name and `**` matches any number of folders. WCL loads the files in the order of their paths, so the order is the same on every machine. It skips a file or a folder whose name starts with a dot. It also leaves out the file that holds the import, so `import \"./*.wcl\"` does not import itself."
+
+  p "A pattern that matches no file is an error, because the usual cause is a wrong folder name. A pattern is legal only at the top level of a file. An import inside a block names one file."
+
   h3 "Importer-relative resolution"
 
   p "That failure is the rule worth stating on its own, because it is the one that surprises people. **Every path resolves from the file it is written in.** The library in the worked example writes `import \"./base.wcl\"`, and it works, because `base.wcl` sits beside `net.wcl`. Write the same line in `platform.wcl` one level up and it fails, exactly as above. The root's `./` is the root's folder."

@@ -395,9 +395,8 @@ impl Document {
 
         // Applicability and cardinality share one grammar-shaped walk so
         // every decorator-bearing position is covered by the same rules.
-        // Follow each authored import edge from the root exactly once. This
-        // reaches eager and lazy block imports without re-walking eager
-        // sources already exposed by `all_sources()`.
+        // Each imported file is walked once, a lazy block import when the
+        // walk reaches it.
         let mut decorated_imports = HashSet::new();
         let root_source = self.root_named_source();
         self.validate_decorators_in_items(
@@ -408,6 +407,9 @@ impl Document {
             &root_source,
             &mut out,
         );
+        for imported in &self.eager_imports {
+            self.validate_decorators_in_loaded_import(imported, &mut decorated_imports, &mut out);
+        }
         for (declaration, cells) in self.synthetic_types.iter().zip(&self.synthetic_type_cells) {
             let mut errors = Vec::new();
             self.validate_decorator_group(
@@ -642,7 +644,7 @@ impl Document {
         }
         if !schemas.is_empty() {
             let allowed = schemas.allowed_child_kinds();
-            if !allowed.iter().any(|k| k == b.kind()) {
+            if !allowed.iter().any(|k| k == b.kind()) && !schemas.admits_through_interface(b) {
                 EvalError::push_schema_violation(
                     out,
                     Kind::DisallowedChild,

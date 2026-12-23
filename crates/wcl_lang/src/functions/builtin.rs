@@ -76,6 +76,14 @@ pub(crate) type BuiltinHofBody =
 /// to `map`, `filter`, `fold`, …) without needing to know anything about
 /// the evaluator internals.
 pub trait Caller {
+    /// The document being evaluated, for a host builtin that reads its
+    /// blocks. Defaults to `None` so hosts that don't wire it up aren't
+    /// forced to. A builtin that evaluates a block which reaches the same
+    /// call again gets the evaluator's cycle error, like any other loop.
+    fn document(&self) -> Option<&crate::Document> {
+        None
+    }
+
     /// Invoke a function value with the supplied arguments. Returns the
     /// callee's result, or a string describing the failure (arity mismatch,
     /// runtime evaluation error, recursion-depth exceeded, …) which is

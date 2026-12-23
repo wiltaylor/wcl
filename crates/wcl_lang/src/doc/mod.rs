@@ -442,7 +442,11 @@ impl Document {
                         DataRef::from_block_list(blocks)
                     });
                 }
-                ChildKind::Interface(_) => return None,
+                ChildKind::Interface(iface) => {
+                    return Some(DataRef::from_block_list(
+                        self.blocks_implementing(&iface.full_name()).collect(),
+                    ));
+                }
             }
         }
 
@@ -474,11 +478,24 @@ impl Document {
                         .find(|b| b.kind() == kind)
                         .map(DataRef::from_block);
                 }
-                ChildKind::Interface(_) => return None,
+                ChildKind::Interface(iface) => {
+                    return self
+                        .blocks_implementing(&iface.full_name())
+                        .next()
+                        .map(DataRef::from_block);
+                }
             }
         }
 
         None
+    }
+
+    /// The top-level blocks whose type descends from `interface`.
+    fn blocks_implementing<'d>(&'d self, interface: &str) -> impl Iterator<Item = Block<'d>> {
+        self.blocks().filter(move |b| {
+            b.schema()
+                .is_some_and(|schema| schema.is_descendant_of(interface))
+        })
     }
 
     /// Resolve a bare name against the document root — the last step

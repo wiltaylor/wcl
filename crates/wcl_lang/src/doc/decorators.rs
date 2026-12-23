@@ -221,9 +221,7 @@ impl Document {
                 ),
                 ast::Item::Import(_) => match force_import(self, cell) {
                     Some(Ok(loaded)) => {
-                        if seen_imports.insert(loaded.path.clone()) {
-                            self.validate_decorators_in_loaded_import(loaded, seen_imports, out);
-                        }
+                        self.validate_decorators_in_loaded_import(loaded, seen_imports, out);
                     }
                     // An import that fails to load is this walk's to report:
                     // it is how `schema_diagnostics` covers in-block imports.
@@ -242,23 +240,28 @@ impl Document {
         }
     }
 
-    /// Run decorator validation over an eagerly-loaded import, so a
-    /// violation in an imported file is reported against that file.
-    fn validate_decorators_in_loaded_import(
+    /// Run decorator validation over an imported file and the files it
+    /// imports, each once, so a violation in one is reported against it.
+    pub(super) fn validate_decorators_in_loaded_import(
         &self,
         loaded: &LoadedImport,
         seen_imports: &mut HashSet<PathBuf>,
         out: &mut CollectedSchemaErrors,
     ) {
-        let source = NamedSource::new(loaded.path.display().to_string(), loaded.source.clone());
-        self.validate_decorators_in_items(
-            &loaded.items,
-            &loaded.cells,
-            &loaded.file_ns,
-            seen_imports,
-            &source,
-            out,
-        );
+        for loaded in loaded.with_eager_imports() {
+            if !seen_imports.insert(loaded.path.clone()) {
+                continue;
+            }
+            let source = NamedSource::new(loaded.path.display().to_string(), loaded.source.clone());
+            self.validate_decorators_in_items(
+                &loaded.items,
+                &loaded.cells,
+                &loaded.file_ns,
+                seen_imports,
+                &source,
+                out,
+            );
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
