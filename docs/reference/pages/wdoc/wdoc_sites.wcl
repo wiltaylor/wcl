@@ -41,11 +41,11 @@ site handbook {
   theme            = :nord
   theme_toggle     = true
 
-  toc {
-    chapter "Welcome" { page = index }
-    chapter "Operations" {
-      chapter "Deploying"    { page = deploying }
-      chapter "Rolling back" { page = rolling_back }
+  nav {
+    item "Welcome" { page = index }
+    item "Operations" {
+      item "Deploying"    { page = deploying }
+      item "Rolling back" { page = rolling_back }
     }
   }
 }
@@ -183,11 +183,11 @@ CONSOLE
     rows:
       | "The name"                  | "Where it is written"                | "What it drives" |
       | "The route"                 | "the page's label"                   | "The filename and every `[…](page)` link" |
-      | "`title`"                   | "the page's `title` field"           | "The browser tab. `<title>` is `<page title> — <site title>`. The build drops the suffix when the site sets no title, or sets the same one" |
-      | "The first `h1`"            | "the page body"                      | "The label the built-in navigation shows for the page when no `toc` names it, and the page's name in a list of pages when it has no `title`" |
+      | "`title`"                   | "the page's `title` field"           | "The browser tab, and the name of the page in the navigation and in lists of pages. `<title>` is `<page title> — <site title>`. The build drops the suffix when the site sets no title, or sets the same one" |
+      | "The first `h1`"            | "the page body"                      | "The heading on the page. It also names the page in the navigation and in lists of pages when the page has no `title`" |
   }
 
-  p "Run the difference. Give a page `title = \"Deploy (tab)\"` and `h1 \"Deploying a release\"`, in a `book` site with no `toc`: the browser tab reads `Deploy (tab) — Handbook`, and the sidebar entry reads `Deploying a release`. Add a `toc`, and the sidebar reads neither. It reads the `chapter` label, a fourth piece of text under the site's control rather than the page's. That is the point of a `toc`: the book decides how it lists its own chapters."
+  p "Run the difference. Give a page `title = \"Deploy (tab)\"` and `h1 \"Deploying a release\"`, in a `book` site with no `nav`. The browser tab reads `Deploy (tab) — Handbook`, the sidebar entry reads `Deploy (tab)`, and the page itself starts with `Deploying a release`. Add a `nav`, and the sidebar reads the label of the item, a fourth piece of text under the site's control. An item with no label shows the title again."
 
   h3 "Page kinds of your own"
 
@@ -290,8 +290,7 @@ WCL
       | "`icon`"             | "A favicon path, resolved relative to the document and copied into the output." | "This chapter" |
       | "`assets`"           | "Folders copied verbatim into the site's output."                     | "[The assets folder](#the-assets-folder)" |
       | "`stylesheets` / `scripts` / `fonts`" | "Extra `<head>` links, emitted verbatim."           | "[Websites](wdoc_websites)" |
-      | "`toc` / `menu`"     | "The navigation tree."                                                | "[Navigation](#navigation)" |
-      | "`sidebar_footer` / `deck`" | "Pinned buttons and a slide grid."                            | "[Templates and layouts](wdoc_templates), [Presentations](wdoc_presentations)" |
+      | "`nav`"              | "A navigation tree: contents, menu or slides."                       | "[Navigation](#navigation)" |
   }
 
   p "That is the shape of the block, not the whole of it. A `summary` line describes the site to a parent document that lists it, and a `ui_theme` / `ui_accent` / `ui_mode` trio themes the mocked application inside a wireframe separately from the document around it. See [Wireframes](wdoc_wireframe)."
@@ -334,7 +333,7 @@ site marketing {
   assets           = ["brand"]
   stylesheets      = ["brand/extra.css"]
 
-  menu {
+  nav {
     item "Home"    { page = home }
     item "Product" { page = product }
     item "Docs"    { href = "handbook/" }
@@ -349,10 +348,10 @@ site handbook {
   title            = "Acme handbook"
   theme            = :nord
 
-  toc {
-    chapter "Welcome" { page = index }
-    chapter "Operations" {
-      chapter "Deploying" { page = deploying }
+  nav {
+    item "Welcome" { page = index }
+    item "Operations" {
+      item "Deploying" { page = deploying }
     }
   }
 }
@@ -425,82 +424,76 @@ CONSOLE
 
   h2 "Navigation"
 
-  p "A site holds its navigation tree, not its pages. Two blocks describe a navigation tree, and they are not alternatives to each other: they belong to different templates."
-
-  h3 "toc and chapter"
-
-  p "A `toc` is a book's table of contents: the sidebar the `:book` template draws, and the reading order that gives every page its previous and next links. It holds `chapter` entries, nested to any depth."
+  p "A `nav` block in the site holds its navigation. It is a tree of `item`s. Every built-in template reads the same tree, and each one draws it in its own way: a `book` makes it the table of contents, a `webpage` or a `website` makes it the menu, and a `presentation` makes it the slides."
 
   code wcl {
     source = <<'WCL'
-toc {
-  chapter "Welcome" { page = index }
-  chapter "Operations" {
-    chapter "Deploying"    { page = deploying }
-    chapter "Rolling back" { page = rolling_back }
+nav {
+  item "Welcome" { page = index }
+  item "Operations" {
+    item "Deploying"    { page = deploying }
+    item "Rolling back" { page = rolling_back }
   }
+  item "Source" { href = "https://example.com/acme" }
 }
 WCL
   }
 
-  p "A `chapter`'s label is the text in the sidebar, and `page = <name>` links it to a page of this site. Both parts are optional in the useful direction: **a `chapter` with no `page` is a grouping heading**. `\"Operations\"` above is a heading with no page behind it. It is a place in the tree, not a route, and clicking it opens its children rather than navigating."
+  p "The label is the text that the reader sees. The fields say where the item leads:"
 
-  p "That is the one thing a flat page list cannot express, and it is why a book with more than a handful of pages wants a `toc`. It also lets the book order and name its chapters independently of the pages themselves: source order stops mattering, and the sidebar reads the `chapter` label rather than the page's `h1`."
+  table {
+    rows:
+      | "Field"   | "Does" |
+      | "`page`"  | "Links to a page of this site. The build checks the name. Without a label, the item shows the title of the page" |
+      | "`href`"  | "Links to any other URL, and the build does not check it. `page` wins if you write both" |
+      | "`icon`"  | "Names an icon, such as `lucide.book`, to draw beside the label" |
+      | "`pages`" | "Adds one nested item for each page in the list, under the title of the page" |
+  }
 
-  p "A `chapter` naming a page that this site does not have is a build error. Point the handbook's first chapter at `home`, a page of the _other_ site in the document above, and the build stops:"
+  p "**An item with no `page` and no `href` is a grouping heading.** `Operations` above is a place in the tree and not a route. In a book it opens its children, and in a navbar it is a dropdown."
+
+  p "Often the title of the page is the label you want. Then `pages` is the short form, on the `nav` or on an item. These two trees are the same when the titles match:"
+
+  code wcl {
+    source = <<'WCL'
+nav {
+  pages = [index]
+  item "Operations" { pages = [deploying, rolling_back] }
+}
+WCL
+  }
+
+  p "For a list that comes from data, put a `wdoc_repeater` in the `nav` or in an item. See [Data views](wdoc_data_views#a-repeater-is-the-one-iteration-concept)."
+
+  p "An item that names a page this site does not have is a build error. Point the handbook's first item at `home`, a page of the _other_ site in the document above, and the build stops:"
 
   code console {
     source = <<'CONSOLE'
 $ wcl wdoc build main.wcl --out _acme
-toc chapter links to unknown page "home"
+nav "main" links to unknown page "home"
 CONSOLE
   }
 
-  h3 "menu and item"
+  h3 "A site with no nav"
 
-  p "A `menu` is a website navbar: the top strip the `:webpage` template draws. It holds `item` entries, and an item nests into a dropdown."
+  p "A site with no `nav` gets one item for each page, in source order, under the title of the page. That is good enough for a small site. Write the `nav` when source order is no longer the reading order, when a heading must group pages, or when an item must point outside the site. An empty `nav {}` turns the navigation off."
+
+  h3 "More than one nav"
+
+  p "The name `main` in the error above is the name of a `nav` with no label. A site may have more navs, each with a name. The `book` template draws `nav footer` as a row of pinned buttons below the sidebar, and [your own template](wdoc_templates#navigation-in-a-template) can ask for any name:"
 
   code wcl {
     source = <<'WCL'
-menu {
-  item "Home"    { page = home }
-  item "Product" { page = product }
-  item "Docs"    { href = "handbook/" }
-  item "More" {
-    item "Source" { href = "https://example.com/acme" }
-  }
+nav footer {
+  item "Source" { href = "https://example.com/acme"  icon = "lucide.code" }
 }
 WCL
   }
 
-  p "An item's label is its text. It links one of two ways, and they are not equivalent:"
-
-  list {
-    li "`page = <name>` names a page of this site. The build **checks** it and renders it as `<name>.html`. An unknown name fails the build."
-    li "`href = \"…\"` is a raw URL, emitted verbatim and checked by nobody. Use it for an external site, or for a sub-site directory such as `\"handbook/\"`."
-    li "`page` wins if you write both."
-    li "An item with children and neither `page` nor `href` is a plain dropdown label. An item with none of the three is plain text."
-  }
-
-  h3 "Which navigation block to write"
-
-  p "The two blocks look alike and are not interchangeable. This is the comparison:"
-
-  table {
-    rows:
-      | "Block"      | "Read by"                 | "Shape"                          | "Page links checked" | "External links" | "If absent" |
-      | "`toc`"      | "the `:book` template"    | "A tree. A page-less `chapter` is a grouping heading" | "Yes"  | "No. A `chapter` links a page or nothing" | "The sidebar falls back to a flat list of every page in the site, labelled by each page's first `h1`" |
-      | "`menu`"     | "the `:webpage` template" | "A tree. Nested `item`s are dropdowns"                | "Yes, for `page`" | "Yes, via `href`" | "The navbar falls back to a flat list of every page in the site" |
-  }
-
-  p "Neither is required, and the fallback is genuinely usable for a small site. Reach for the explicit block when source order stops being the reading order, when a heading has to group pages without having a page of its own, or when navigation has to point somewhere the document does not own."
-
-  callout "Both blocks live in the site, and describe only that site" {
+  callout "A nav describes only its own site" {
     kind = :note
-    body  = "A `toc` and a `menu` are children of a `site` block, so a multi-site document writes one of each per site and each names only its own pages. A `chapter` or an `item` naming a page that belongs to another site fails, even though the page exists in the document. From this site's point of view it is not there. Cross-site navigation is a link, either `site:page` in prose or an `href` in a menu item."
+    body  = "A `nav` is a child of a `site` block, so a document with several sites writes one for each. An item that names a page of another site fails, even though the page exists in the document. To cross into another site, write a link `site:page` in prose, or an `href` in an item."
   }
-
-  p "Two more site-level navigation blocks exist, and belong to their own chapters: `sidebar_footer` pins launcher buttons under the `book` sidebar ([Templates and layouts](wdoc_templates)), and `deck` arranges pages into a slide grid ([Presentations](wdoc_presentations))."
 
   h2 "The output tree"
 
@@ -570,7 +563,7 @@ WCL
 
   p "The build creates `--out` if it is missing and never clears it. A build writes the files it produced and leaves everything else alone."
 
-  p "That is deliberate. The output directory may hold things the build did not make, and destroying a directory a user named on the command line is not a thing a build tool should do. It has one consequence you have to hold in your head. Go back to the first example. Rename `rolling_back` to `rollback` in the page, in the `toc` entry and in the link that points at it, then rebuild into the same `_site`:"
+  p "That is deliberate. The output directory may hold things the build did not make, and destroying a directory a user named on the command line is not a thing a build tool should do. It has one consequence you have to hold in your head. Go back to the first example. Rename `rolling_back` to `rollback` in the page, in the `nav` item and in the link that points at it, then rebuild into the same `_site`:"
 
   code console {
     source = <<'CONSOLE'

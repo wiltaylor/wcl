@@ -6,7 +6,6 @@ use std::collections::HashSet;
 use wcl_lang::{Block, Document, Value};
 
 use super::check::BuildError;
-use crate::html::{DeckSectionNode, FooterButtonNode, MenuNode, TocNode};
 use crate::pages::is_page;
 use crate::render::{
     MAX_LOWER_DEPTH, expand_repeater_children, field_bool, field_id, field_symbol_list_opt,
@@ -248,79 +247,6 @@ pub(crate) fn site_start_page(spec: &SiteSpec<'_>) -> Result<Option<String>, Bui
         }
     }
     Ok(start)
-}
-
-/// Return the first `toc` chapter `page` reference that isn't a known
-/// page name, walking the tree depth-first. `None` if every link
-/// resolves (or no chapter links a page).
-pub(super) fn toc_missing_page<'a>(
-    nodes: &'a [TocNode],
-    known: &HashSet<String>,
-) -> Option<&'a str> {
-    for n in nodes {
-        if let Some(page) = &n.page
-            && !known.contains(page)
-        {
-            return Some(page);
-        }
-        if let Some(missing) = toc_missing_page(&n.children, known) {
-            return Some(missing);
-        }
-    }
-    None
-}
-
-/// Return the first `menu` item `page` reference that isn't a known page
-/// name, walking the tree depth-first. External `href`s are not checked.
-/// `None` if every page link resolves (or no item links a page).
-pub(super) fn menu_missing_page<'a>(
-    nodes: &'a [MenuNode],
-    known: &HashSet<String>,
-) -> Option<&'a str> {
-    for n in nodes {
-        if let Some(page) = &n.page
-            && !known.contains(page)
-        {
-            return Some(page);
-        }
-        if let Some(missing) = menu_missing_page(&n.children, known) {
-            return Some(missing);
-        }
-    }
-    None
-}
-
-/// Return the first `sidebar_footer` button `page` reference that isn't a
-/// known page name, in source order. External `href`s are not checked.
-/// `None` if every page link resolves (or no button links a page).
-pub(super) fn footer_missing_page<'a>(
-    nodes: &'a [FooterButtonNode],
-    known: &HashSet<String>,
-) -> Option<&'a str> {
-    for n in nodes {
-        if let Some(page) = &n.page
-            && !known.contains(page)
-        {
-            return Some(page);
-        }
-    }
-    None
-}
-
-/// Return the first deck `slide` page reference that isn't a known page
-/// name, in source order. `None` if every slide resolves.
-pub(super) fn deck_missing_slide<'a>(
-    nodes: &'a [DeckSectionNode],
-    known: &HashSet<String>,
-) -> Option<&'a str> {
-    for n in nodes {
-        for s in &n.slides {
-            if !known.contains(s) {
-                return Some(s);
-            }
-        }
-    }
-    None
 }
 
 /// Walk a page's block tree collecting `id` values. Returns the first

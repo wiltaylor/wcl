@@ -38,7 +38,7 @@ iconset ui {
 site demo {
   title            = "Icon lab"
   default_template = :book
-  toc { chapter "Icons" { page = lab } }
+  nav { item "Icons" { page = lab } }
 }
 
 page lab {
@@ -236,7 +236,7 @@ import <wdoc.wcl>
 iconset lucide { pack = "bootstrap" }
 
 site demo { title = "s"  default_template = :book
-  toc { chapter "L" { page = lab } }
+  nav { item "L" { page = lab } }
 }
 
 page lab {
@@ -256,7 +256,7 @@ WCL
 
   callout "Renaming a built-in set moves the furniture" {
     kind = :warning
-    body  = "Callout glyphs (`lucide.info`, `lucide.lightbulb`, `lucide.triangle-alert`, `lucide.circle-x`, `lucide.circle-check`) and `sidebar_footer` button icons are named by the stdlib, not by you. Declaring your own `iconset lucide` re-points every one of them at whatever pack you gave it, and they change silently wherever the new pack happens to have a matching name. To restyle a pack without moving it, declare a set under a **new** name and use that name."
+    body  = "Callout glyphs (`lucide.info`, `lucide.lightbulb`, `lucide.triangle-alert`, `lucide.circle-x`, `lucide.circle-check`) and `nav footer` icons are named by the stdlib, not by you. Declaring your own `iconset lucide` re-points every one of them at whatever pack you gave it, and they change silently wherever the new pack happens to have a matching name. To restyle a pack without moving it, declare a set under a **new** name and use that name."
   }
 
   h2 "The placeable icon block"
@@ -426,7 +426,7 @@ TEXT
 
   h3 "One registry, every caller"
 
-  p "There is exactly one icon registry per build. The renderer threads it through as `patterns.icons()`, and every caller that can name an icon asks the same object: the inline pattern engine, the diagram shape renderer, the badge renderer, a callout's default glyph, a `sidebar_footer` button's `icon`, and the `icon(name, class)` constructor available to your own blocks. One consequence matters in practice: the sprite is complete because everything records its usage in the same place, so a glyph that only a callout asked for is still in the file."
+  p "There is exactly one icon registry per build. The renderer threads it through as `patterns.icons()`, and every caller that can name an icon asks the same object: the inline pattern engine, the diagram shape renderer, the badge renderer, a callout's default glyph, a nav item's `icon`, and the `icon(name, class)` constructor available to your own blocks. One consequence matters in practice: the sprite is complete because everything records its usage in the same place, so a glyph that only a callout asked for is still in the file."
 
   h2 "Icons across the three output targets"
 

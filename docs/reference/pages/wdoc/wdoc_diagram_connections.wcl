@@ -30,7 +30,7 @@ import <wdoc.wcl>
 
 site pipeline {
   title = "Pipeline"
-  toc { chapter "Pipeline" { page = pipeline } }
+  nav { item "Pipeline" { page = pipeline } }
 }
 
 page pipeline {

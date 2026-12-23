@@ -899,9 +899,9 @@ mod tests {
                  site docs {\n  \
                    default_template = :book\n  \
                    title = \"Docs\"\n  \
-                   toc {\n    \
-                     chapter \"A\" { page = \"a\" }\n    \
-                     chapter \"B\" { page = \"b\" }\n  \
+                   nav {\n    \
+                     item \"A\" { page = \"a\" }\n    \
+                     item \"B\" { page = \"b\" }\n  \
                    }\n\
                  }\n\
                  import \"./a.wcl\"\n\

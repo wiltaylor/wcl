@@ -33,7 +33,7 @@ import <wdoc.wcl>
 site probe {
   title = "Demo probe"
   theme = :nord
-  toc { chapter "Probe" { page = p1 } }
+  nav { item "Probe" { page = p1 } }
 }
 
 page p1 {

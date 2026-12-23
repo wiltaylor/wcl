@@ -301,9 +301,10 @@ pub fn pdf(
                 .as_ref()
                 .and_then(|b| crate::render::field_symbol(b, "default_template"));
             patterns.set_site_context(spec.name.clone(), default_template);
-            // One physical page per page block, ordered by the site TOC (start page
-            // first, then TOC chapters, then any remaining pages in source order).
-            let ordered = order_site_pages(spec);
+            // One physical page per page block, ordered by the main nav (start page
+            // first, then the nav's pages, then any remaining pages in source order).
+            let navs = crate::nav::SiteNavs::read(spec).map_err(PdfError::BadDoc)?;
+            let ordered = order_site_pages(spec, navs.main());
             let sections: Vec<Vec<ir::BlockNode>> = ordered
                 .iter()
                 .map(|p| collect::collect_page(&doc, p, &patterns, base_dir.as_deref()))
@@ -322,14 +323,13 @@ pub fn pdf(
             // cover page (the cover is a physical page but not in the laid pages).
             let offset = usize::from(explicit_title.is_some());
 
-            // The site's table of contents (the book sidebar's data). When present,
-            // the PDF gets a printed "Contents" page at the front and a reader
-            // outline; absent, the output is unchanged.
-            let toc_nodes = spec
-                .block
-                .as_ref()
-                .map(crate::html::read_toc)
-                .unwrap_or_default();
+            // The site's main nav. When the site declares one, the PDF gets a
+            // printed "Contents" page at the front and a reader outline.
+            let toc_nodes = if navs.declares_main && navs.main().iter().any(reaches_page) {
+                navs.main()
+            } else {
+                &[]
+            };
 
             let (laid, dests, outline) = if toc_nodes.is_empty() {
                 let (laid, section_starts) = layout::layout(&sections, &mut book, &embedder, &geom);
@@ -354,7 +354,7 @@ pub fn pdf(
 
                 // Flatten the toc into (depth, title, page) in source order.
                 let mut flat: Vec<(u8, String, Option<String>)> = Vec::new();
-                flatten_toc_entries(&toc_nodes, 0, &mut flat);
+                flatten_toc_entries(toc_nodes, 0, &mut flat);
 
                 // The printed numbers depend on the contents page count `T`, which
                 // depends only on the entry count (each entry is one fixed-slot
@@ -380,7 +380,7 @@ pub fn pdf(
                 for (name, &start) in &content_index {
                     dests.insert(name.clone(), start + t + offset);
                 }
-                let outline = build_outline_tree(&toc_nodes, &dests);
+                let outline = build_outline_tree(toc_nodes, &dests);
 
                 let mut laid = toc_pages;
                 laid.extend(content_pages);
@@ -434,9 +434,12 @@ pub fn pdf(
 }
 
 /// Order a site's pages for a continuous PDF: the `start` page first, then
-/// pages named by the site's `toc` (depth-first), then any remaining pages in
+/// pages named by the site's main nav (depth-first), then any remaining pages in
 /// source order.
-fn order_site_pages<'a>(spec: &'a crate::build::SiteSpec<'a>) -> Vec<&'a Block<'a>> {
+fn order_site_pages<'a>(
+    spec: &'a crate::build::SiteSpec<'a>,
+    nav: &[crate::nav::NavNode],
+) -> Vec<&'a Block<'a>> {
     let mut ordered: Vec<&Block> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
     let push = |p: &'a Block<'a>, seen: &mut HashSet<String>, ordered: &mut Vec<&'a Block<'a>>| {
@@ -456,18 +459,16 @@ fn order_site_pages<'a>(spec: &'a crate::build::SiteSpec<'a>) -> Vec<&'a Block<'
     {
         push(start, &mut seen, &mut ordered);
     }
-    if let Some(site) = &spec.block {
-        let mut toc_names = Vec::new();
-        flatten_toc(&crate::html::read_toc(site), &mut toc_names);
-        for name in toc_names {
-            if !seen.contains(&name)
-                && let Some(p) = spec
-                    .pages
-                    .iter()
-                    .find(|p| page_label(p).as_deref() == Some(&name))
-            {
-                push(p, &mut seen, &mut ordered);
-            }
+    let mut nav_names = Vec::new();
+    flatten_nav(nav, &mut nav_names);
+    for name in nav_names {
+        if !seen.contains(&name)
+            && let Some(p) = spec
+                .pages
+                .iter()
+                .find(|p| page_label(p).as_deref() == Some(&name))
+        {
+            push(p, &mut seen, &mut ordered);
         }
     }
     for p in &spec.pages {
@@ -476,25 +477,31 @@ fn order_site_pages<'a>(spec: &'a crate::build::SiteSpec<'a>) -> Vec<&'a Block<'
     ordered
 }
 
-/// Flatten a TOC tree into page names, depth-first in source order.
-fn flatten_toc(nodes: &[crate::html::TocNode], out: &mut Vec<String>) {
+/// Flatten a nav tree into page names, depth-first in source order.
+fn flatten_nav(nodes: &[crate::nav::NavNode], out: &mut Vec<String>) {
     for node in nodes {
         if let Some(page) = &node.page {
             out.push(page.clone());
         }
-        flatten_toc(&node.children, out);
+        flatten_nav(&node.children, out);
     }
 }
 
-/// Flatten the toc into `(depth, title, page)` rows, depth-first in source
-/// order, for the printed contents page.
+/// Whether `node` or an entry below it links to a page of the site.
+fn reaches_page(node: &crate::nav::NavNode) -> bool {
+    node.page.is_some() || node.children.iter().any(reaches_page)
+}
+
+/// Flatten the nav into `(depth, title, page)` rows, depth-first in source
+/// order, for the printed contents page. An entry that only links outside the
+/// site has no place in it.
 fn flatten_toc_entries(
-    nodes: &[crate::html::TocNode],
+    nodes: &[crate::nav::NavNode],
     depth: u8,
     out: &mut Vec<(u8, String, Option<String>)>,
 ) {
-    for node in nodes {
-        out.push((depth, node.title.clone(), node.page.clone()));
+    for node in nodes.iter().filter(|node| reaches_page(node)) {
+        out.push((depth, node.label.clone(), node.page.clone()));
         flatten_toc_entries(&node.children, depth + 1, out);
     }
 }
@@ -543,7 +550,7 @@ fn build_toc_section(
 /// Build the PDF outline (reader bookmarks) from the toc, resolving each node's
 /// destination through `dests`. Top-level (and any parent) nodes open expanded.
 fn build_outline_tree(
-    nodes: &[crate::html::TocNode],
+    nodes: &[crate::nav::NavNode],
     dests: &HashMap<String, usize>,
 ) -> krilla::outline::Outline {
     let mut outline = krilla::outline::Outline::new();
@@ -559,7 +566,7 @@ fn build_outline_tree(
 /// grouping heading with no page — its first descendant page; a node whose whole
 /// subtree resolves to no page is dropped (krilla requires a destination).
 fn build_outline_node(
-    node: &crate::html::TocNode,
+    node: &crate::nav::NavNode,
     dests: &HashMap<String, usize>,
 ) -> Option<krilla::outline::OutlineNode> {
     use krilla::destination::XyzDestination;
@@ -568,7 +575,7 @@ fn build_outline_node(
 
     let page_idx = first_dest(node, dests)?;
     let mut on = OutlineNode::new(
-        node.title.clone(),
+        node.label.clone(),
         XyzDestination::new(page_idx, Point::from_xy(0.0, 0.0)),
     );
     let mut any_child = false;
@@ -583,7 +590,7 @@ fn build_outline_node(
 
 /// The first resolvable destination at or below `node` (self first, then
 /// children depth-first).
-fn first_dest(node: &crate::html::TocNode, dests: &HashMap<String, usize>) -> Option<usize> {
+fn first_dest(node: &crate::nav::NavNode, dests: &HashMap<String, usize>) -> Option<usize> {
     if let Some(p) = &node.page
         && let Some(&i) = dests.get(p)
     {

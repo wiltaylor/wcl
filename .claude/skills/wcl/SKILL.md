@@ -49,7 +49,7 @@ document through `wcl check`, `wcl get` and `wcl wdoc build`.
 - [`lang_expressions.md`](references/language/lang_expressions.md) — member access, indexing, calls, operator precedence, bitwise operators and shifts, numeric promotion, exact number comparison and NaN, the `??` operator.
 - [`lang_control_flow.md`](references/language/lang_control_flow.md) — `if` / `else`, `match`, `if let`, block expressions, `let` bindings, `try` / `catch`.
 - [`lang_functions.md`](references/language/lang_functions.md) — function literals, `fn` items, optional (`T?`) parameters and returns, what a call checks against its signature, function types, higher-order functions, closures and capture.
-- [`lang_namespaces.md`](references/language/lang_namespaces.md) — `namespace` and `use`, qualified kind names, disk and system imports, how they resolve.
+- [`lang_namespaces.md`](references/language/lang_namespaces.md) — `namespace` and `use`, qualified kind names, disk, folder and system imports, how they resolve.
 - [`lang_schemas.md`](references/language/lang_schemas.md) — the schema decorators that declare a document shape, and how document schemas compose per namespace.
 - [`lang_decorators.md`](references/language/lang_decorators.md) — what a decorator is, the authored and host-declared vocabularies, `@declares_kind`, reading decorators back.
 - [`lang_connections.md`](references/language/lang_connections.md) — `connection` declarations, connection statements, `@connections`, reference integrity.
@@ -62,10 +62,10 @@ document through `wcl check`, `wcl get` and `wcl wdoc build`.
 
 Documents and presentation:
 
-- [`wdoc_sites.md`](references/wdoc/wdoc_sites.md) — the entry document, the `site` block, `page` blocks, `toc` and `menu`, the output tree.
+- [`wdoc_sites.md`](references/wdoc/wdoc_sites.md) — the entry document, the `site` block, `page` blocks, page kinds of your own, the `nav` block, the output tree.
 - [`wdoc_templates.md`](references/wdoc/wdoc_templates.md) — the three template kinds, the template context, the template parts, writing HTML with `html { … }`, the `el` constructor family.
 - [`wdoc_websites.md`](references/wdoc/wdoc_websites.md) — the website template, named slots and the slot contract, head assets, the assets folder.
-- [`wdoc_presentations.md`](references/wdoc/wdoc_presentations.md) — `deck`, `section`, `slide`, `fragment` and `notes`, and how a deck builds on each target.
+- [`wdoc_presentations.md`](references/wdoc/wdoc_presentations.md) — a `nav` as a slide grid, `fragment` and `notes`, and how a deck builds on each target.
 - [`wdoc_styling.md`](references/wdoc/wdoc_styling.md) — `theme`, `palette` and `metrics`, theme inheritance with `extends`, the built-in themes, typography, the `stylesheet` block and its typed `css { … }`, the older rule blocks, scoped palettes.
 - [`wdoc_visibility.md`](references/wdoc/wdoc_visibility.md) — `@only` and `@except`, the sites, templates and backends axes, and waiving a native block on an uncovered target.
 - [`wdoc_outputs.md`](references/wdoc/wdoc_outputs.md) — the build, serve, PDF and Markdown targets, and what each backend can and cannot render.

@@ -30,7 +30,7 @@ import <wdoc.wcl>
 
 site signup {
   title = "Sign-up"
-  toc { chapter "Signing up" { page = flow } }
+  nav { item "Signing up" { page = flow } }
 }
 
 page flow {
@@ -180,7 +180,7 @@ import <wdoc.wcl>
 
 site sizing {
   title = "Sizing"
-  toc { chapter "Sizing" { page = sizes } }
+  nav { item "Sizing" { page = sizes } }
 }
 
 page sizes {
@@ -235,7 +235,7 @@ import <wdoc.wcl>
 
 site review {
   title = "Review"
-  toc { chapter "The review lifecycle" { page = lifecycle } }
+  nav { item "The review lifecycle" { page = lifecycle } }
 }
 
 page lifecycle {

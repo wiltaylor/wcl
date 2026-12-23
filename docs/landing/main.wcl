@@ -24,10 +24,10 @@ site wcl {
   theme            = :nord
   accent           = :cyan
   theme_toggle     = true
-  // Flat anchor menu (the single landing page carries every section);
+  // Flat anchor nav (the single landing page carries every section);
   // dropdown menus are a `webpage`-template feature, so keep it flat.
   // `Reference` leaves the document, so it is a plain relative href.
-  menu {
+  nav {
     item "Features"        { href = "#features" }
     item "Reference"       { href = "./reference/" }
     item "Getting started" { href = "#start" }

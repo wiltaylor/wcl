@@ -35,10 +35,10 @@ With neither field set, a page renders bare: its blocks go straight into `<body>
 
 | Symbol | Shape | Reads |
 | --- | --- | --- |
-| `:webpage` | A site header, a sticky top navbar, and a reading card. | `menu` |
-| `:book` | A fixed left sidebar with a nested chapter tree, a reading column, an "on this page" rail, and previous/next pagination. | `toc`, `sidebar_footer` |
-| `:website` | A slot-driven marketing shell: sticky header, `banner`, `hero`, content plus `sidebar`, `footer`. | `menu` |
-| `:presentation` | A slide deck rendered as one `index.html`. | `deck` |
+| `:webpage` | A site header, a sticky top navbar, and a reading card. | the main `nav`, as a menu |
+| `:book` | A fixed left sidebar with a nested chapter tree, a reading column, an "on this page" rail, and previous/next pagination. | the main `nav`, as contents; `nav footer` |
+| `:website` | A slot-driven marketing shell: sticky header, `banner`, `hero`, content plus `sidebar`, `footer`. | the main `nav`, as a menu |
+| `:presentation` | A slide deck rendered as one `index.html`. | the main `nav`, as slides |
 
 All four are ordinary `template` blocks in the standard library, each a composition of the
 public parts listed below, so you can call, extend or rebuild any of them.
@@ -67,7 +67,7 @@ So the slots have two owners, and each is read from its own handle:
 
 | Slot | Filled by | Read with |
 | --- | --- | --- |
-| repeated (`content*`) | each member page | `slot(m, :name)` for each `m` in `c.members` (or a `c.deck` slide) |
+| repeated (`content*`) | each member page | `slot(m, :name)` for each `m` in `c.members` |
 | unrepeated | the `site` | `slot(c, :name)` |
 
 ```wcl
@@ -163,17 +163,18 @@ on the site declares.
 | `pages` | `list<PageRef>` | Every page in this site, in source order, generated pages included. |
 | `page` | `PageRef?` | The current page, as in `pages`. `none` in a collection template. |
 | `members` | `list<PageHandle>` | The lazily rendered member pages. Non-empty only for a collection template. |
-| `toc` | `list<TocEntry>` | The chapter tree. Flat, one entry per page, when the site declares no `toc`. |
-| `menu` | `list<MenuEntry>` | The navbar tree. Empty when the site declares no `menu`. |
-| `footer` | `list<FooterButton>` | The pinned sidebar buttons. Each `icon` arrives as rendered SVG markup. |
-| `deck` | `list<DeckSection>` | The slide grid. Empty when the site declares no `deck`. |
+| `href` | `utf8` | The current page's output file. Empty in a collection template. |
+| `nav` | `list<NavEntry>` | The site's main `nav`; one entry per page when it declares none. |
+| `navs` | `list<Navigation>` | Every nav. Read one with `nav_entries(c, :footer)` (`[]` when undeclared). |
 | `theme_toggle` | `bool` | The site's `theme_toggle` flag. |
 | `search` | `bool` | The site's `search` flag. |
 | `home_href` | `utf8` | A relative href back to the root site. Empty on the root and in a single-site build. |
 | `home_title` | `utf8` | The root site's title, for the back-link text. |
 
-`TocEntry` is `{ title, href, children }`. `href` is empty for a grouping heading.
-`MenuEntry` is `{ label, href, children }`. `FooterButton` is `{ label, href, icon }`.
+`NavEntry` is `{ label, href, page, icon, children }`. `href` is empty for an entry that only
+groups; `page` is a `PageRef?`; `icon` is a name for `icon(e.icon, [])`, empty for none.
+Helpers: `nav_current(c, e)` (this page?), `nav_pages(entries)` (every linked `PageRef`, in
+reading order), `nav_entries(c, name)`.
 
 `PageRef` is `{ name, href, title, kind, data }`. `title` falls back to the first heading, then
 the name. `data` is the page block, so a field of a [page kind](wdoc_sites.md) is
@@ -201,13 +202,13 @@ A template may query, filter and reorder handles, then place them with `wdoc_blo
 
 | Field | Holds |
 | --- | --- |
-| `reading_order` | The TOC flattened to linked entries. |
-| `previous`, `current`, `next` | The neighbouring `TocEntry`s. Absent at either end, and when the page is outside the TOC. |
+| `reading_order` | The main nav flattened to linked entries. |
+| `previous`, `current`, `next` | The neighbouring `NavEntry`s. `none` at either end, and when the page is not in the nav. |
 | `current_href` | The current page's href. |
-| `active_path` | The TOC entries from the root down to `current`. |
+| `active_path` | The nav entries from the top down to `current`. |
 | `headings` | The page's own h2/h3 headings as `OnPageHeading { level, id, title, number }`. |
 
-The builtin indexes the shared site TOC **once** and memoises it. It never evaluates another
+The builtin indexes the site's main nav **once** and memoises it. It never evaluates another
 page's body, so calling it in several parts costs nothing extra.
 
 ## The public parts
@@ -233,7 +234,7 @@ Webpage:
 | `wdoc_part_navbar(c)` | The `<nav class="site-nav">`: back-link, search box, and the menu. |
 | `wdoc_part_content(c)` | The `content` slot inside `<main class="site-main">`. |
 | `wdoc_part_menu_tree(c)` | The nested `<ul class="menu">` alone. |
-| `wdoc_part_menu_script(c.menu)` | The one-time dropdown-toggle script. Empty with no menu. |
+| `wdoc_part_menu_script(c)` | The one-time dropdown-toggle script. Empty when no entry has children. |
 
 Book:
 
@@ -242,7 +243,7 @@ Book:
 | `wdoc_book_layout(c)` | The whole `book` body. |
 | `wdoc_part_book_css()` | The sidebar / TOC / reading-column `<style>`. |
 | `wdoc_part_sidebar(c)` | The fixed `<nav class="book-sidebar">`: title, back-link, search, toggle, TOC, footer buttons, scroll script. |
-| `wdoc_part_sidebar_footer(c)` | The pinned footer buttons alone. Empty with no `sidebar_footer`. |
+| `wdoc_part_sidebar_footer(c)` | The pinned footer buttons alone. Empty with no `nav footer`. |
 | `wdoc_part_book_content(c)` | The reading column `<main>` plus the previous/next pagination. |
 | `wdoc_part_book_rail(c)` | The right-hand "on this page" rail. Empty on a page with no h2/h3. |
 | `wdoc_part_toc_tree(c)` | The nested `<ul class="book-toc">` alone. |
@@ -385,7 +386,7 @@ an id and attrs, a `Paragraph` with an id, a `Head`, a `Table`, a `Highlighted` 
 
 - [`wdoc_websites.md`](wdoc_websites.md) — named slots, head assets and the `:website` layout.
 - [`wdoc_presentations.md`](wdoc_presentations.md) — the one built-in collection template.
-- [`wdoc_sites.md`](wdoc_sites.md) — the `toc`, `menu` and `sidebar_footer` blocks a template
+- [`wdoc_sites.md`](wdoc_sites.md) — the `nav` blocks a template
   reads.
 - [`../language/lang_markup.md`](../language/lang_markup.md) — the `html { … }` syntax.
 - [`wdoc_styling.md`](wdoc_styling.md) — `css { … }`, and the `style` blocks `css_style(:name)` renders.

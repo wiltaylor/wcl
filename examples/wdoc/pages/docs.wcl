@@ -1,5 +1,5 @@
 // The "docs" site — a small book under the `book` template. Its pages
-// are tagged `sites = [:docs]` and ordered by the `toc` on the `site
+// are tagged `sites = [:docs]` and ordered by the `nav` on the `site
 // docs` block in main.wcl. Note this site has its own `index` page,
 // distinct from the showcase and blog ones (page names are per-site).
 

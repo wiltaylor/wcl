@@ -124,7 +124,7 @@ wdoc_component metric {
 site handbook {
   default_template = :book
   title            = "Fleet"
-  toc { chapter "Fleet" { page = fleet } }
+  nav { item "Fleet" { page = fleet } }
 }
 
 page fleet {
@@ -477,7 +477,7 @@ CONSOLE
       | "A `page`"           | "Content blocks"    | "Repeated page content" |
       | "A `diagram` or `container`" | "Diagram shapes" | "One shape per element. See [The diagram canvas](wdoc_diagrams)" |
       | "The **document root**" | "`page` blocks"  | "One rendered page per element. The page's interpolated label is its route" |
-      | "A `toc` or `chapter`" | "`chapter` blocks" | "One navigation entry per element" |
+      | "A `nav` or `item`" | "`item` blocks" | "One navigation entry per element" |
   }
 
   p "The last two together give a whole catalogue site with no hand-written page or chapter boilerplate:"
@@ -500,11 +500,11 @@ wdoc_repeater { each = containers  as = :c
 
 site catalogue {
   default_template = :book
-  toc {
-    chapter "Containers" {
-      # Inside the TOC: one entry per element, naming the generated page.
+  nav {
+    item "Containers" {
+      # Inside the nav: one entry per element, naming the generated page.
       wdoc_repeater { each = containers  as = :c
-        chapter $"${c.name}" { page = $"cont_${c.id}" }
+        item $"${c.name}" { page = $"cont_${c.id}" }
       }
     }
   }
@@ -818,7 +818,7 @@ type Component { @inline(0) id: identifier  name: utf8 }
 component web { name = "Web" }
 component api { name = "API" }
 
-site s { default_template = :book  title = "T"  toc { chapter "C" { page = c } } }
+site s { default_template = :book  title = "T"  nav { item "C" { page = c } } }
 
 page c {
   title = "Components"

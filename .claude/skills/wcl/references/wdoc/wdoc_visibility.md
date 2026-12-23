@@ -67,7 +67,7 @@ import <wdoc.wcl>
 site docs {
   default_template = :book
   title            = "Docs"
-  toc { chapter "Notes" { page = notes } }
+  nav { item "Notes" { page = notes } }
 }
 
 page notes {

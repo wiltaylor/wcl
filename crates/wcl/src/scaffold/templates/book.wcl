@@ -28,14 +28,14 @@ site book {
   root = true
   theme = :nord
   theme_toggle = true
-  toc {
-    chapter "Overview" { page = index }
-    chapter "Entries" {
-      chapter "Introduction" { page = entry_intro }
-      chapter "Installation" { page = entry_install }
-      chapter "Usage"        { page = entry_usage }
+  nav {
+    item "Overview" { page = index }
+    item "Entries" {
+      item "Introduction" { page = entry_intro }
+      item "Installation" { page = entry_install }
+      item "Usage"        { page = entry_usage }
     }
-    chapter "About" { page = about }
+    item "About" { page = about }
   }
 }
 MAIN

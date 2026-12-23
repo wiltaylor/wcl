@@ -1030,10 +1030,10 @@ let containers = [
 site docbook {
   default_template = :book
   title = "Catalog"
-  toc {
-    chapter "Containers" {
+  nav {
+    item "Containers" {
       wdoc_repeater { each = containers  as = :c
-        chapter $"${c.name}" { page = $"cont_${c.id}" }
+        item $"${c.name}" { page = $"cont_${c.id}" }
       }
     }
   }
@@ -1094,8 +1094,8 @@ page index {
 }
 
 #[test]
-fn build_renders_sidebar_footer_button_with_icon() {
-    // A `sidebar_footer { button … }` on a `book` site renders a pinned
+fn build_renders_nav_footer_button_with_icon() {
+    // A `nav footer { item … }` on a `book` site renders a pinned
     // icon-only footer button in the sidebar: an `<a class="book-footer-btn">`
     // linking to its `page`, carrying the named icon (resolved into the shared
     // sprite), the label as its `aria-label` / `title`, and marked `current`
@@ -1108,9 +1108,9 @@ fn build_renders_sidebar_footer_button_with_icon() {
 site docbook {
   default_template = :book
   title = "Catalog"
-  toc { chapter "Home" { page = index } }
-  sidebar_footer {
-    button "Reference" { page = reference  icon = "lucide.chart-network" }
+  nav { item "Home" { page = index } }
+  nav footer {
+    item "Reference" { page = reference  icon = "lucide.chart-network" }
   }
 }
 
@@ -1161,9 +1161,8 @@ page reference {
 }
 
 #[test]
-fn build_rejects_sidebar_footer_button_to_unknown_page() {
-    // A `sidebar_footer` button pointing at a page that doesn't exist is a
-    // build error, mirroring `toc` / `menu` page-link validation.
+fn build_rejects_nav_footer_item_to_unknown_page() {
+    // Every nav of a site checks its page links, not only the main one.
     let tmp = TempDir::new().expect("mkdir tempdir");
     let src = tmp.path().join("bad-footer.wcl");
     write_fixture(
@@ -1172,8 +1171,8 @@ fn build_rejects_sidebar_footer_button_to_unknown_page() {
 site docbook {
   default_template = :book
   title = "Catalog"
-  toc { chapter "Home" { page = index } }
-  sidebar_footer { button "Reference" { page = nope } }
+  nav { item "Home" { page = index } }
+  nav footer { item "Reference" { page = nope } }
 }
 
 page index {
@@ -3971,7 +3970,7 @@ fn build_renders_site_menu_with_nested_dropdowns() {
 site main {
   default_template = :webpage
   title = "Site"
-  menu {
+  nav {
     item "Home" { page = index }
     item "More" {
       item "Second" { page = second }
@@ -4023,9 +4022,9 @@ page second { h1 "Second" {} }
 }
 
 #[test]
-fn build_webpage_without_menu_falls_back_to_page_list() {
-    // No `menu` declared: the webpage nav keeps its flat per-page link
-    // behaviour and emits no dropdown markup or toggle script.
+fn build_webpage_without_nav_lists_every_page() {
+    // No `nav` declared: one entry per page, under the page's title, and no
+    // dropdown to need the toggle script.
     let tmp = TempDir::new().expect("mkdir tempdir");
     let src = tmp.path().join("nomenu.wcl");
     write_fixture(
@@ -4043,15 +4042,10 @@ page second { h1 "Second" {} }
     build_ok(&src, out.path());
     let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
 
-    // Flat page links, as before — no menu <ul> and no toggle script.
     assert!(
-        html.contains("<a href=\"index.html\">index</a>")
-            && html.contains("<a href=\"second.html\">second</a>"),
+        html.contains("<a class=\"menu-link current\" href=\"index.html\">Home</a>")
+            && html.contains("<a class=\"menu-link\" href=\"second.html\">Second</a>"),
         "fallback page-list nav missing:\n{html}"
-    );
-    assert!(
-        !html.contains("<ul class=\"menu\">"),
-        "no-menu site should not emit menu markup:\n{html}"
     );
     assert!(
         !html.contains("function closeAll(keep)"),
@@ -4068,7 +4062,7 @@ fn build_rejects_menu_item_with_unknown_page() {
         r##"
 site main {
   default_template = :webpage
-  menu { item "Ghost" { page = nope } }
+  nav { item "Ghost" { page = nope } }
 }
 page index { h1 "Home" {} }
 "##,
@@ -5538,13 +5532,13 @@ fn page_metadata_answers_reading_order_neighbours_active_path_and_headings() {
         r#"
 site {
   default_template = :inspect_metadata
-  toc {
-    chapter "Introduction" { page = intro }
-    chapter "Guide" {
-      chapter "Using it" { page = usage }
-      chapter "Details" { page = details }
+  nav {
+    item "Introduction" { page = intro }
+    item "Guide" {
+      item "Using it" { page = usage }
+      item "Details" { page = details }
     }
-    chapter "Appendix" { page = appendix }
+    item "Appendix" { page = appendix }
   }
 }
 
@@ -5553,13 +5547,13 @@ template inspect_metadata {
   render = fn(c: TemplateCtx) -> list<Html> {
     let m = page_metadata(c);
     [
-      el("div", ["previous"], [raw(if m.previous != none { m.previous.title } else { "" })]),
-      el("div", ["current"], [raw(if m.current != none { m.current.title } else { "" })]),
-      el("div", ["next"], [raw(if m.next != none { m.next.title } else { "" })]),
-      el("ol", ["reading-order"], map(m.reading_order, fn(e: TocEntry) -> Html
-        el("li", [], [raw(e.title)]))),
-      el("ol", ["active-path"], map(m.active_path, fn(e: TocEntry) -> Html
-        el("li", [], [raw(e.title)]))),
+      el("div", ["previous"], [raw(if m.previous != none { m.previous.label } else { "" })]),
+      el("div", ["current"], [raw(if m.current != none { m.current.label } else { "" })]),
+      el("div", ["next"], [raw(if m.next != none { m.next.label } else { "" })]),
+      el("ol", ["reading-order"], map(m.reading_order, fn(e: NavEntry) -> Html
+        el("li", [], [raw(e.label)]))),
+      el("ol", ["active-path"], map(m.active_path, fn(e: NavEntry) -> Html
+        el("li", [], [raw(e.label)]))),
       el("ol", ["headings"], map(m.headings, fn(h: OnPageHeading) -> Html
         el("li", [], [raw(format("{}:{}:{}", h.number, h.id, h.title))]))),
     ]
@@ -5625,14 +5619,14 @@ type Boom extends ContentBlock {
 
 site {
   default_template = :metadata_only
-  toc { chapter "Index" { page = index } }
+  nav { item "Index" { page = index } }
 }
 
 template metadata_only {
   slot content: content
   render = fn(c: TemplateCtx) -> list<Html> {
     let m = page_metadata(c);
-    [el("p", [], [raw(m.current.title)])]
+    [el("p", [], [raw(m.current.label)])]
   }
 }
 
@@ -5693,8 +5687,8 @@ page about {
         !html.contains("// "),
         "no `//` comment may leak into the emitted <style>:\n{html}"
     );
-    assert!(html.contains("<a href=\"index.html\">index</a>"), "{html}");
-    assert!(html.contains("<a href=\"about.html\">about</a>"), "{html}");
+    assert!(html.contains("href=\"index.html\">Home</a>"), "{html}");
+    assert!(html.contains("href=\"about.html\">About</a>"), "{html}");
     // The page's own content lands inside <main>.
     assert!(
         html.contains("<main class=\"site-main\"><h1 class=\"heading-1\" id=\"home\">Home</h1>"),
@@ -6308,9 +6302,9 @@ template mybook {
 site {
   default_template = :mybook
   title = "Manual"
-  toc {
-    chapter "Intro" { page = index }
-    chapter "Usage" { page = usage }
+  nav {
+    item "Intro" { page = index }
+    item "Usage" { page = usage }
   }
 }
 page index { h1 "Intro" {} }
@@ -6350,7 +6344,7 @@ template presentation {
     ])
 }
 site { default_template = :presentation  title = "Deck"
-  deck { section "S" { slide a  slide b } }
+  nav { item "S" { pages = [a, b] } }
 }
 page a { h1 "A" {} }
 page b { h1 "B" {} }
@@ -6391,7 +6385,7 @@ template menu_only {
 site {
   default_template = :menu_only
   title = "M"
-  menu {
+  nav {
     item "Home" { page = index }
     item "More" { item "Other" { page = other } }
   }
@@ -6479,7 +6473,7 @@ page index { h1 "x" {} }
 }
 
 #[test]
-fn book_template_without_toc_falls_back_to_flat_page_list() {
+fn book_template_without_nav_falls_back_to_flat_page_list() {
     // With no `toc`, the book sidebar lists every page (flat, one entry
     // each), wrapped in the same `<ul class="book-toc">` markup; the
     // current chapter is marked `current`. Content lands in <main>.
@@ -6551,11 +6545,11 @@ fn book_toc_renders_nested_ordered_navigation() {
 site {
   default_template = :book
   title = "Handbook"
-  toc {
-    chapter "Start Here" { page = intro }
-    chapter "Guide" {
-      chapter "Deep" {
-        chapter "Internals" { page = internals }
+  nav {
+    item "Start Here" { page = intro }
+    item "Guide" {
+      item "Deep" {
+        item "Internals" { page = internals }
       }
     }
   }
@@ -6608,7 +6602,7 @@ fn book_toc_unknown_page_is_build_error() {
         r#"
 site {
   default_template = :book
-  toc { chapter "Oops" { page = nonexistent } }
+  nav { item "Oops" { page = nonexistent } }
 }
 page intro { h1 "Intro" {} }
 "#,
@@ -7754,7 +7748,7 @@ fn pan_zoom_diagram_inside_component_ships_player_js() {
          diagram { pan_zoom = true  width = 200  height = 120\n      \
          process \"A\" { id = a }  process \"B\" { id = b }\n      a -> b\n    }\n  }\n}\n\
          site s { default_template = :book  title = \"x\"  \
-         toc { chapter \"C\" { page = p } } }\n\
+         nav { item \"C\" { page = p } } }\n\
          page p { sites = [:s]  start = true\n  h1 { text = \"C\" }\n  graph {}\n}\n",
     );
     let out = TempDir::new().expect("mkdir out");
@@ -9328,7 +9322,7 @@ fn wireframe_site_ui_theme_decouples_from_doc_theme() {
     let src = tmp.path().join("ui.wcl");
     write_fixture(
         &src,
-        "site s { theme = :nord  ui_theme = :gruvbox  default_template = :webpage\n  menu { item \"P\" { page = p } }\n}\npage p { sites = [:s]  start = true\n  diagram { width = 200  height = 80\n    wf_window \"App\" { wf_label \"x\" }\n  }\n}\n",
+        "site s { theme = :nord  ui_theme = :gruvbox  default_template = :webpage\n  nav { item \"P\" { page = p } }\n}\npage p { sites = [:s]  start = true\n  diagram { width = 200  height = 80\n    wf_window \"App\" { wf_label \"x\" }\n  }\n}\n",
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
@@ -10628,10 +10622,7 @@ template digest {
 site {
   default_template = :digest
   intro { h1 "Weekly digest" {} }
-  deck { section "Ordering only" {
-    slide second
-    slide first
-  } }
+  nav { item "Ordering only" { pages = [second, first] } }
 }
 page first  {
   title = "First headline"
@@ -10880,14 +10871,9 @@ fn presentation_site_renders_single_deck_file() {
         r#"
 site {
   default_template = :presentation
-  deck {
-    section "Intro" {
-      slide title
-      slide agenda
-    }
-    section "Main" {
-      slide topic
-    }
+  nav {
+    item "Intro" { pages = [title, agenda] }
+    item "Main" { pages = [topic] }
   }
 }
 page title  { h1 "Hello" {} }
@@ -10933,10 +10919,7 @@ fn presentation_rejects_duplicate_ids_across_placed_members() {
         r#"
 site {
   default_template = :presentation
-  deck { section "S" {
-    slide one
-    slide two
-  } }
+  nav { item "S" { pages = [one, two] } }
 }
 page one { h1 "One" { id = shared } }
 page two { h1 "Two" { id = shared } }
@@ -10966,7 +10949,7 @@ fn presentation_fragments_and_notes() {
         r#"
 site {
   default_template = :presentation
-  deck { section "S" { slide one } }
+  nav { item "S" { pages = [one] } }
 }
 page one {
   p "Visible body"
@@ -11002,7 +10985,7 @@ fn presentation_unknown_slide_is_build_error() {
         r#"
 site {
   default_template = :presentation
-  deck { section "S" { slide nonexistent } }
+  nav { item "S" { pages = [nonexistent] } }
 }
 page real { h1 "Real" {} }
 "#,
@@ -11016,22 +10999,22 @@ page real { h1 "Real" {} }
 }
 
 #[test]
-fn presentation_without_deck_is_build_error() {
+fn presentation_without_nav_shows_every_page() {
     let tmp = TempDir::new().expect("mkdir tempdir");
     let src = tmp.path().join("talk.wcl");
     write_fixture(
         &src,
         r#"
 site { default_template = :presentation }
-page only { h1 "Only" {} }
+page one { h1 "One" {} }
+page two { h1 "Two" {} }
 "#,
     );
     let out = TempDir::new().expect("mkdir out");
-    let err = match build(&src, out.path(), None) {
-        Err(err) => err,
-        Ok(_) => panic!("missing deck must fail"),
-    };
-    assert!(err.render_plain().contains("needs a deck"));
+    build_ok(&src, out.path());
+    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    assert_eq!(html.matches("<section class=\"deck-section\">").count(), 2);
+    assert_eq!(html.matches("<div class=\"deck-slide\">").count(), 2);
 }
 
 #[test]
@@ -11249,7 +11232,7 @@ customer -> web :uses
   p $"users = ${len(users)}"
   p $"edges = ${len(person_to_system)}"
 }
-site s { default_template = :book  toc { chapter "H" { page = index } } }
+site s { default_template = :book  nav { item "H" { page = index } } }
 "#,
     )
     .expect("write page");
@@ -12832,9 +12815,9 @@ iconset lucide {}
 site docs {
   default_template = :book
   title = "Docs"
-  toc {
-    chapter "A" { page = "a" }
-    chapter "B" { page = "b" }
+  nav {
+    item "A" { page = "a" }
+    item "B" { page = "b" }
   }
 }
 
@@ -13997,7 +13980,7 @@ type EveryContent extends ContentBlock {
 site main {
   default_template = :webpage
   root = true
-  menu {
+  nav {
     item "Home" { page = index }
     item "More" { item "Other" { page = other } }
   }
@@ -15026,7 +15009,7 @@ fn titles_in_the_page_chrome_are_escaped() {
 site {
   default_template = :book
   title = "A <b>site</b>"
-  toc { chapter "Type list<T>" { page = index } }
+  nav { item "Type list<T>" { page = index } }
 }
 page index {
   title = "Type list<T>"

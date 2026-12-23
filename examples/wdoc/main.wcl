@@ -71,7 +71,7 @@ site showcase {
   // Curated navbar: top-level links plus two click-to-open dropdowns and
   // an external link. An `item` with nested `item`s is a dropdown parent;
   // `page` links to a page (validated), `href` to an external URL.
-  menu {
+  nav {
     item "Overview" { page = overview }
     item "Diagrams" {
       item "Connections" { page = connections }
@@ -95,7 +95,7 @@ site showcase {
   }
 }
 
-// A docs book: the `book` template (fixed sidebar from the `toc` below),
+// A docs book: the `book` template (fixed sidebar from the `nav` below),
 // with the built-in Nord theme and a light/dark toggle. The `theme` does
 // all the colour work the showcase used to spell out as `class` blocks —
 // dark by default, a light variant under `prefers-color-scheme: light`,
@@ -107,11 +107,11 @@ site docs {
   theme_toggle     = true
   theme            = :nord
   accent           = :cyan
-  toc {
-    chapter "Introduction" { page = index }
-    chapter "Guide" {
-      chapter "Getting started" { page = getting_started }
-      chapter "Configuration"   { page = config }
+  nav {
+    item "Introduction" { page = index }
+    item "Guide" {
+      item "Getting started" { page = getting_started }
+      item "Configuration"   { page = config }
     }
   }
 }
@@ -131,9 +131,9 @@ site blog {
 }
 
 // A presentation deck: the `presentation` template renders this whole
-// site as ONE reveal.js-style `talk/index.html`. The `deck` arranges the
-// `sites = [:talk]` pages into the slide grid — `section`s are columns
-// (← →), their `slide`s are rows (↑ ↓). Step `fragment`s with Space,
+// site as ONE reveal.js-style `talk/index.html`. The `nav` arranges the
+// `sites = [:talk]` pages into the slide grid — its top items are columns
+// (← →), the pages in them are rows (↑ ↓). Step `fragment`s with Space,
 // toggle speaker `notes` with `s`. Serve it on its own with
 // `wcl wdoc serve examples/wdoc/main.wcl --site talk`.
 site talk {
@@ -141,18 +141,10 @@ site talk {
   title            = "wdoc — Decks"
   theme            = :catppuccin
   accent           = :purple
-  deck {
-    section "Intro" {
-      slide title
-      slide agenda
-    }
-    section "Features" {
-      slide fragments
-      slide visuals
-    }
-    section "Wrap-up" {
-      slide thanks
-    }
+  nav {
+    item "Intro" { pages = [title, agenda] }
+    item "Features" { pages = [fragments, visuals] }
+    item "Wrap-up" { pages = [thanks] }
   }
 }
 

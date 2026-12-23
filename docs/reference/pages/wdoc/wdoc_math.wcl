@@ -29,7 +29,7 @@ import <wdoc.wcl>
 
 site notes {
   title = "Notes"
-  toc { chapter "The quadratic formula" { page = quadratic } }
+  nav { item "The quadratic formula" { page = quadratic } }
 }
 
 page quadratic {

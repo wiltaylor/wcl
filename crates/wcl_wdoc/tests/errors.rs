@@ -243,8 +243,8 @@ fn a_template_sentence_is_not_wrapped_as_a_template_name() {
 site docbook {
   default_template = :book
   title = "Catalog"
-  toc { chapter "Home" { page = index } }
-  sidebar_footer { button "Reference" { page = nope } }
+  nav { item "Home" { page = index } }
+  nav footer { item "Reference" { page = nope } }
 }
 page index { sites = [:docbook]  start = true  h1 "Home" }
 "#,
@@ -252,7 +252,7 @@ page index { sites = [:docbook]  start = true  h1 "Home" }
     assert!(matches!(err, BuildError::BadTemplate(_)), "{err:?}");
     assert_eq!(
         err.to_string(),
-        "sidebar_footer button links to unknown page \"nope\""
+        "nav \"footer\" links to unknown page \"nope\""
     );
 }
 

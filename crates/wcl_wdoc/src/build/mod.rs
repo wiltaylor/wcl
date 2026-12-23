@@ -25,12 +25,9 @@ use miette::Report;
 use wcl_lang::{Block, Document, Environment, Registry, Value, disk_loader, from_fn};
 
 use crate::css_lint::ClassScan;
-use crate::html::{
-    DeckSectionNode, FooterButtonNode, MenuNode, TocNode, find_template, flat_toc_to_value,
-    footer_to_value, menu_to_value, read_deck, read_menu, read_sidebar_footer, read_toc,
-    render_page, toc_to_value,
-};
+use crate::html::{find_template, render_page};
 use crate::inline::InlinePatterns;
+use crate::nav::SiteNavs;
 use crate::pages::{page_ref, page_title};
 use crate::render::{Warnings, escape_html, field_bool, field_symbol, field_utf8, field_utf8_list};
 use crate::routes::{other_site_href, page_href};
@@ -47,7 +44,6 @@ use page::{
     PageRenderCtx, PlayerScripts, SearchEntry, build_collection_page, build_normal_page,
     write_html_page,
 };
-use sites::{deck_missing_slide, footer_missing_page, menu_missing_page, toc_missing_page};
 use slots::{declared_slots, declares_collection, validate_slot_contracts};
 
 /// The wdoc standard library, embedded in the binary and registered
@@ -834,14 +830,6 @@ fn build_site(
         .and_then(|b| field_bool(b, "search"))
         .unwrap_or(false);
     players.search = search;
-    let toc_nodes: Vec<TocNode> = spec.block.as_ref().map(read_toc).unwrap_or_default();
-    let menu_nodes: Vec<MenuNode> = spec.block.as_ref().map(read_menu).unwrap_or_default();
-    let deck_nodes: Vec<DeckSectionNode> = spec.block.as_ref().map(read_deck).unwrap_or_default();
-    let footer_nodes: Vec<FooterButtonNode> = spec
-        .block
-        .as_ref()
-        .map(read_sidebar_footer)
-        .unwrap_or_default();
     // A repeated slot declares a collection template. Collection-ness comes
     // entirely from the selected layout contract, never from its name.
     let collection_template = default_template
@@ -904,26 +892,7 @@ fn build_site(
         }
     }
 
-    if let Some(missing) = toc_missing_page(&toc_nodes, &page_names) {
-        return Err(BuildError::BadTemplate(format!(
-            "toc chapter links to unknown page \"{missing}\""
-        )));
-    }
-    if let Some(missing) = menu_missing_page(&menu_nodes, &page_names) {
-        return Err(BuildError::BadTemplate(format!(
-            "menu item links to unknown page \"{missing}\""
-        )));
-    }
-    if let Some(missing) = footer_missing_page(&footer_nodes, &page_names) {
-        return Err(BuildError::BadTemplate(format!(
-            "sidebar_footer button links to unknown page \"{missing}\""
-        )));
-    }
-    if let Some(missing) = deck_missing_slide(&deck_nodes, &page_names) {
-        return Err(BuildError::BadTemplate(format!(
-            "deck slide links to unknown page \"{missing}\""
-        )));
-    }
+    let navs = SiteNavs::read(spec).map_err(BuildError::BadTemplate)?;
 
     // Asset registries — fresh per site so the icon sprite + copied
     // images cover exactly this site's usage. They read the document's
@@ -1002,14 +971,8 @@ fn build_site(
         }
     }
 
-    // The TOC's shared identity is the memoisation key for page_metadata.
-    let toc_value = if toc_nodes.is_empty() {
-        flat_toc_to_value(&pages)
-    } else {
-        toc_to_value(&toc_nodes)
-    };
-    let menu_value = menu_to_value(&menu_nodes);
-    let footer_value = footer_to_value(&footer_nodes, &inline_patterns);
+    // The main nav's shared identity is the memoisation key for page_metadata.
+    let (nav_value, navs_value) = navs.to_values(&pages_value, &inline_patterns);
 
     // Everything the page-rendering paths read but never mutate, resolved
     // once and shared by the presentation and per-page paths below.
@@ -1027,10 +990,8 @@ fn build_site(
         start: start.as_deref(),
         site_title: site_title.as_deref(),
         theme_toggle,
-        toc: &toc_value,
-        menu: &menu_value,
-        footer: &footer_value,
-        deck_nodes: &deck_nodes,
+        nav: &nav_value,
+        navs: &navs_value,
         pages_value: &pages_value,
         home_href,
         home_title,

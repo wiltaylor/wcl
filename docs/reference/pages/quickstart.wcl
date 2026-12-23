@@ -323,8 +323,8 @@ site handbook {
   title            = "Checkout handbook"
   default_template = :book
 
-  toc {
-    chapter "Overview" { page = overview }
+  nav {
+    item "Overview" { page = overview }
   }
 }
 

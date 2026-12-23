@@ -43,7 +43,7 @@ import <wdoc.wcl>
 site manual {
   default_template = :book
   title            = "Manual"
-  toc { chapter "Rollout" { page = rollout } }
+  nav { item "Rollout" { page = rollout } }
 }
 
 page rollout {

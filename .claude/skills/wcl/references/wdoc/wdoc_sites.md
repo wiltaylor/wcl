@@ -2,8 +2,8 @@
 
 A wdoc document is one `.wcl` file, plus the files it imports, that declares `page` blocks and
 `site` blocks. `wcl wdoc build <entry> --out <dir>` renders it. This file covers the entry
-document, the `site` block and the `page` block. It then covers the `toc`, `menu` and
-`sidebar_footer` navigation blocks, and the directory the build writes.
+document, the `site` block and the `page` block. It then covers the `nav`
+block, and the directory the build writes.
 
 ## The entry document
 
@@ -14,8 +14,8 @@ import <wdoc.wcl>
 
 site handbook {
   title = "Handbook"
-  toc {
-    chapter "Getting started" { page = intro }
+  nav {
+    item "Getting started" { page = intro }
   }
 }
 
@@ -78,9 +78,7 @@ site docs {
 | `accent` | `symbol?` | One of `:red :orange :yellow :green :cyan :blue :purple :pink`. |
 | `ui_theme`, `ui_accent`, `ui_mode` | `symbol?` | The theme for `wf_*` wireframe widgets — the look of the mocked application, separate from the document theme. Each one falls back to the document value. |
 
-Child blocks: `toc`, `menu`, `sidebar_footer` and `deck`, each optional and each read by one
-template (below). Loose content blocks inside a `site` fill a collection template's site-level
-slots.
+Child blocks: `nav`, any number, each with its own name ([below](#the-nav-block)).
 
 ## The `page` block
 
@@ -186,71 +184,43 @@ p "See [the setup page](setup), or jump to [the blog](blog:index)."
 
 A link to an unknown page is a build error, so a page rename cannot silently break navigation.
 
-## Navigation blocks
+## The `nav` block
 
-Each navigation block sits inside `site` and feeds one template. A template ignores a block it
-does not read.
-
-### `toc` — the `book` sidebar
+One tree of `item`s inside `site`. Every built-in template reads the unlabelled one (`main`):
+`book` as its contents and reading order, `webpage` and `website` as the navbar (nested items
+are dropdowns), `presentation` as slides, the PDF target as its contents page.
 
 ```wcl
 site docs {
   default_template = :book
   title            = "Project docs"
-  toc {
-    chapter "Intro" { page = intro }
-    chapter "Guide" {
-      chapter "Setup"     { page = setup }
-      chapter "First run" { page = first_run }
-    }
+  nav {
+    pages = [intro]                                // one item per page, by page title
+    item "Guide" { pages = [setup, first_run] }    // a grouping heading
+    item "API"    { page = api }                   // own label
+    item { page = "blog/first" }                   // label = the page's title
+    item "Source" { href = "https://github.com/example/proj" }
+  }
+  nav footer {
+    item "Reference" { page = api  icon = "lucide.chart-network" }
   }
 }
 ```
 
-A `chapter` takes a display title as its label, an optional `page`, and nested `chapter`s to
-any depth. A `chapter` with no `page` is a grouping heading, not a link. A `chapter` that names
-an unknown page fails the build. With no `toc`, the `book` template falls back to a flat list
-of every page.
+| `item` field | Meaning |
+| --- | --- |
+| label | The text. Optional with `page` (the page's title) or `href` (the URL). |
+| `page` | A page of **this** site. Checked: `nav "main" links to unknown page "x"`. |
+| `href` | Any URL, unchecked. `page` wins over it. |
+| `icon` | An icon name (`pack.name`). An unknown one is a warning and is left out. |
+| `pages` | Pages to nest, in order, before the nested `item`s. Also on `nav` itself. |
+| `item`, `wdoc_repeater` | Nested entries, to any depth. |
 
-The `toc` order is also the **reading order**. It drives the previous/next pagination at the
-foot of each book page.
-
-### `menu` — the `webpage` and `website` navbar
-
-```wcl
-menu {
-  item "Home"   { page = index }
-  item "Docs"   { href = "docs/" }
-  item "More" {
-    item "About"   { page = about }
-    item "Contact" { page = contact }
-  }
-  item "Source" { href = "https://github.com/example/proj" }
-}
-```
-
-An `item` takes a display label. It links with `page` (validated, rendered as `<page>.html`) or
-with `href` (a raw URL). `page` wins when an item sets both. Nested `item`s become a
-click-to-open dropdown. An item with no link and no children is a plain label. With no `menu`,
-the `webpage` template falls back to one flat link per page.
-
-### `sidebar_footer` — pinned `book` buttons
-
-```wcl
-sidebar_footer {
-  button "Reference" { page = reference  icon = "lucide.chart-network" }
-  button "Source"    { href = "https://example.com/repo" }
-}
-```
-
-Each `button` takes a label, a `page` or an `href`, and an optional `icon` (`pack.name`). The
-`book` template pins the buttons to the bottom of the sidebar and draws them icon-only. It uses
-the label as the tooltip and the accessible name. A button with no icon shows its label as
-text.
-
-### `deck`
-
-`deck` groups the site's pages into a slide grid for the `presentation` template.
+- No `nav` for `main`: one entry per page, in source order. An empty `nav {}`: none.
+- The page title is `title`, else the first `h1`/`chapter_header`, else the first heading, else
+  the name.
+- `nav <name>` declares a further nav. `book` draws `nav footer` as pinned, icon-only buttons.
+  A template reads any other with `nav_entries(c, :name)`. Two navs with one name are an error.
 
 ## Search
 
@@ -354,7 +324,7 @@ A template on a sub-site sees a back-link to the root site (`TemplateCtx.home_hr
 
 ## See also
 
-- [`wdoc_templates.md`](wdoc_templates.md) — what a template does with `toc`, `menu` and the
+- [`wdoc_templates.md`](wdoc_templates.md) — what a template does with `nav` and the
   page content, and how to write your own.
 - [`wdoc_outputs.md`](wdoc_outputs.md) — the `build`, `serve`, `pdf` and `markdown` targets.
 - [`wdoc_styling.md`](wdoc_styling.md) — `theme`, `accent` and the `class` system.

@@ -10,10 +10,10 @@
 // scope here and in every imported page.
 //
 // The chapter tree was settled in #156. Chapters are ordered but not
-// numbered: the `toc` order is the only ordering, so inserting a chapter
+// numbered: the `nav` order is the only ordering, so inserting a chapter
 // costs one line here rather than a renumbering pass over every cross
 // reference. Prose therefore names a chapter, never numbers it. Every page
-// exists from the skeleton commit (#157) onwards, because a `toc` entry
+// exists from the skeleton commit (#157) onwards, because a `nav` item
 // naming an unknown
 // page — and a link to one — is a build error: without the whole tree in
 // place no chapter could cross-reference another until the last one landed.
@@ -42,59 +42,59 @@ site reference {
 
   // The two part headings are page-less `chapter`s: grouping, not pages.
   // The front matter sits above both.
-  toc {
-    chapter "Introduction"                                   { page = intro }
-    chapter "Quick start"                                    { page = quickstart }
+  nav {
+    item "Introduction"                                   { page = intro }
+    item "Quick start"                                    { page = quickstart }
 
-    chapter "The WCL language" {
-      chapter "Documents, fields and blocks"                   { page = lang_documents }
-      chapter "Values and primitives"                          { page = lang_values }
-      chapter "Lists, tensors and records"                     { page = lang_collections }
-      chapter "Types"                                          { page = lang_types }
-      chapter "Expressions and operators"                      { page = lang_expressions }
-      chapter "Control flow"                                   { page = lang_control_flow }
-      chapter "Functions"                                      { page = lang_functions }
-      chapter "Namespaces and imports"                         { page = lang_namespaces }
-      chapter "Schemas"                                        { page = lang_schemas }
-      chapter "Decorators"                                     { page = lang_decorators }
-      chapter "Connections"                                    { page = lang_connections }
-      chapter "Markup"                                         { page = lang_markup }
-      chapter "How a document evaluates"                       { page = lang_evaluation }
-      chapter "Builtins"                                       { page = lang_builtins }
-      chapter "The CLI"                                        { page = lang_cli }
+    item "The WCL language" {
+      item "Documents, fields and blocks"                   { page = lang_documents }
+      item "Values and primitives"                          { page = lang_values }
+      item "Lists, tensors and records"                     { page = lang_collections }
+      item "Types"                                          { page = lang_types }
+      item "Expressions and operators"                      { page = lang_expressions }
+      item "Control flow"                                   { page = lang_control_flow }
+      item "Functions"                                      { page = lang_functions }
+      item "Namespaces and imports"                         { page = lang_namespaces }
+      item "Schemas"                                        { page = lang_schemas }
+      item "Decorators"                                     { page = lang_decorators }
+      item "Connections"                                    { page = lang_connections }
+      item "Markup"                                         { page = lang_markup }
+      item "How a document evaluates"                       { page = lang_evaluation }
+      item "Builtins"                                       { page = lang_builtins }
+      item "The CLI"                                        { page = lang_cli }
     }
 
-    chapter "wdoc" {
-      chapter "Introduction to wdoc"                           { page = wdoc_intro }
-      chapter "Documents, pages and sites"                     { page = wdoc_sites }
-      chapter "Templates and layouts"                          { page = wdoc_templates }
-      chapter "Websites"                                       { page = wdoc_websites }
-      chapter "Presentations"                                  { page = wdoc_presentations }
-      chapter "Themes"                                         { page = wdoc_styling }
-      chapter "Styling rules"                                  { page = wdoc_css }
-      chapter "Visibility"                                     { page = wdoc_visibility }
-      chapter "Output targets"                                 { page = wdoc_outputs }
-      chapter "Text and formatting"                            { page = wdoc_formatting }
-      chapter "Code"                                           { page = wdoc_code }
-      chapter "Callouts, footnotes and chapter headers"        { page = wdoc_callouts }
-      chapter "Lists and tables"                               { page = wdoc_tables }
-      chapter "Images, videos and file assets"                 { page = wdoc_media }
-      chapter "Icons"                                          { page = wdoc_icons }
-      chapter "Icon galleries"                                 { page = wdoc_icon_gallery }
-      chapter "Math"                                           { page = wdoc_math }
-      chapter "Data views"                                     { page = wdoc_data_views }
-      chapter "Demo blocks"                                    { page = wdoc_demo }
-      chapter "The diagram canvas"                             { page = wdoc_diagrams }
-      chapter "Connections and routing"                        { page = wdoc_diagram_connections }
-      chapter "Flowcharts and swimlanes"                       { page = wdoc_flowcharts }
-      chapter "Sequence and state diagrams"                    { page = wdoc_sequence_state }
-      chapter "Charts"                                         { page = wdoc_charts }
-      chapter "Timelines and dopesheets"                       { page = wdoc_timelines }
-      chapter "Trees, node tables and cards"                   { page = wdoc_tree }
-      chapter "Tilemaps and maps"                              { page = wdoc_tilemaps }
-      chapter "Terminals and TUI"                              { page = wdoc_terminals }
-      chapter "Wireframes"                                     { page = wdoc_wireframe }
-      chapter "Writing your own blocks"                        { page = wdoc_extending }
+    item "wdoc" {
+      item "Introduction to wdoc"                           { page = wdoc_intro }
+      item "Documents, pages and sites"                     { page = wdoc_sites }
+      item "Templates and layouts"                          { page = wdoc_templates }
+      item "Websites"                                       { page = wdoc_websites }
+      item "Presentations"                                  { page = wdoc_presentations }
+      item "Themes"                                         { page = wdoc_styling }
+      item "Styling rules"                                  { page = wdoc_css }
+      item "Visibility"                                     { page = wdoc_visibility }
+      item "Output targets"                                 { page = wdoc_outputs }
+      item "Text and formatting"                            { page = wdoc_formatting }
+      item "Code"                                           { page = wdoc_code }
+      item "Callouts, footnotes and chapter headers"        { page = wdoc_callouts }
+      item "Lists and tables"                               { page = wdoc_tables }
+      item "Images, videos and file assets"                 { page = wdoc_media }
+      item "Icons"                                          { page = wdoc_icons }
+      item "Icon galleries"                                 { page = wdoc_icon_gallery }
+      item "Math"                                           { page = wdoc_math }
+      item "Data views"                                     { page = wdoc_data_views }
+      item "Demo blocks"                                    { page = wdoc_demo }
+      item "The diagram canvas"                             { page = wdoc_diagrams }
+      item "Connections and routing"                        { page = wdoc_diagram_connections }
+      item "Flowcharts and swimlanes"                       { page = wdoc_flowcharts }
+      item "Sequence and state diagrams"                    { page = wdoc_sequence_state }
+      item "Charts"                                         { page = wdoc_charts }
+      item "Timelines and dopesheets"                       { page = wdoc_timelines }
+      item "Trees, node tables and cards"                   { page = wdoc_tree }
+      item "Tilemaps and maps"                              { page = wdoc_tilemaps }
+      item "Terminals and TUI"                              { page = wdoc_terminals }
+      item "Wireframes"                                     { page = wdoc_wireframe }
+      item "Writing your own blocks"                        { page = wdoc_extending }
     }
   }
 }

@@ -118,8 +118,7 @@ let wdoc_part_website_css = fn() -> list<Html> [
   css_style(:website_css),
 ]
 
-// The sticky site header: the title as a home link plus the curated
-// `menu` (or a flat link per page when no `menu` is declared), and a
+// The sticky site header: the title as a home link plus the main `nav`, and a
 // right-side controls cluster — the search box and the light/dark theme
 // toggle — when the site enables them (`search` / `theme_toggle`).
 let website_header = fn(c: TemplateCtx) -> Html
@@ -127,12 +126,7 @@ let website_header = fn(c: TemplateCtx) -> Html
     [ ela("a", ["ws-brand"],
         [["href", if c.home_href == "" { "index.html" } else { c.home_href }]],
         [txt(c.title)]) ],
-    if len(c.menu) == 0 {
-      [ el("ul", ["menu"], map(c.pages, fn(p: PageRef) -> Html
-          el("li", [], [ ela("a", [], [["href", p.href]], [txt(p.name)]) ]))) ]
-    } else {
-      wdoc_part_menu_tree(c)
-    },
+    wdoc_part_menu_tree(c),
     website_header_controls(c),
   ]))
 
@@ -182,7 +176,7 @@ let wdoc_website_layout = fn(c: TemplateCtx) -> list<Html>
     website_slot_section(c, :hero, "section", "ws-hero"),
     [ website_body(c) ],
     [ website_footer(c) ],
-    wdoc_part_menu_script(c.menu),
+    wdoc_part_menu_script(c),
   ])
 
 template website {

@@ -3,8 +3,8 @@
 A presentation is a reveal.js-style slide deck. The whole site renders to **one**
 `index.html`, and a bundled player navigates it by keyboard.
 
-Slides are the site's ordinary `page` blocks. A `deck` block on the `site` arranges them into a
-two-dimensional grid: each `section` is a column, and its `slide`s are the rows.
+Slides are the site's ordinary `page` blocks. The site's `nav` arranges them into a
+two-dimensional grid: each top-level item is a column, and the pages in it are the rows.
 
 ```wcl
 import <wdoc.wcl>
@@ -13,12 +13,9 @@ site talk {
   default_template = :presentation
   title            = "My talk"
   theme            = :catppuccin
-  deck {
-    section "Intro" {
-      slide title
-      slide agenda
-    }
-    section "Main" { slide topic }
+  nav {
+    item "Intro" { pages = [title, agenda] }
+    item "Main" { pages = [topic] }
   }
 }
 
@@ -50,17 +47,12 @@ reports "1 page": that is the deck file, not the slide count.
 
 ## The deck grid
 
-| Block | Fields | Holds |
-| --- | --- | --- |
-| `deck` | — | `section` blocks, in order. Declared inside `site`. |
-| `section` | label: the display title | `slide` blocks, in order. One column. |
-| `slide` | label: a `page` name | Nothing. It names the page whose content the slide shows. |
+The grid is the site's main [`nav`](wdoc_sites.md). A top-level item is one section (column).
+Every page it links to, itself included and at any depth, is one slide of it. `pages = [a, b]`
+is the short form. An unknown page is a build error. With no `nav`, every page is a section of
+its own. A page the nav does not name is not in the deck, but the other targets still write it.
 
-The `deck` mirrors the `book` template's `toc { chapter … }` shape. A `slide` that names an
-unknown page is a build error, exactly as a `chapter` is.
-
-Each `slide` must sit on **its own line**. A second block on the same line becomes a child of
-the first.
+The section label is not drawn. A template reads it as `e.label` of `c.nav`.
 
 ## Keyboard navigation
 
@@ -127,7 +119,7 @@ the slot at all. Keep deck pages on a deck site.
 | `wcl wdoc build` | One `index.html` holding the whole deck, plus `_wdoc/presentation.js`. |
 | `wcl wdoc serve` | The same build behind the watching dev server. |
 | `wcl wdoc build --type markdown` | One `.md` **per page**. The deck grid disappears; a `fragment`'s children and a `notes` block's children render in place. |
-| `wcl wdoc build --type pdf` | One flowed document. A `fragment`'s children render in place. |
+| `wcl wdoc build --type pdf` | One flowed document in `nav` order, with a contents page. A `fragment`'s children render in place. |
 
 The Markdown output of the `topic` page above:
 
@@ -164,11 +156,9 @@ rather than once per page. Two rules follow:
 
 - A collection template must be selected by the **site**, through `default_template`. A page
   that names one in its own `template` field fails the build.
-- `TemplateCtx.deck` carries the resolved grid: a `list<DeckSection>`, each
-  `{ title, slides: list<PageHandle> }`. Placing a member handle's slot is what forces that
-  page's body through the renderer, so an unplaced slide costs nothing.
-
-A deck site with no `deck` block is an error: `a presentation site needs a deck block`.
+- `c.nav` holds the sections and `c.members` one `PageHandle` per page. `nav_pages([e])` is the
+  slides of a section; match them to members by `name`. Placing a member handle's slot is what
+  forces that page's body through the renderer, so an unplaced slide costs nothing.
 
 ### The parts
 
@@ -203,7 +193,6 @@ its player, exactly as it owns its CSS.
 - The deck CSS sets `overflow: hidden` on the body. Long slide content scrolls inside its own
   slide.
 - `notes` outside a presentation site is a build error, not a silent no-op.
-- Each `slide`, `li` and `chapter` needs its own line.
 - Fragments reveal in **source order** within a slide.
 
 ## See also

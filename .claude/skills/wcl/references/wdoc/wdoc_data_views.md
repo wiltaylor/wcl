@@ -134,7 +134,7 @@ binding surfaces at build time, not at `wcl check`.
 
 - Inside a page (or a `diagram` / `container`) its body is content blocks (or shapes).
 - **At the document root** its body is `page` blocks — one rendered page per element.
-- **Inside a `toc` or a `chapter`** its body is `chapter` blocks — one nav entry per element.
+- **Inside a `nav` or an `item`** its body is `item` blocks — one nav entry per element.
 
 ```wcl
 wdoc_repeater { each = containers  as = :c
@@ -142,10 +142,10 @@ wdoc_repeater { each = containers  as = :c
 }
 
 site docbook {
-  toc {
-    chapter "Containers" {
+  nav {
+    item "Containers" {
       wdoc_repeater { each = containers  as = :c
-        chapter $"${c.name}" { page = $"cont_${c.id}" }
+        item $"${c.name}" { page = $"cont_${c.id}" }
       }
     }
   }

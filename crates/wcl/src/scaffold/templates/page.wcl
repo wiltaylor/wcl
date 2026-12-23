@@ -34,7 +34,7 @@ site web {
   default_template = :webpage
   title = "${answer("name")}"
   root = true
-  menu {
+  nav {
     item "Overview" { page = index }
     item "About"    { page = about }
   }

@@ -72,10 +72,10 @@ HTML
   table {
     rows:
       | "Template"       | "Shape"                                              | "Reads"            | "Output"        | "Covered in" |
-      | "`:webpage`"     | "Title header, sticky top navbar, reading card"      | "`menu`"           | "One file per page" | "[Documents, pages and sites](wdoc_sites)" |
-      | "`:book`"        | "Fixed left sidebar with a nested TOC, reading column, on-this-page rail" | "`toc`, `sidebar_footer`" | "One file per page" | "This chapter" |
-      | "`:website`"     | "Header, optional banner / hero / sidebar sections, footer" | "`menu`, named slots" | "One file per page" | "[Websites](wdoc_websites)" |
-      | "`:presentation`" | "Full-viewport slide deck, keyboard-navigated"       | "`deck`"           | "One `index.html` for the whole site" | "[Presentations](wdoc_presentations)" |
+      | "`:webpage`"     | "Title header, sticky top navbar, reading card"      | "The main `nav`, as a menu" | "One file per page" | "[Documents, pages and sites](wdoc_sites)" |
+      | "`:book`"        | "Fixed left sidebar with a nested TOC, reading column, on-this-page rail" | "The main `nav`, as the contents; `nav footer`" | "One file per page" | "This chapter" |
+      | "`:website`"     | "Header, optional banner / hero / sidebar sections, footer" | "The main `nav`, named slots" | "One file per page" | "[Websites](wdoc_websites)" |
+      | "`:presentation`" | "Full-viewport slide deck, keyboard-navigated"       | "The main `nav`, as slides" | "One `index.html` for the whole site" | "[Presentations](wdoc_presentations)" |
   }
 
   p "`:webpage` and `:website` overlap, and the difference is what a page may fill. `webpage` offers one hole: the page's loose content. `website` adds the named slots `banner`, `hero`, `sidebar` and `footer`, plus `<head>` assets, so a page can place content in more than one region of the layout."
@@ -178,10 +178,9 @@ CONSOLE
       | "`page_name`"    | "`utf8`"              | "The current page's name (its output file is `<name>.html`, so `blog/first` is a page in a folder)" |
       | "`pages`"        | "`list<PageRef>`"     | "Every page of this site in source order. See [Pages as data](#pages-as-data)" |
       | "`page`"         | "`PageRef?`"          | "The current page, as it is in `pages`. `none` in a collection template" |
-      | "`toc`"          | "`list<TocEntry>`"    | "The resolved chapter tree. Flat, one entry per page, when the site declares no `toc`" |
-      | "`menu`"         | "`list<MenuEntry>`"   | "The resolved navbar tree. Empty when the site declares no `menu`" |
-      | "`footer`"       | "`list<FooterButton>`" | "The pinned sidebar buttons. Empty when the site declares no `sidebar_footer`" |
-      | "`deck`"         | "`list<DeckSection>`" | "The presentation slide grid. Empty otherwise" |
+      | "`href`"         | "`utf8`"              | "The current page's output file. Empty in a collection template" |
+      | "`nav`"          | "`list<NavEntry>`"    | "The entries of the site's main `nav`. See [Navigation in a template](#navigation-in-a-template)" |
+      | "`navs`"         | "`list<Navigation>`"  | "Every `nav` of the site. Read one with `nav_entries(c, :footer)`" |
       | "`members`"      | "`list<PageHandle>`"  | "Member pages. Non-empty only for a collection template" |
       | "`theme_toggle`" | "`bool`"              | "The site's `theme_toggle` flag" |
       | "`search`"       | "`bool`"              | "The site's `search` flag" |
@@ -191,7 +190,7 @@ CONSOLE
 
   p "Note what is **not** there: no current chapter, no previous page, no next page, no heading list. Those are derived, not carried, and the next section is why."
 
-  p "The context is also per-**site**, not per-document. `c.pages` and `c.toc` describe the site the current page belongs to. A document declaring three sites calls `render` with three different contexts."
+  p "The context is also per-**site**, not per-document. `c.pages` and `c.nav` describe the site the current page belongs to. A document declaring three sites calls `render` with three different contexts."
 
   h3 "Pages as data"
 
@@ -227,6 +226,39 @@ template post {
 }
 WCL
   }
+
+  h3 "Navigation in a template"
+
+  p "`c.nav` holds the site's main [`nav`](wdoc_sites#navigation), with every label and link already worked out. It is never empty by accident: a site that declares no `nav` gives one entry for each page. Each `NavEntry` is a record:"
+
+  table {
+    rows:
+      | "Field"      | "Holds" |
+      | "`label`"    | "The text to show" |
+      | "`href`"     | "The target. Empty for an entry that only groups others" |
+      | "`page`"     | "The linked page as a [`PageRef`](#pages-as-data), or `none`" |
+      | "`icon`"     | "An icon name for `icon(e.icon, [])`. Empty for none" |
+      | "`children`" | "The entries below this one" |
+  }
+
+  p "So a menu is one short function. This one draws any depth, and marks the current page:"
+
+  code wcl {
+    source = <<'WCL'
+let my_menu = fn(c: TemplateCtx, entries: list<NavEntry>) -> list<Html> html {
+  ul {
+    for e in entries {
+      li {
+        a e.label { href = e.href; class = if nav_current(c, e) { "current" } }
+        if len(e.children) > 0 { ...my_menu(c, e.children) }
+      }
+    }
+  }
+}
+WCL
+  }
+
+  p "Call it as `...my_menu(c, c.nav)`, or as `...my_menu(c, nav_entries(c, :footer))` for another `nav` of the site. `nav_entries` answers an empty list when the site does not declare that name. `nav_pages(c.nav)` answers every linked page in reading order."
 
   h3 "Slots in a collection template"
 
@@ -299,21 +331,21 @@ CONSOLE
 
   p "A book sidebar needs to know which chapter is current. A pagination footer needs the previous and next pages. An \"on this page\" rail needs the current page's own headings. All three are questions about position. Answer them naively and you evaluate every other page's body. That is exactly what a lazy document exists to avoid."
 
-  p "`page_metadata(c)` is the answer. It takes the context and returns a `PageMetadata` record. It indexes each site's shared `toc` value **once**, memoised, and it never asks the evaluator for another page's body: the reading order comes from the TOC tree the renderer already resolved, and the heading list comes from the current page's own authored handles."
+  p "`page_metadata(c)` is the answer. It takes the context and returns a `PageMetadata` record. It indexes the site's main `nav` **once**, memoised, and it never asks the evaluator for another page's body. The reading order comes from the resolved nav, and the heading list comes from the current page's own authored handles."
 
   table {
     rows:
       | "Field"           | "Type"             | "Holds" |
-      | "`reading_order`" | "`list<TocEntry>`" | "The TOC flattened to its linked entries, in reading order" |
-      | "`current`"       | "`TocEntry?`"      | "The current page's entry. `none` when the page is outside the TOC" |
-      | "`current_href`"  | "`utf8`"           | "`<page_name>.html`, the href to compare TOC entries against" |
-      | "`previous`"      | "`TocEntry?`"      | "The entry before `current`. `none` at the start, or outside the TOC" |
-      | "`next`"          | "`TocEntry?`"      | "The entry after `current`. `none` at the end, or outside the TOC" |
-      | "`active_path`"   | "`list<TocEntry>`" | "TOC root down to `current`, which is what a sidebar expands" |
+      | "`reading_order`" | "`list<NavEntry>`" | "The nav flattened to its linked entries, in reading order" |
+      | "`current`"       | "`NavEntry?`"      | "The current page's entry. `none` when the page is not in the nav" |
+      | "`current_href`"  | "`utf8`"           | "The current page's output file, the same as `c.href`" |
+      | "`previous`"      | "`NavEntry?`"      | "The entry before `current`. `none` at the start, or outside the nav" |
+      | "`next`"          | "`NavEntry?`"      | "The entry after `current`. `none` at the end, or outside the nav" |
+      | "`active_path`"   | "`list<NavEntry>`" | "From the top of the nav down to `current`, which is what a sidebar expands" |
       | "`headings`"      | "`list<OnPageHeading>`" | "The h2 and h3 headings of the page's **`content` slot**. See the warning below" |
   }
 
-  p "A grouping `chapter`, one with no `page`, is in the tree and in the `active_path`, but never in the `reading_order`. That is what makes previous and next skip section headings instead of linking to nothing."
+  p "An item that only groups others is in the tree and in the `active_path`, but never in the `reading_order`. That is what makes previous and next skip section headings instead of linking to nothing."
 
   p "Here is a template that uses nothing but `page_metadata`, and the output it produces:"
 
@@ -322,9 +354,9 @@ CONSOLE
     source = <<'WCL'
 import <wdoc.wcl>
 
-let neighbour = fn(e: TocEntry?, arrow: utf8) -> list<Html> html {
+let neighbour = fn(e: NavEntry?, arrow: utf8) -> list<Html> html {
   if e != none {
-    a $"${arrow} ${e.title}" { class = "nb"; href = e.href }
+    a $"${arrow} ${e.label}" { class = "nb"; href = e.href }
   }
 }
 
@@ -352,12 +384,12 @@ site guide {
   default_template = :outlined
   title            = "Guide"
 
-  toc {
-    chapter "Part one" {
-      chapter "Install" { page = install }
-      chapter "Run"     { page = run }
+  nav {
+    item "Part one" {
+      item "Install" { page = install }
+      item "Run"     { page = run }
     }
-    chapter "Reference" { page = reference }
+    item "Reference" { page = reference }
   }
 }
 
@@ -383,7 +415,7 @@ page reference {
 WCL
   }
 
-  p "`neighbour` declares its entry `TocEntry?`, not `TocEntry`. `previous` and `next` are `none` at either end of the reading order, and a call checks every argument against its parameter's type. Declared `TocEntry`, the first page's build fails with `argument 1 ('e') of 'neighbour' expects TocEntry, got none`."
+  p "`neighbour` declares its entry `NavEntry?`, not `NavEntry`. `previous` and `next` are `none` at either end of the reading order, and a call checks every argument against its parameter's type. Declared `NavEntry`, the first page's build fails with `argument 1 ('e') of 'neighbour' expects NavEntry, got none`."
 
   code console {
     source = <<'CONSOLE'
@@ -424,7 +456,7 @@ CONSOLE
 HTML
   }
 
-  p "The pager skipped the grouping chapter \"Part one\". It linked `install` and `reference` instead: the two entries either side of `run` in the flattened order, across a section boundary."
+  p "The pager skipped the grouping item \"Part one\". It linked `install` and `reference` instead: the two entries either side of `run` in the flattened order, across a section boundary."
 
   h3 "Headings, ids and section numbers"
 
@@ -485,18 +517,18 @@ WCL
       | "`wdoc_part_header(c)`"               | "`<header class=\"site-header\">` with the site title" |
       | "`wdoc_part_navbar(c)`"               | "`<nav class=\"site-nav\">` with the home link, search and menu" |
       | "`wdoc_part_menu_tree(c)`"            | "The nested `<ul class=\"menu\">` on its own" |
-      | "`wdoc_part_menu_script(c.menu)`"     | "The one-time dropdown-toggle script. Empty with no `menu`" |
+      | "`wdoc_part_menu_script(c)`"          | "The one-time dropdown-toggle script. Empty when the nav has no nested entries" |
       | "`wdoc_part_content(c)`"              | "`<main class=\"site-main\">` holding the `content` slot" |
       | "`wdoc_part_book_css()`"              | "The `book` stylesheet" |
       | "`wdoc_part_sidebar(c)` †"            | "The fixed left sidebar: title, home link, search, toggle, TOC, footer buttons" |
       | "`wdoc_part_toc_tree(c)`"             | "The nested `<ul class=\"book-toc\">` on its own" |
-      | "`wdoc_part_sidebar_footer(c)`"       | "The pinned footer buttons. Empty with no `sidebar_footer`" |
+      | "`wdoc_part_sidebar_footer(c)`"       | "The pinned footer buttons. Empty with no `nav footer`" |
       | "`wdoc_part_book_content(c)` †"       | "The reading column plus its pagination" |
       | "`wdoc_part_book_rail(c)` †"          | "The right-hand \"on this page\" rail. Empty on a page with no h2 or h3" |
       | "`wdoc_part_pagenav(c)`"              | "The previous and next pair on its own" |
       | "`wdoc_part_website_css()`"           | "The `website` stylesheet" |
       | "`wdoc_part_presentation_css()`"      | "The deck stylesheet" |
-      | "`wdoc_part_deck(c)`"                 | "The slide grid built from `c.deck`" |
+      | "`wdoc_part_deck(c)`"                 | "The slide grid built from `c.nav`" |
       | "`wdoc_part_deck_chrome()`"           | "The deck progress bar, counter and nav hints" |
       | "`wdoc_part_presentation_player()`"   | "The bundled keyboard player script" |
   }
@@ -537,7 +569,7 @@ WCL
 
   h2 "Sidebar footer buttons"
 
-  p "The `book` sidebar pins buttons at its bottom. Declare them on the `site`:"
+  p "The `book` sidebar pins buttons at its bottom. They are a second `nav` of the site, called `footer`:"
 
   code wcl {
     source = <<'WCL'
@@ -545,10 +577,10 @@ site handbook {
   default_template = :book
   title            = "Team handbook"
 
-  toc { chapter "Welcome" { page = index } }
+  nav { item "Welcome" { page = index } }
 
-  sidebar_footer {
-    button "Source" {
+  nav footer {
+    item "Source" {
       href = "https://example.com/repo"
       icon = "lucide.chart-network"
     }
@@ -557,9 +589,7 @@ site handbook {
 WCL
   }
 
-  p "A `button` takes its label inline, then a link and an optional `icon` name. The link is either `page` or `href`. `page` is an in-site page name, and the build validates it, so an unknown one fails. `href` is any URL. `page` wins when a button gives both."
-
-  p "Each button reaches the template as a `FooterButton` on `c.footer`. The renderer resolves the icon first, so the field already holds **SVG markup**: embed it with `raw` rather than resolving it yourself."
+  p "Each item is an ordinary [nav item](wdoc_sites#navigation), so `page` is checked and `href` is not. The template reads them with `nav_entries(c, :footer)` and draws each icon with `icon(e.icon, [])`:"
 
   code html {
     source = <<'HTML'
@@ -572,9 +602,9 @@ WCL
 HTML
   }
 
-  p "The built-in book renders the button **icon-only** and puts the label in `title` and `aria-label`, so a row of buttons stays a row. A button with no `icon` falls back to its label as visible text, so it is never empty. An icon name that resolves to nothing does the same. That is the failure mode to watch for, because it is silent. [Icons](wdoc_icons) covers the packs and the naming."
+  p "The built-in book renders the button **icon-only** and puts the label in `title` and `aria-label`, so a row of buttons stays a row. A button with no `icon` shows its label as text, so it is never empty. An icon name that no icon set has gives a build warning, and the button shows its label. [Icons](wdoc_icons) covers the packs and the naming."
 
-  p "Only the `book` template reads `c.footer`. Declaring `sidebar_footer` on a `webpage` or `website` site is not an error. It renders nothing, unless your own template places `wdoc_part_sidebar_footer(c)`."
+  p "Only the `book` template draws this nav. On a `webpage` or `website` site it renders nothing, unless your own template places `wdoc_part_sidebar_footer(c)`."
 
   h2 "Writing html"
 
@@ -780,16 +810,16 @@ site handbook {
   title            = "Team handbook"
   theme_toggle     = true
 
-  toc {
-    chapter "Welcome" { page = index }
-    chapter "Practices" {
-      chapter "Code review" { page = review }
-      chapter "On call"     { page = oncall }
+  nav {
+    item "Welcome" { page = index }
+    item "Practices" {
+      item "Code review" { page = review }
+      item "On call"     { page = oncall }
     }
   }
 
-  sidebar_footer {
-    button "Source" {
+  nav footer {
+    item "Source" {
       href = "https://example.com/repo"
       icon = "lucide.chart-network"
     }
@@ -842,7 +872,7 @@ CONSOLE
 HTML
   }
 
-  p "Three chapters, not four: the `toc` has four entries, and `Practices` is a grouping heading with no `page`, so it never reaches the reading order. `page_metadata` did that, not the footer."
+  p "Three chapters, not four: the `nav` has four entries, and `Practices` is a grouping heading with no `page`, so it never reaches the reading order. `page_metadata` did that, not the footer."
 
   callout "Watch the line breaks" {
     kind = :warning
@@ -852,9 +882,9 @@ HTML
   h2 "Where to go next"
 
   list {
-    li "[Documents, pages and sites](wdoc_sites). The `site` block, `page` blocks, `toc` and `menu`, and the output tree the templates write into."
+    li "[Documents, pages and sites](wdoc_sites). The `site` block, `page` blocks, `nav`, and the output tree the templates write into."
     li "[Websites](wdoc_websites). Named slots, slot defaults and fallbacks, `<head>` assets, and the `website` template in full."
-    li "[Presentations](wdoc_presentations). The `deck` grid, collection templates and repeated slots."
+    li "[Presentations](wdoc_presentations). The slide grid, collection templates and repeated slots."
     li "[Themes](wdoc_styling). The `--wdoc-*` variables the built-in layouts consume."
     li "[Styling rules](wdoc_css). `style` bundles and the `css_style` constructor that places one."
     li "[Writing your own blocks](wdoc_extending). The other half of the `Html` vocabulary: a block's `lower`, and when a block is `@native` instead."

@@ -3046,7 +3046,7 @@ fn(ctx: TemplateCtx) -> PageMetadata
 SRC
   }
 
-  p "Return memoised reading order, neighbours and active TOC path plus authored heading metadata for the current template page. Site metadata is indexed once and no other page body is evaluated."
+  p "Return memoised reading order, neighbours and active nav path plus authored heading metadata for the current template page. Site metadata is indexed once and no other page body is evaluated."
 
   table {
     rows:
@@ -3057,11 +3057,11 @@ SRC
 
   code wcl {
     source = <<'SRC'
-{ let m = page_metadata(c); m.next }   # → the next TOC entry, or none
+{ let m = page_metadata(c); m.next }   # → the next nav entry, or none
 SRC
   }
 
-  p "wdoc's, not the language's. It reads the current template context and answers the page's reading order, neighbours, active TOC path and heading outline. The site index is memoised and no page body is lowered. See [Templates and layouts](wdoc_templates)."
+  p "wdoc's, not the language's. It reads the current template context and answers the page's reading order, neighbours, active nav path and heading outline. The site index is memoised and no page body is lowered. See [Templates and layouts](wdoc_templates)."
 
   h3 "site_pages"
 

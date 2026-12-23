@@ -71,38 +71,38 @@ type PageHandle extends SlotOwner {
   href:  utf8
 }
 
-// A node in the resolved table of contents handed to templates. Built
-// by the renderer from the `site`'s `toc` block. `href` is empty for a
-// grouping heading (a `chapter` with no `page`); `children` are nested
-// entries (any depth). Current-page facts live in `PageMetadata`.
-type TocEntry {
-  title:    utf8
-  href:     utf8
-  children: list<TocEntry>
-}
-
-// A node in the resolved navbar menu handed to templates. Built by the
-// renderer from the `site`'s `menu` block. `href` is the link target
-// (`<page>.html` for an internal `page`, the raw URL for an external
-// `href`, empty for a parent/grouping item with neither); `children` are
-// nested sub-menu entries (any depth). Templates compare an entry href with
-// `format("{}.html", TemplateCtx.page_name)` for current-page styling.
-type MenuEntry {
+// One entry of a site's navigation, as a template reads it. `href` is the link
+// target: the page's output file, else the raw URL, else empty for an entry
+// that only groups others. `page` is the linked page as data. `icon` is an
+// icon name for `Html::Icon`, empty for none.
+type NavEntry {
   label:    utf8
   href:     utf8
-  children: list<MenuEntry>
+  page:     PageRef?
+  icon:     utf8
+  children: list<NavEntry>
 }
 
-// A resolved sidebar-footer button handed to templates. Built by the
-// renderer from the `site`'s `sidebar_footer` block. `href` is the link
-// target (`<page>.html` for an internal `page`, the raw URL for an external
-// `href`, empty for neither); `icon` is the button's icon already rendered to
-// SVG markup (embed it with `Raw`), empty when the button declares none.
-type FooterButton {
-  label:   utf8
-  href:    utf8
-  icon:    utf8
+// One `nav` block of the site, resolved.
+type Navigation {
+  name:    symbol
+  entries: list<NavEntry>
 }
+
+// The entries of the nav called `name`, such as `nav_entries(c, :footer)`;
+// empty when the site declares no such nav. `c.nav` is the main one.
+let nav_entries = fn(c: TemplateCtx, name: symbol) -> list<NavEntry>
+  flatten(map(filter(c.navs, fn(n: Navigation) -> bool n.name == name),
+    fn(n: Navigation) -> list<NavEntry> n.entries))
+
+// Every page that `entries` link to, at any depth, in reading order.
+let nav_pages = fn(entries: list<NavEntry>) -> list<PageRef>
+  flatten(map(entries, fn(e: NavEntry) -> list<PageRef>
+    flatten([if e.page != none { [e.page] } else { [] }, nav_pages(e.children)])))
+
+// Whether `e` links to the page being rendered.
+let nav_current = fn(c: TemplateCtx, e: NavEntry) -> bool
+  e.href != "" && e.href == c.href
 
 // One authored in-page heading for the book's "on this page" rail. Derived
 // on demand by `page_metadata(c)` from h2 / h3 handles: `level` is 2 or 3,
@@ -115,19 +115,19 @@ type OnPageHeading {
   number: utf8
 }
 
-// Metadata derived for the current page. `reading_order` is the TOC flattened
+// Metadata derived for the current page. `reading_order` is the main nav flattened
 // to linked entries; neighbours are absent at either end (or when the page is
-// outside the TOC); `active_path` runs from the TOC root to `current`.
+// outside the nav); `active_path` runs from the top of the nav to `current`.
 // `headings` comes from the current page's authored h2/h3 handles. The
 // `page_metadata(c)` builtin memoises the site-level index and never evaluates
 // another page's body.
 type PageMetadata {
-  reading_order: list<TocEntry>
-  previous:      TocEntry?
-  current:       TocEntry?
+  reading_order: list<NavEntry>
+  previous:      NavEntry?
+  current:       NavEntry?
   current_href:  utf8
-  next:          TocEntry?
-  active_path:   list<TocEntry>
+  next:          NavEntry?
+  active_path:   list<NavEntry>
   headings:      list<OnPageHeading>
 }
 
@@ -141,16 +141,14 @@ type TemplateCtx extends SlotOwner {
   page:         PageRef?
   @doc("Every page in the current site, in source order (for building navigation).")
   pages:        list<PageRef>
+  @doc("The current page's output file, such as `blog/first.html`; empty in a collection template.")
+  href:         utf8
   @doc("Typed, lazily rendered page members. Non-empty only for a collection template.")
   members:      list<PageHandle>
-  @doc("The book TOC tree; flat (one entry per page) when the site declares no `toc`.")
-  toc:          list<TocEntry>
-  @doc("The site's curated navbar menu; empty when the site declares no `menu`.")
-  menu:         list<MenuEntry>
-  @doc("Pinned sidebar-footer buttons (the site's `sidebar_footer`); empty when none declared. Each carries its icon already rendered to SVG markup.")
-  footer:       list<FooterButton>
-  @doc("Optional presentation ordering over collection member handles; empty when the site declares no `deck`.")
-  deck:         list<DeckSection>
+  @doc("The entries of the site's main `nav`; one entry per page when the site declares none.")
+  nav:          list<NavEntry>
+  @doc("Every `nav` of the site by name; read one with `nav_entries(c, :footer)`.")
+  navs:         list<Navigation>
   @doc("Whether to render a light/dark toggle (the site's `theme_toggle` flag).")
   theme_toggle: bool
   @doc("Whether to render the site search box (the site's `search` flag).")
@@ -192,78 +190,40 @@ let slot = fn(c: SlotOwner, name: symbol) -> list<Html> [
   }
 ]
 
-// One table-of-contents entry. The inline label is the display title;
-// `page` (optional) links it to a page; nested `chapter`s are
-// sub-entries (3+ levels). A `chapter` with no `page` is a heading.
-// A nested `wdoc_repeater` (body = `chapter` blocks) emits one sub-entry
-// per element — data-driven navigation that tracks a collection.
-@block("chapter")
-type Chapter {
-  @inline(0) title: utf8
-  page: identifier?
-  @children("chapter") children: list<Chapter>
-  @children("wdoc_repeater") generators: list<WdocRepeater>
-}
-
-// The book's table of contents — an ordered, nestable tree of
-// `chapter` entries. Declared inside the `site` block. A `wdoc_repeater`
-// here (body = `chapter` blocks) emits one entry per element of `each`.
-@block("toc")
-type Toc {
-  @children("chapter") chapters: list<Chapter>
-  @children("wdoc_repeater") generators: list<WdocRepeater>
-}
-
-// One navbar menu item. The inline label is the display text; `page`
-// (optional) links it to a page (validated; rendered as `<page>.html`),
-// `href` (optional) links it to a raw/external URL; nested `item`s are
-// sub-menu entries (any depth). An item with children renders as a
-// click-to-open dropdown parent; an item with neither `page` nor `href`
-// nor children is a plain, non-link label. `page` wins over `href`.
+// One navigation entry. The label is the text to show; without one the entry
+// shows the title of its page. `page` links to a page (checked), `href` to any
+// other URL; an entry with neither only groups the entries inside it. `icon`
+// is an icon name (`set.name`). `pages = [a, b]` is short for one nested entry
+// per page, before the nested `item`s.
 @block("item")
-type MenuItem {
-  @inline(0) label: utf8
-  page: identifier?
-  href: utf8?
-  @children("item") children: list<MenuItem>
-  // A nested `wdoc_repeater` (body = `item` blocks) emits one sub-entry
-  // per element — e.g. one dropdown entry per record in a `body` block's
-  // list of releases.
+type NavItem {
+  @doc("The text to show. Without a label, the title of the page.")
+  @inline(0) label: utf8?
+  @doc("The page to link to. An unknown page is a build error.")
+  page:  identifier?
+  @doc("A URL to link to, for an entry that is not a page. `page` wins over it.")
+  href:  utf8?
+  @doc("An icon name (`set.name`) for the templates that draw one.")
+  icon:  utf8?
+  @doc("Pages to nest here, each under its own title.")
+  pages: list<identifier>?
+  @children("item") nav_items: list<NavItem>
+  // Its body holds `item`s: one entry per element of its `each`.
   @children("wdoc_repeater") generators: list<WdocRepeater>
 }
 
-// The site's navbar menu — an ordered, nestable tree of `item`s.
-// Declared inside the `site` block; rendered by the `webpage` template.
-// A `wdoc_repeater` here (body = `item` blocks) emits one entry per
-// element, so a menu can be data-driven (e.g. `each` a list of records
-// declared in a `body` block, one menu entry per record).
-@block("menu")
-type Menu {
-  @children("item") items: list<MenuItem>
+// A navigation tree of the site: the contents of a book, the menu of a
+// website, the slides of a deck. Every template reads the one called `main`,
+// which is the default name; others are for a template to ask for, as `book`
+// does with `footer`.
+@block("nav")
+type Nav {
+  @doc("The nav's name. The main navigation needs none.")
+  @default(:main) @inline(0) name: identifier
+  @doc("Pages to list first, each under its own title.")
+  pages: list<identifier>?
+  @children("item") nav_items: list<NavItem>
   @children("wdoc_repeater") generators: list<WdocRepeater>
-}
-
-// One pinned button at the bottom of the `book` sidebar. `page` (optional)
-// links it to a page (validated; rendered as `<page>.html`), `href` (optional)
-// links it to a raw/external URL (`page` wins over `href`); `icon` (optional)
-// is an icon name (`set.name`, e.g. `"lucide.chart-network"`) — the built-in
-// `book` template renders the button icon-only, using the inline label as the
-// hover tooltip / accessible name (and as the visible text when no `icon` is
-// given).
-@block("button")
-type SidebarButton {
-  @inline(0) label: utf8
-  page: identifier?
-  href: utf8?
-  icon: utf8?
-}
-
-// Pinned buttons at the bottom of the `book` template's sidebar — an
-// ordered list of `button`s, declared inside the `site` block. Use it to
-// surface a launcher (e.g. a reference index) without crowding the TOC.
-@block("sidebar_footer")
-type SidebarFooter {
-  @children("button") buttons: list<SidebarButton>
 }
 
 // Document descriptor. One per document; sets the default template and
@@ -345,23 +305,9 @@ type SiteConfig {
   ui_accent: symbol?
   @doc("Mode for `wf_*` wireframe elements — `:dark` (default) or `:light`.")
   ui_mode:   symbol?
-  @doc("Chapter tree for the `book` template.")
-  @child("toc") toc: Toc?
-  // Curated navbar menu (the `webpage` template renders it). Items may
-  // link to a page or external URL and nest into dropdowns. With no
-  // `menu`, `webpage` falls back to a flat list of every page.
-  @doc("Top navbar entries for the `webpage` template.")
-  @child("menu") menu: Menu?
-  // Pinned launcher buttons at the bottom of the `book` template's
-  // sidebar (each may link to a page or URL and carry an icon). Surfaced
-  // to templates as `TemplateCtx.footer`. Ignored by other templates.
-  @doc("Pinned buttons at the bottom of the `book` sidebar.")
-  @child("sidebar_footer") sidebar_footer: SidebarFooter?
-  // Presentation deck: groups this site's pages into the slide grid the
-  // `presentation` template renders (sections = columns, slides = rows).
-  // See `presentation.wcl`.
-  @doc("Slide grid for the `presentation` template.")
-  @child("deck") deck: Deck?
+  // With no main nav, a template gets one entry per page.
+  @doc("Navigation trees. The unnamed one is the site's main nav; `nav footer` holds the pinned buttons of the `book` sidebar.")
+  @children("nav") navs: list<Nav>
   // A collection template's non-repeated slots are filled here. Named fills
   // are interpreted against the selected template at build time; ordinary
   // ContentBlocks implicitly fill a non-repeated reserved `content` slot.
@@ -503,31 +449,36 @@ let home_link = fn(c: TemplateCtx, cls: utf8) -> list<Html> html {
 // One navbar menu entry: a click-toggle `<button>` when it has children
 // (a dropdown parent), an `<a>` when it links somewhere, or a plain
 // `<span>` label otherwise. The current page's link carries `current`.
-let menu_entry = fn(m: MenuEntry, current_href: utf8) -> list<Html> html {
-  if len(m.children) > 0 {
-    button m.label { class = "menu-toggle"; type = :button }
-  } else if m.href == "" {
-    span m.label { class = "menu-label" }
+let menu_entry = fn(c: TemplateCtx, e: NavEntry) -> list<Html> html {
+  if len(e.children) > 0 {
+    button { class = "menu-toggle"; type = :button; ...nav_label(e) }
+  } else if e.href == "" {
+    span { class = "menu-label"; ...nav_label(e) }
   } else {
-    a m.label {
-      class = ["menu-link", if m.href == current_href { "current" }]
-      href = m.href
+    a {
+      class = ["menu-link", if nav_current(c, e) { "current" }]
+      href = e.href
+      ...nav_label(e)
     }
   }
 }
 
+// What an entry shows: its icon, when it has one, and its label.
+let nav_label = fn(e: NavEntry) -> list<Html>
+  if e.icon == "" { [txt(e.label)] } else { [icon(e.icon, []), txt(format(" {}", e.label))] }
+
 // Render menu entries as a nested `<ul class="menu">` — recursive, so
 // the tree nests to any depth. An empty list renders nothing (no stray
 // `<ul>`), which also terminates the recursion at the leaves.
-let site_menu = fn(entries: list<MenuEntry>, current_href: utf8) -> list<Html> html {
+let site_menu = fn(c: TemplateCtx, entries: list<NavEntry>) -> list<Html> html {
   if len(entries) > 0 {
     ul {
       class = "menu"
       for entry in entries {
         li {
           class = if len(entry.children) > 0 { "has-submenu" }
-          ...menu_entry(entry, current_href)
-          ...site_menu(entry.children, current_href)
+          ...menu_entry(c, entry)
+          ...site_menu(c, entry.children)
         }
       }
     }
@@ -546,9 +497,8 @@ let menu_script = raw(
   "<script>(function(){function closeAll(keep){var o=document.querySelectorAll('.site-nav li.open');for(var i=0;i<o.length;i++){if(!keep||!o[i].contains(keep)){o[i].classList.remove('open');}}}document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('.site-nav .menu-toggle');if(t){e.preventDefault();var li=t.parentNode;var willOpen=!li.classList.contains('open');closeAll(li);if(willOpen){li.classList.add('open');}else{li.classList.remove('open');}}else{closeAll(null);}});})();</script>")
 
 // Stdlib `webpage` template: a Hugo-style site shell — a title header,
-// a nav, and the page content in <main>. The nav comes from the site's
-// `menu` (a curated, nestable dropdown structure); with no `menu` it
-// falls back to a flat link per page. Users can declare their own
+// a nav, and the page content in <main>. The navbar shows the site's main
+// `nav`, whose nested items open as dropdowns. Users can declare their own
 // `template <name> { render = ... }` blocks and select them with
 // `default_template` / a page's `template` field.
 // The site search box: an input plus a results dropdown, wired up by
@@ -665,18 +615,13 @@ let wdoc_part_header = fn(c: TemplateCtx) -> list<Html> html {
 }
 
 // The top navigation bar (`<nav class="site-nav">`): the back-to-root link,
-// the search box (when enabled), and the menu — the curated `menu` tree, or
-// a flat link per page when no `menu` is declared.
+// the search box (when enabled), and the main nav as a menu.
 let wdoc_part_navbar = fn(c: TemplateCtx) -> list<Html> html {
   nav {
     class = "site-nav"
     ...home_link(c, "site-home")
     ...wdoc_search_box(c.search)
-    if len(c.menu) == 0 {
-      for p in c.pages { a p.name { href = p.href } }
-    } else {
-      ...site_menu(c.menu, format("{}.html", c.page_name))
-    }
+    ...site_menu(c, c.nav)
   }
 }
 
@@ -685,15 +630,15 @@ let wdoc_part_content = fn(c: TemplateCtx) -> list<Html> html {
   main { class = "site-main"; ...slot(c, :content) }
 }
 
-// The one-time dropdown-toggle script — emit it once when the navbar uses a
-// curated `menu` (empty otherwise, matching the built-in webpage template).
-let wdoc_part_menu_script = fn(menu: list<MenuEntry>) -> list<Html>
-  if len(menu) > 0 { [menu_script] } else { [] }
+// The one-time dropdown-toggle script. Empty when no entry of the main nav has
+// entries below it, because there is then no dropdown to open.
+let wdoc_part_menu_script = fn(c: TemplateCtx) -> list<Html>
+  if any(c.nav, fn(e: NavEntry) -> bool len(e.children) > 0) { [menu_script] } else { [] }
 
 // The bare nested menu list (`<ul class="menu">`) — the navbar's menu without
 // the surrounding `<nav>`, for placing a dropdown menu anywhere you like.
 let wdoc_part_menu_tree = fn(c: TemplateCtx) -> list<Html>
-  site_menu(c.menu, format("{}.html", c.page_name))
+  site_menu(c, c.nav)
 
 // The full default `webpage` layout: style, header, navbar, content, and the
 // menu script. The `webpage` template is exactly this.
@@ -703,7 +648,7 @@ let wdoc_webpage_layout = fn(c: TemplateCtx) -> list<Html>
     wdoc_part_header(c),
     wdoc_part_navbar(c),
     wdoc_part_content(c),
-    wdoc_part_menu_script(c.menu),
+    wdoc_part_menu_script(c),
   ])
 
 template webpage {
@@ -714,11 +659,11 @@ template webpage {
 
 // One sidebar entry: a `<span>` heading when the entry has no page
 // (empty href), otherwise an `<a>` link (with `current` highlighting).
-let book_toc_link = fn(e: TocEntry, current_href: utf8) -> Html
+let book_toc_link = fn(e: NavEntry, current_href: utf8) -> Html
   if e.href == "" {
-    el("span", ["book-section"], [txt(e.title)])
+    el("span", ["book-section"], nav_label(e))
   } else {
-    ela("a", ["book-chapter", if e.href == current_href { "current" }], [["href", e.href]], [txt(e.title)])
+    ela("a", ["book-chapter", if e.href == current_href { "current" }], [["href", e.href]], nav_label(e))
   }
 
 // The expand/collapse affordance at the head of a TOC row. Always emitted
@@ -731,10 +676,10 @@ let book_toc_toggle = el("span", ["book-toc-toggle"], [])
 // also terminates the recursion at the leaves. A branch `<li>` carries
 // `book-branch` (plus `open` when it's on the active path), so its child
 // `<ul>` collapses by default and only the current page's ancestry expands.
-let book_toc = fn(entries: list<TocEntry>, m: PageMetadata) -> list<Html>
+let book_toc = fn(entries: list<NavEntry>, m: PageMetadata) -> list<Html>
   if len(entries) == 0 { [] }
   else {
-    [ el("ul", ["book-toc"], map(entries, fn(e: TocEntry) -> Html {
+    [ el("ul", ["book-toc"], map(entries, fn(e: NavEntry) -> Html {
         let has_children = len(e.children) > 0;
         el("li",
           if has_children { ["book-branch", if list_contains(m.active_path, e) { "open" }] } else { none },
@@ -746,18 +691,18 @@ let book_toc = fn(entries: list<TocEntry>, m: PageMetadata) -> list<Html>
   }
 
 // Bottom-of-page previous/next pagination, derived from the book reading
-// order supplied by `page_metadata`. Empty when the page isn't in the TOC;
+// order supplied by `page_metadata`. Empty when the page isn't in the main nav;
 // at the ends only the one existing neighbour is shown.
 let book_pagenav = fn(m: PageMetadata) -> list<Html> {
     let prev = if m.previous != none {
       let p = m.previous;
       [ ela("a", ["book-nav", "book-nav-prev"], [["href", p.href]],
-          [txt(format("← {}", p.title))]) ]
+          [txt(format("← {}", p.label))]) ]
     } else { [] };
     let next = if m.next != none {
       let nx = m.next;
       [ ela("a", ["book-nav", "book-nav-next"], [["href", nx.href]],
-          [txt(format("{} →", nx.title))]) ]
+          [txt(format("{} →", nx.label))]) ]
     } else { [] };
     if len(prev) == 0 && len(next) == 0 { [] } else {
       [ el("nav", ["book-pagenav"], flatten([prev, next])) ]
@@ -880,8 +825,7 @@ style "book_css" {
 // Stdlib `book` template: an mdbook-style layout — a fixed left
 // sidebar holding the book title and the table of contents (nested,
 // current chapter highlighted), and the page content in a reading
-// column. The TOC comes from the `site` block's `toc`; with no `toc`
-// declared the renderer falls back to a flat list of every page.
+// column. The table of contents is the site's main `nav`.
 // Book parts ─────────────────────────────────────────────────────────
 
 // The `book` template's `<style>` block — the fixed sidebar, nested TOC,
@@ -891,25 +835,25 @@ let wdoc_part_book_css = fn() -> list<Html> [
 ]
 
 // One pinned sidebar-footer button: an icon-only `<a class="book-footer-btn">`
-// linking to `b.href`, carrying the current page's highlight and the button's
-// icon (already rendered to SVG markup by the renderer, embedded via `Raw`).
+// linking to `b.href`, carrying the current page's highlight.
 // The label drives the `title` / `aria-label` (a hover tooltip + accessible
 // name) rather than visible text; a button with no icon falls back to its
 // label as text so it is never empty.
-let book_footer_button = fn(b: FooterButton, current_href: utf8) -> Html
-  ela("a", ["book-footer-btn", if b.href == current_href { "current" }],
+let book_footer_button = fn(c: TemplateCtx, b: NavEntry) -> Html
+  ela("a", ["book-footer-btn", if nav_current(c, b) { "current" }],
     [["href", b.href], ["title", b.label], ["aria-label", b.label]],
-    if b.icon == "" { [txt(b.label)] } else { [raw(b.icon)] })
+    if b.icon == "" { [txt(b.label)] } else { [icon(b.icon, [])] })
 
 // The pinned sidebar footer (`<div class="book-sidebar-footer">`): one button
-// per `c.footer` entry. Empty (renders nothing) when the site declares no
-// `sidebar_footer`. Pinned to the bottom of the sidebar by `book_css`.
-let wdoc_part_sidebar_footer = fn(c: TemplateCtx) -> list<Html>
-  if len(c.footer) == 0 { [] }
-  else {
-    [ el("div", ["book-sidebar-footer"], map(c.footer, fn(b: FooterButton) -> Html
-        book_footer_button(b, format("{}.html", c.page_name)))) ]
+// per entry of the site's `nav footer`. Empty when the site declares none.
+// Pinned to the bottom of the sidebar by `book_css`.
+let wdoc_part_sidebar_footer = fn(c: TemplateCtx) -> list<Html> {
+  let buttons = nav_entries(c, :footer);
+  if len(buttons) == 0 { [] } else {
+    [ el("div", ["book-sidebar-footer"],
+        map(buttons, fn(b: NavEntry) -> Html book_footer_button(c, b))) ]
   }
+}
 
 // The fixed left sidebar (`<nav class="book-sidebar">`): the book title, the
 // back-to-root link, the search box, the theme toggle, the TOC tree, the
@@ -923,7 +867,7 @@ let wdoc_part_sidebar_with_metadata = fn(c: TemplateCtx, m: PageMetadata) -> lis
     home_link(c, "book-home"),
     wdoc_search_box(c.search),
     if c.theme_toggle { book_theme_toggle } else { [] },
-    book_toc(c.toc, m),
+    book_toc(c.nav, m),
     wdoc_part_sidebar_footer(c),
     [book_sidebar_scroll, book_sidebar_toggle],
   ])),
@@ -979,10 +923,10 @@ let wdoc_part_book_rail = fn(c: TemplateCtx) -> list<Html>
 // The nested TOC list (`<ul class="book-toc">`) on its own — the sidebar's
 // chapter tree without the surrounding `<nav>`.
 let wdoc_part_toc_tree = fn(c: TemplateCtx) -> list<Html>
-  book_toc(c.toc, page_metadata(c))
+  book_toc(c.nav, page_metadata(c))
 
 // The bottom-of-page previous/next pagination, derived from the TOC reading
-// order (empty when the current page isn't in the TOC).
+// order (empty when the current page isn't in the main nav).
 let wdoc_part_pagenav = fn(c: TemplateCtx) -> list<Html>
   book_pagenav(page_metadata(c))
 

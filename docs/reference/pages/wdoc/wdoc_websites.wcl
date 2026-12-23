@@ -493,7 +493,7 @@ site acme {
   root             = true
   theme_toggle     = true
 
-  menu {
+  nav {
     item "Home"    { page = index }
     item "Pricing" { page = pricing }
   }
@@ -539,7 +539,7 @@ let wdoc_website_layout = fn(c: TemplateCtx) -> list<Html>
     website_slot_section(c, :hero,   "section", "ws-hero"),
     [ website_body(c) ],
     [ website_footer(c) ],
-    wdoc_part_menu_script(c.menu),
+    wdoc_part_menu_script(c),
   ])
 WCL
   }
@@ -547,7 +547,7 @@ WCL
   list {
     li "**`wdoc_part_website_css()`.** The default header, hero, grid and footer styling, as a `<style>` placed in the body. Drop this line and every other part still works, unstyled."
     li "**`website_header(c)`.** The sticky `<header class=\"ws-header\">`: the site title as a link home, then the nav, then the controls."
-    li "**The nav.** The site's curated `menu` tree, via `wdoc_part_menu_tree(c)`. With no `menu` block declared, the header falls back to a flat `<ul class=\"menu\">` of one link per page, so a two-page site needs no nav configuration at all. The entry matching the current page carries the `current` class."
+    li "**The nav.** The site's main `nav`, via `wdoc_part_menu_tree(c)`. Nested items are dropdowns, and the entry for the current page carries the `current` class."
     li "**`website_header_controls(c)`.** The right-hand cluster: `wdoc_part_search_box` when the site sets `search = true`, and `wdoc_part_theme_toggle` when it sets `theme_toggle = true`. With neither flag set the layout emits no cluster, so the header keeps the shape it had before."
     li "**`website_body(c)`.** `<main>`, plus an `<aside>` beside it only when the page filled `sidebar`. The `has-aside` class on the wrapper is what switches the grid to two columns."
     li "**`website_footer(c)`.** `<footer class=\"ws-footer\">` around the `footer` slot. It places the slot unconditionally, because the slot's own default guarantees something is there."
@@ -585,7 +585,7 @@ CONSOLE
 
   list {
     li "[Templates and layouts](wdoc_templates). `template`, `TemplateCtx`, the stdlib parts and the `el` constructor family this chapter builds on."
-    li "[Documents, pages and sites](wdoc_sites). The `site` block in full, `menu`, `root`, and the shape of the output tree."
+    li "[Documents, pages and sites](wdoc_sites). The `site` block in full, `nav`, `root`, and the shape of the output tree."
     li "[Themes](wdoc_styling). `theme` and `accent`."
     li "[Styling rules](wdoc_css). The structured `class` and `style` blocks the comparison table names."
     li "[Presentations](wdoc_presentations). Repeated slots, written `content*`, and the collection templates they turn on."

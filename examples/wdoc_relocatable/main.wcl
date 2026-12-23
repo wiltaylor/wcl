@@ -33,9 +33,9 @@ site handbook {
   default_template = :book
   title = "Relocatable handbook"
   root  = true
-  toc {
-    chapter "Start" { page = "index" }
-    chapter "Guide" { page = "guide" }
+  nav {
+    item "Start" { page = "index" }
+    item "Guide" { page = "guide" }
   }
 }
 

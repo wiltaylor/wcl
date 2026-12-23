@@ -53,6 +53,7 @@ mod html;
 mod inline;
 mod markdown;
 mod native;
+mod nav;
 mod page_metadata;
 mod pages;
 pub mod pdf;

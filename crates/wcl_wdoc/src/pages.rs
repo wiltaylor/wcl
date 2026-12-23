@@ -25,11 +25,17 @@ pub(crate) fn is_page(block: &Block<'_>) -> bool {
 }
 
 /// The name a page is shown under: its `title`, else its first top-level
-/// heading, else its page name.
+/// heading, else its first heading of any level, else its page name.
 pub(crate) fn page_title(page: &Block<'_>) -> String {
     field_utf8(page, "title")
         .filter(|title| !title.is_empty())
         .or_else(|| heading_title(page))
+        .or_else(|| {
+            page.blocks()
+                .find(|b| matches!(b.kind(), "h2" | "h3" | "h4" | "h5" | "h6"))
+                .and_then(|b| label_string(&b))
+                .filter(|title| !title.is_empty())
+        })
         .or_else(|| label_string(page))
         .unwrap_or_default()
 }
@@ -73,6 +79,22 @@ pub(crate) fn page_ref(page: &Block<'_>) -> Value {
         ("data".to_string(), authored_block_value(page)),
     ]);
     Value::record(vec!["PageRef".to_string()], fields)
+}
+
+/// The `PageRef` of the page called `name` in the list `pages`; `none` when no
+/// page has that name, as in a collection template, which has no one page.
+pub(crate) fn find_page(pages: &Value, name: &str) -> Value {
+    let Value::List(pages) = pages else {
+        return Value::None;
+    };
+    pages
+        .iter()
+        .find(|page| {
+            matches!(page, Value::Record { fields, .. }
+                if matches!(fields.get("name"), Some(Value::Utf8(n)) if n == name))
+        })
+        .cloned()
+        .unwrap_or(Value::None)
 }
 
 /// Install the `site_pages(kind)` builtin into a wdoc environment.

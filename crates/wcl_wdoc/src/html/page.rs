@@ -78,327 +78,6 @@ pub(crate) fn find_template<'a>(doc: &'a Document, name: &str) -> Option<Block<'
     library
 }
 
-/// One node of a book's table of contents, read from the `site`
-/// block's `toc`. `page` is the linked page name (None ⇒ a grouping
-/// heading); `children` are nested entries.
-pub(crate) struct TocNode {
-    /// The entry heading.
-    pub title: String,
-    /// Page this entry links to; `None` for a grouping heading.
-    pub page: Option<String>,
-    /// Nested entries beneath this one.
-    pub children: Vec<TocNode>,
-}
-
-/// Recursively read same-kind child blocks nested inside `block` into
-/// nodes, preserving source order. `mk` builds each node from the block
-/// and its already-read children. Shared by the `toc`/`menu` readers.
-/// Recursively read `chapter` blocks nested inside `block` into
-/// [`TocNode`]s, preserving source order. A `wdoc_repeater` child (body =
-/// `chapter` blocks) is expanded in place into one entry per element of
-/// its `each` list — data-driven navigation that tracks a collection.
-pub(crate) fn read_chapters(block: &Block<'_>) -> Vec<TocNode> {
-    let mut out = Vec::new();
-    for ch in block.blocks() {
-        push_toc_child(&ch, &mut out);
-    }
-    out
-}
-
-/// Append one TOC child to `out`: a `chapter` becomes a node (recursing for
-/// nested chapters / repeaters); a `wdoc_repeater` expands to one node per
-/// element, each carrying its binding scope. Other kinds are ignored.
-fn push_toc_child(ch: &Block<'_>, out: &mut Vec<TocNode>) {
-    match ch.kind() {
-        "chapter" => out.push(TocNode {
-            title: label_string(ch).unwrap_or_default(),
-            page: field_id(ch, "page"),
-            children: read_chapters(ch),
-        }),
-        "wdoc_repeater" if ch.binding_scope_depth() <= MAX_LOWER_DEPTH => {
-            for c in expand_repeater_children(ch) {
-                push_toc_child(&c, out);
-            }
-        }
-        _ => {}
-    }
-}
-
-/// Read the book's table of contents from a `site` block's `toc`
-/// child. Empty when there is no `toc` (callers fall back to a flat
-/// page list).
-pub(crate) fn read_toc(site: &Block<'_>) -> Vec<TocNode> {
-    match site.block("toc") {
-        Some(toc) => read_chapters(&toc),
-        None => Vec::new(),
-    }
-}
-
-/// Build an immutable site-level `list<Record>` from navigation nodes.
-/// Shared by `toc_to_value`/`menu_to_value`; `ty`/`label_field` name the
-/// record and its label key, and the closures read the label, href, and
-/// children.
-fn nodes_to_value<T>(
-    nodes: &[T],
-    ty: &str,
-    label_field: &str,
-    label: &impl Fn(&T) -> String,
-    href: &impl Fn(&T) -> String,
-    children: &impl Fn(&T) -> &[T],
-) -> Value {
-    Value::List(
-        nodes
-            .iter()
-            .map(|n| {
-                let mut m = BTreeMap::new();
-                m.insert(label_field.to_string(), Value::Utf8(label(n)));
-                m.insert("href".to_string(), Value::Utf8(href(n)));
-                m.insert(
-                    "children".to_string(),
-                    nodes_to_value(children(n), ty, label_field, label, href, children),
-                );
-                Value::Record {
-                    ty: vec![ty.to_string()],
-                    fields: std::sync::Arc::new(m),
-                }
-            })
-            .collect::<Vec<_>>()
-            .into(),
-    )
-}
-
-/// Build the site-level TOC once. Current-page facts come from
-/// `page_metadata(ctx)`, so this value is identical for every page.
-pub(crate) fn toc_to_value(nodes: &[TocNode]) -> Value {
-    nodes_to_value(
-        nodes,
-        "TocEntry",
-        "title",
-        &|n: &TocNode| n.title.clone(),
-        &|n: &TocNode| n.page.as_ref().map(|p| page_href(p)).unwrap_or_default(),
-        &|n: &TocNode| n.children.as_slice(),
-    )
-}
-
-/// Reify a flat page list as a contents structure, for sites that
-/// declare no explicit `toc`.
-pub(crate) fn flat_toc_to_value(pages: &[(String, String, String)]) -> Value {
-    Value::list(
-        pages
-            .iter()
-            .map(|(_, href, title)| {
-                let mut fields = BTreeMap::new();
-                fields.insert("title".to_string(), Value::Utf8(title.clone()));
-                fields.insert("href".to_string(), Value::Utf8(href.clone()));
-                fields.insert("children".to_string(), Value::list(Vec::new()));
-                Value::record(vec!["TocEntry".to_string()], fields)
-            })
-            .collect(),
-    )
-}
-
-/// One node of a site's navbar menu, read from the `site` block's
-/// `menu`. `page` is an internal page link (validated), `href` an
-/// external/raw URL; an item with neither (and no children) is a plain
-/// label. `children` are nested sub-menu items.
-pub(crate) struct MenuNode {
-    /// Text shown for this item.
-    pub label: String,
-    /// Page this entry links to; `None` for a grouping heading.
-    pub page: Option<String>,
-    /// External or raw URL, for items that are not internal links.
-    pub href: Option<String>,
-    /// Nested sub-menu items.
-    pub children: Vec<MenuNode>,
-}
-
-/// Recursively read `item` blocks nested inside `block` into
-/// [`MenuNode`]s, preserving source order.
-pub(crate) fn read_menu_items(block: &Block<'_>) -> Vec<MenuNode> {
-    let mut out = Vec::new();
-    for it in block.blocks() {
-        push_menu_child(&it, &mut out);
-    }
-    out
-}
-
-/// Append one menu child to `out`: an `item` becomes a node (recursing for
-/// nested items / repeaters); a `wdoc_repeater` expands to one node per
-/// element of its `each` list — data-driven navigation (e.g. `each` a list
-/// of records declared in a `body` block, one entry per record). Other
-/// kinds are ignored.
-fn push_menu_child(it: &Block<'_>, out: &mut Vec<MenuNode>) {
-    match it.kind() {
-        "item" => out.push(MenuNode {
-            label: label_string(it).unwrap_or_default(),
-            page: field_id(it, "page"),
-            href: field_utf8(it, "href"),
-            children: read_menu_items(it),
-        }),
-        "wdoc_repeater" if it.binding_scope_depth() <= MAX_LOWER_DEPTH => {
-            for c in expand_repeater_children(it) {
-                push_menu_child(&c, out);
-            }
-        }
-        _ => {}
-    }
-}
-
-/// Read the site's navbar menu from a `site` block's `menu` child.
-/// Empty when there is no `menu` (the `webpage` template then falls
-/// back to a flat page list).
-pub(crate) fn read_menu(site: &Block<'_>) -> Vec<MenuNode> {
-    match site.block("menu") {
-        Some(menu) => read_menu_items(&menu),
-        None => Vec::new(),
-    }
-}
-
-/// Build a `list<MenuEntry>` `Value` from `nodes`, resolving each item's
-/// `href` (an internal `page` wins → `<page>.html`, else the raw `href`,
-/// else empty for a parent/grouping item). Current-link styling is derived
-/// from the page name by the template.
-pub(crate) fn menu_to_value(nodes: &[MenuNode]) -> Value {
-    nodes_to_value(
-        nodes,
-        "MenuEntry",
-        "label",
-        &|n: &MenuNode| n.label.clone(),
-        &|n: &MenuNode| match (&n.page, &n.href) {
-            (Some(p), _) => page_href(p),
-            (None, Some(h)) => h.clone(),
-            (None, None) => String::new(),
-        },
-        &|n: &MenuNode| n.children.as_slice(),
-    )
-}
-
-/// Build the site-level sidebar footer once. Current-page styling is derived
-/// by the template from each stable href and `TemplateCtx.page_name`.
-pub(crate) fn footer_to_value(nodes: &[FooterButtonNode], patterns: &InlinePatterns) -> Value {
-    Value::list(
-        nodes
-            .iter()
-            .map(|button| {
-                let href = match (&button.page, &button.href) {
-                    (Some(page), _) => page_href(page),
-                    (None, Some(href)) => href.clone(),
-                    (None, None) => String::new(),
-                };
-                let icon = button
-                    .icon
-                    .as_deref()
-                    .and_then(|name| patterns.icons().resolve_html_icon(name, &[]))
-                    .unwrap_or_default();
-                let mut fields = BTreeMap::new();
-                fields.insert("label".to_string(), Value::Utf8(button.label.clone()));
-                fields.insert("href".to_string(), Value::Utf8(href));
-                fields.insert("icon".to_string(), Value::Utf8(icon));
-                Value::record(vec!["FooterButton".to_string()], fields)
-            })
-            .collect(),
-    )
-}
-
-/// One pinned sidebar-footer button, read from the `site` block's
-/// `sidebar_footer`. `page` is an internal page link (validated), `href`
-/// an external/raw URL; `icon` is the icon name (`set.name`) to draw
-/// beside the label, resolved to SVG markup at render time.
-pub(crate) struct FooterButtonNode {
-    /// Text shown for this item.
-    pub label: String,
-    /// Page this entry links to; `None` for a grouping heading.
-    pub page: Option<String>,
-    /// External or raw URL, for items that are not internal links.
-    pub href: Option<String>,
-    /// Icon name (`set.name`) drawn beside the label.
-    pub icon: Option<String>,
-}
-
-/// Read the pinned sidebar-footer buttons from a `site` block's
-/// `sidebar_footer` child. Empty when there is none (templates then
-/// render no footer).
-pub(crate) fn read_sidebar_footer(site: &Block<'_>) -> Vec<FooterButtonNode> {
-    let Some(footer) = site.block("sidebar_footer") else {
-        return Vec::new();
-    };
-    footer
-        .blocks()
-        .filter(|b| b.kind() == "button")
-        .map(|b| FooterButtonNode {
-            label: label_string(&b).unwrap_or_default(),
-            page: field_id(&b, "page"),
-            href: field_utf8(&b, "href"),
-            icon: field_utf8(&b, "icon"),
-        })
-        .collect()
-}
-
-/// One section of a presentation deck, read from the `site` block's
-/// `deck`. `title` is the section heading; `slides` are the page names
-/// it shows, in order.
-pub(crate) struct DeckSectionNode {
-    /// The entry heading.
-    pub title: String,
-    /// Page names this section shows, in order.
-    pub slides: Vec<String>,
-}
-
-/// Append one deck child to `out`: a `section` becomes a node (expanding
-/// repeaters among its slides); a `wdoc_repeater` expands to one section per
-/// element, each carrying its binding scope — the same data-driven shape the
-/// book `toc` supports. Other kinds are ignored.
-fn push_deck_child(ch: &Block<'_>, out: &mut Vec<DeckSectionNode>) {
-    match ch.kind() {
-        "section" => {
-            let mut slides = Vec::new();
-            for s in ch.blocks() {
-                push_deck_slide(&s, &mut slides);
-            }
-            out.push(DeckSectionNode {
-                title: label_string(ch).unwrap_or_default(),
-                slides,
-            });
-        }
-        "wdoc_repeater" if ch.binding_scope_depth() <= MAX_LOWER_DEPTH => {
-            for c in expand_repeater_children(ch) {
-                push_deck_child(&c, out);
-            }
-        }
-        _ => {}
-    }
-}
-
-/// Append one slide name to `out`: a `slide`'s page is its inline label; a
-/// `wdoc_repeater` expands to one slide per element.
-fn push_deck_slide(ch: &Block<'_>, out: &mut Vec<String>) {
-    match ch.kind() {
-        "slide" => out.extend(label_string(ch)),
-        "wdoc_repeater" if ch.binding_scope_depth() <= MAX_LOWER_DEPTH => {
-            for c in expand_repeater_children(ch) {
-                push_deck_slide(&c, out);
-            }
-        }
-        _ => {}
-    }
-}
-
-/// Read the presentation deck from a `site` block's `deck` child: each
-/// `section` becomes a [`DeckSectionNode`] holding its `slide` page
-/// names (a slide's page is its inline label). Sections and slides may be
-/// generated by `wdoc_repeater`s (like the book `toc`). Empty when there
-/// is no `deck`.
-pub(crate) fn read_deck(site: &Block<'_>) -> Vec<DeckSectionNode> {
-    let Some(deck) = site.block("deck") else {
-        return Vec::new();
-    };
-    let mut out = Vec::new();
-    for ch in deck.blocks() {
-        push_deck_child(&ch, &mut out);
-    }
-    out
-}
-
 /// A rendered template, split into the page `<body>` and any `<head>`
 /// content the template emitted via top-level `Html::Head`
 /// fundamentals (hoisted out of the body — see [`head_fundamental_html`]).
@@ -474,8 +153,6 @@ pub(crate) fn collection_slot_miss(requested: &str) -> Option<String> {
 pub(crate) struct CollectionTemplateInput<'a> {
     /// The member pages, in site order.
     pub pages: &'a [Block<'a>],
-    /// Deck sections, when the site is a presentation.
-    pub deck: &'a [DeckSectionNode],
 }
 
 /// Render a page through `template`'s `render` function. Builds a
@@ -495,9 +172,8 @@ pub(crate) fn render_template<'a>(
     title: &str,
     page_name: &str,
     pages: &Value,
-    toc: &Value,
-    menu: &Value,
-    footer: &Value,
+    nav: &Value,
+    navs: &Value,
     collection: Option<CollectionTemplateInput<'a>>,
     theme_toggle: bool,
     home_href: &str,
@@ -607,10 +283,6 @@ pub(crate) fn render_template<'a>(
     } else {
         Value::list(Vec::new())
     };
-    let deck = collection
-        .as_ref()
-        .map(|input| deck_to_page_handles(input.deck, &members))
-        .unwrap_or_else(|| Value::list(Vec::new()));
     let mut ctx = BTreeMap::new();
     ctx.insert("content".to_string(), content);
     ctx.insert("slots".to_string(), slots);
@@ -624,15 +296,22 @@ pub(crate) fn render_template<'a>(
     );
     ctx.insert("title".to_string(), Value::Utf8(title.to_string()));
     ctx.insert("page_name".to_string(), Value::Utf8(page_name.to_string()));
-    ctx.insert("page".to_string(), current_page(pages, page_name));
+    ctx.insert(
+        "page".to_string(),
+        crate::pages::find_page(pages, page_name),
+    );
+    ctx.insert(
+        "href".to_string(),
+        Value::Utf8(if page_name.is_empty() {
+            String::new()
+        } else {
+            page_href(page_name)
+        }),
+    );
     ctx.insert("pages".to_string(), pages.clone());
     ctx.insert("members".to_string(), members);
-    ctx.insert("toc".to_string(), toc.clone());
-    ctx.insert("menu".to_string(), menu.clone());
-    ctx.insert("footer".to_string(), footer.clone());
-    // The resolved presentation deck — populated only on the
-    // presentation build path, empty (an empty list) for normal pages.
-    ctx.insert("deck".to_string(), deck);
+    ctx.insert("nav".to_string(), nav.clone());
+    ctx.insert("navs".to_string(), navs.clone());
     ctx.insert("theme_toggle".to_string(), Value::Bool(theme_toggle));
     ctx.insert("search".to_string(), Value::Bool(search));
     ctx.insert("home_href".to_string(), Value::Utf8(home_href.to_string()));
@@ -723,22 +402,6 @@ pub(crate) fn render_template<'a>(
     rendered.body = process_footnotes(&rendered.body);
     rendered.duplicate_id = duplicate_id.borrow().clone();
     rendered
-}
-
-/// The `PageRef` of the page called `name`; `none` in a collection template,
-/// which has no one current page.
-fn current_page(pages: &Value, name: &str) -> Value {
-    let Value::List(pages) = pages else {
-        return Value::None;
-    };
-    pages
-        .iter()
-        .find(|page| {
-            matches!(page, Value::Record { fields, .. }
-                if matches!(fields.get("name"), Some(Value::Utf8(n)) if n == name))
-        })
-        .cloned()
-        .unwrap_or(Value::None)
 }
 
 /// Walk emitted markup for an `id` already claimed on this page,
@@ -837,42 +500,6 @@ fn expand_template_page_blocks<'a>(block: Block<'a>, out: &mut Vec<Block<'a>>) {
     } else {
         out.push(block);
     }
-}
-
-/// Map deck sections onto the page handles they show, in slide order.
-fn deck_to_page_handles(nodes: &[DeckSectionNode], members: &Value) -> Value {
-    let Value::List(member_values) = members else {
-        return Value::list(Vec::new());
-    };
-    let by_name: BTreeMap<&str, &Value> = member_values
-        .iter()
-        .filter_map(|member| {
-            let Value::Record { fields, .. } = member else {
-                return None;
-            };
-            let name = match fields.get("name")? {
-                Value::Utf8(name) | Value::Ascii(name) | Value::Identifier(name) => name.as_str(),
-                _ => return None,
-            };
-            Some((name, member))
-        })
-        .collect();
-    Value::list(
-        nodes
-            .iter()
-            .map(|section| {
-                let slides = section
-                    .slides
-                    .iter()
-                    .filter_map(|name| by_name.get(name.as_str()).map(|value| (*value).clone()))
-                    .collect();
-                let mut fields = BTreeMap::new();
-                fields.insert("title".to_string(), Value::Utf8(section.title.clone()));
-                fields.insert("slides".to_string(), Value::list(slides));
-                Value::record(vec!["DeckSection".to_string()], fields)
-            })
-            .collect(),
-    )
 }
 
 /// Reify one authored block into the public, immutable query shape while

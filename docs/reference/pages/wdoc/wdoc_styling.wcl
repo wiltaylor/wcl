@@ -69,8 +69,8 @@ site handbook {
   accent           = :green       # one of the eight hue roles
   theme_toggle     = true         # adds the light/dark button
 
-  toc {
-    chapter "Colour" { page = colour }
+  nav {
+    item "Colour" { page = colour }
   }
 }
 
@@ -344,7 +344,7 @@ site handbook {
   theme            = :house
   theme_toggle     = true
 
-  toc { chapter "Colour" { page = colour } }
+  nav { item "Colour" { page = colour } }
 }
 
 page colour {

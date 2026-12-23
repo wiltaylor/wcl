@@ -1,7 +1,7 @@
 //! Memoised metadata queries for page templates.
 //!
 //! The builtin in this module only receives the already-prepared template
-//! context. It indexes the site TOC once per shared `toc` value and derives
+//! context. It indexes the site's main nav once per shared `nav` value and derives
 //! current-page heading facts from authored block handles; it never asks the
 //! document evaluator for another page's body.
 
@@ -20,27 +20,27 @@ struct MetadataCache {
     sites: Vec<SiteIndex>,
 }
 
-/// One site's navigation data: its contents tree, the linear reading
+/// One site's navigation data: its nav tree, the linear reading
 /// order derived from it, and the lookups a page needs to place
 /// itself in both.
 struct SiteIndex {
-    /// The contents tree as document data.
-    toc: Arc<Vec<Value>>,
+    /// The nav tree as document data.
+    nav: Arc<Vec<Value>>,
     /// Pages flattened into reading order.
     reading_order: Arc<Vec<Value>>,
     /// Page name → its index in `reading_order`, for next/previous links.
     positions: HashMap<String, usize>,
-    /// Page name → its ancestor chain in the contents tree, so a page can
+    /// Page name → its ancestor chain in the nav tree, so a page can
     /// highlight its own branch.
     active_paths: HashMap<String, Arc<Vec<Value>>>,
 }
 
 impl SiteIndex {
-    /// Build the reading order and lookups from a contents tree.
-    fn new(toc: Arc<Vec<Value>>) -> Self {
+    /// Build the reading order and lookups from a nav tree.
+    fn new(nav: Arc<Vec<Value>>) -> Self {
         let mut reading_order = Vec::new();
         let mut active_paths = HashMap::new();
-        index_toc(&toc, &mut Vec::new(), &mut reading_order, &mut active_paths);
+        index_nav(&nav, &mut Vec::new(), &mut reading_order, &mut active_paths);
         let mut positions = HashMap::new();
         for (index, entry) in reading_order.iter().enumerate() {
             if let Some(href) = record_string(entry, "href") {
@@ -48,7 +48,7 @@ impl SiteIndex {
             }
         }
         Self {
-            toc,
+            nav,
             reading_order: Arc::new(reading_order),
             positions,
             active_paths,
@@ -64,18 +64,18 @@ pub(crate) fn register(env: &mut Environment) {
         from_fn(move |ctx: Value| -> Result<Value, String> {
             let fields = record_fields(&ctx, "page_metadata expects a TemplateCtx record")?;
             let page_name = string_field(fields, "page_name")?;
-            let toc = list_field(fields, "toc")?;
+            let nav = list_field(fields, "nav")?;
             let content = list_field(fields, "content")?;
 
             let mut cache = cache.lock().unwrap_or_else(|e| e.into_inner());
             let site_idx = match cache
                 .sites
                 .iter()
-                .position(|site| Arc::ptr_eq(&site.toc, &toc))
+                .position(|site| Arc::ptr_eq(&site.nav, &nav))
             {
                 Some(i) => i,
                 None => {
-                    cache.sites.push(SiteIndex::new(toc.clone()));
+                    cache.sites.push(SiteIndex::new(nav.clone()));
                     cache.sites.len() - 1
                 }
             };
@@ -83,7 +83,7 @@ pub(crate) fn register(env: &mut Environment) {
             Ok(metadata_value(site, page_name, &content))
         })
         .doc(
-            "Return memoised reading order, neighbours and active TOC path plus authored \
+            "Return memoised reading order, neighbours and active nav path plus authored \
              heading metadata for the current template page. Site metadata is indexed once \
              and no other page body is evaluated.",
         )
@@ -126,9 +126,9 @@ fn metadata_value(site: &SiteIndex, page_name: &str, content: &[Value]) -> Value
     Value::record(vec!["PageMetadata".to_string()], fields)
 }
 
-/// Walk the contents tree, recording each page's reading position and
+/// Walk the nav tree, recording each page's reading position and
 /// ancestor path.
-fn index_toc(
+fn index_nav(
     nodes: &[Value],
     ancestors: &mut Vec<Value>,
     reading_order: &mut Vec<Value>,
@@ -141,7 +141,7 @@ fn index_toc(
             active_paths.insert(href.to_string(), Arc::new(ancestors.clone()));
         }
         if let Some(children) = record_list(node, "children") {
-            index_toc(children, ancestors, reading_order, active_paths);
+            index_nav(children, ancestors, reading_order, active_paths);
         }
         ancestors.pop();
     }

@@ -100,12 +100,12 @@ type WdocContent extends ContentBlock {
 //     (resp. `SvgBlock`s) — repeated content / shapes;
 //   • at the document root its body is `page` blocks — one rendered page per
 //     element (the page's interpolated label becomes the route);
-//   • inside a `toc` / `chapter` its body is `chapter` blocks — one TOC entry
-//     per element.
-// The `page` / `chapter` / structured-CSS slots below register those
+//   • inside a `nav` / `item` its body is `item` blocks — one navigation
+//     entry per element.
+// The `page` / `item` / structured-CSS slots below register those
 // placements so the validator accepts them. They take effect only where the
-// renderer looks for them (document root for pages, the TOC reader for
-// chapters, the CSS-collection pass for structured rules); a slot block
+// renderer looks for them (document root for pages, the nav reader
+// for items, the CSS-collection pass for structured rules); a slot block
 // placed where its consumer doesn't look is structurally legal but ignored.
 // `@contextual`: placement is decided by context, not by kind — the
 // repeater is legal wherever children are allowed at all, and its body is
@@ -119,7 +119,7 @@ type WdocRepeater extends ContentBlock {
   as: symbol
   @children(ContentBlock)    children: list<ContentBlock>
   @children(SitePage)     pages:    list<SitePage>
-  @children("chapter")    chapters: list<Chapter>
+  @children("item")       nav_items: list<NavItem>
   @children("class")      classes:  list<Class>
   @children("base")       bases:    list<Base>
   @children("font_face")  fonts:    list<FontFace>

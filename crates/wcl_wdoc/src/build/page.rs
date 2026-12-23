@@ -12,8 +12,7 @@ use super::sites::{SiteSpec, collect_duplicate_id};
 use super::slots::{declared_slots, expand_page_repeaters, site_declared_slot_names};
 use crate::css_lint::ClassScan;
 use crate::html::{
-    CollectionTemplateInput, DeckSectionNode, find_template, render_block, render_page,
-    render_template,
+    CollectionTemplateInput, find_template, render_block, render_page, render_template,
 };
 use crate::inline::InlinePatterns;
 use crate::render::{field_bool, field_utf8};
@@ -127,14 +126,10 @@ pub(super) struct PageRenderCtx<'a> {
     pub(super) site_title: Option<&'a str>,
     /// Whether to render the light/dark toggle.
     pub(super) theme_toggle: bool,
-    /// The table of contents, as rendered data.
-    pub(super) toc: &'a Value,
-    /// The navigation menu, as rendered data.
-    pub(super) menu: &'a Value,
-    /// The footer, as rendered data.
-    pub(super) footer: &'a Value,
-    /// Section tree for a presentation deck.
-    pub(super) deck_nodes: &'a [DeckSectionNode],
+    /// The entries of the site's main nav, as a template reads them.
+    pub(super) nav: &'a Value,
+    /// Every nav of the site by name, as a template reads them.
+    pub(super) navs: &'a Value,
     /// Every page of the site, as rendered data.
     pub(super) pages_value: &'a Value,
     /// Link target for the home affordance.
@@ -168,12 +163,10 @@ pub(super) fn build_collection_page(
         &title,
         "",
         ctx.pages_value,
-        ctx.toc,
-        ctx.menu,
-        ctx.footer,
+        ctx.nav,
+        ctx.navs,
         Some(CollectionTemplateInput {
             pages: &ctx.spec.pages,
-            deck: ctx.deck_nodes,
         }),
         ctx.theme_toggle,
         ctx.home_href,
@@ -335,9 +328,8 @@ pub(super) fn build_normal_page(
                 &title,
                 &page_name,
                 ctx.pages_value,
-                ctx.toc,
-                ctx.menu,
-                ctx.footer,
+                ctx.nav,
+                ctx.navs,
                 None,
                 ctx.theme_toggle,
                 ctx.home_href,

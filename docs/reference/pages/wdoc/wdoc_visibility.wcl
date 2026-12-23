@@ -90,7 +90,7 @@ import <wdoc.wcl>
 site docs {
   default_template = :book
   title            = "Docs"
-  toc { chapter "Notes" { page = notes } }
+  nav { item "Notes" { page = notes } }
 }
 
 page notes {
@@ -195,7 +195,7 @@ import <wdoc.wcl>
 site docs {
   default_template = :book
   title            = "Docs"
-  toc { chapter "Downloads" { page = dl } }
+  nav { item "Downloads" { page = dl } }
 }
 
 page dl {
@@ -245,7 +245,7 @@ import <wdoc.wcl>
 site docs {
   default_template = :book
   title            = "Docs"
-  toc { chapter "Downloads" { page = dl } }
+  nav { item "Downloads" { page = dl } }
 }
 
 page dl {

@@ -30,18 +30,10 @@ site deck {
   root = true
   theme = :catppuccin
   accent = :purple
-  deck {
-    section "Intro" {
-      slide title
-    }
-    section "Entries" {
-      slide entry_intro
-      slide entry_install
-      slide entry_usage
-    }
-    section "Wrap-up" {
-      slide about
-    }
+  nav {
+    item "Intro" { pages = [title] }
+    item "Entries" { pages = [entry_intro, entry_install, entry_usage] }
+    item "Wrap-up" { pages = [about] }
   }
 }
 MAIN

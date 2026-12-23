@@ -181,8 +181,8 @@ import <wdoc.wcl>
 site handbook {
   title = "Handbook"
 
-  toc {
-    chapter "Getting started" { page = intro }
+  nav {
+    item "Getting started" { page = intro }
   }
 }
 

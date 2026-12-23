@@ -76,7 +76,7 @@ import <wdoc.wcl>
 
 site sales {
   title = "Sales"
-  toc { chapter "Quarterly revenue" { page = revenue } }
+  nav { item "Quarterly revenue" { page = revenue } }
 }
 
 page revenue {
@@ -431,7 +431,7 @@ month "Apr" { revenue = 78.0  cost = 41.0 }
 
 site sales {
   title = "Sales"
-  toc { chapter "Sales" { page = revenue } }
+  nav { item "Sales" { page = revenue } }
 }
 
 page revenue {

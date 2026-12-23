@@ -180,8 +180,8 @@ Its slots:
 | `sidebar` | `<aside class="ws-aside">` beside the content. Optional; filling it switches the grid to two columns. |
 | `footer` | `<footer class="ws-footer">`. Falls back to the site title. |
 
-The header is sticky. It shows the site title as a home link, then the curated `menu`, then a
-controls cluster. With no `menu` it falls back to a flat link per page. The controls appear
+The header is sticky. It shows the site title as a home link, then the site's main `nav`, then a
+controls cluster. With no `nav` it shows one link per page. The controls appear
 only when the site sets `search = true` or `theme_toggle = true`.
 
 ```wcl
@@ -190,7 +190,7 @@ site web {
   title            = "Acme"
   search           = true
   theme_toggle     = true
-  menu { item "Home" { page = index } }
+  nav { item "Home" { page = index } }
 }
 
 page index { start = true
@@ -239,5 +239,5 @@ $ wcl wdoc build my-site/main.wcl --out my-site/_site
 ## See also
 
 - [`wdoc_templates.md`](wdoc_templates.md) — `TemplateCtx`, the parts, the `el` family.
-- [`wdoc_sites.md`](wdoc_sites.md) — the `site` fields and the `menu` block.
+- [`wdoc_sites.md`](wdoc_sites.md) — the `site` fields and the `nav` block.
 - [`wdoc_styling.md`](wdoc_styling.md) — the `--wdoc-*` variables the shell paints from.

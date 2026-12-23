@@ -315,7 +315,7 @@ fn one_pdf_per_site_in_toc_order() {
     let src = tmp.path().join("multi.wcl");
     write_fixture(
         &src,
-        "site docs {\n  title = \"The Manual\"\n  toc {\n    chapter \"Start\" { page = intro }\n    chapter \"Next\" { page = usage }\n  }\n}\nsite blog {}\npage intro { sites = [:docs]\n  h1 \"Intro\"\n}\npage usage { sites = [:docs]\n  h1 \"Usage\"\n}\npage post { sites = [:blog]\n  h1 \"Post\"\n}\n",
+        "site docs {\n  title = \"The Manual\"\n  nav {\n    item \"Start\" { page = intro }\n    item \"Next\" { page = usage }\n  }\n}\nsite blog {}\npage intro { sites = [:docs]\n  h1 \"Intro\"\n}\npage usage { sites = [:docs]\n  h1 \"Usage\"\n}\npage post { sites = [:blog]\n  h1 \"Post\"\n}\n",
     );
     let out = TempDir::new().expect("mkdir out");
     assert_eq!(pdf_ok(&src, out.path(), PageSize::A4), 2);
@@ -521,10 +521,10 @@ fn book_toc_adds_outline_and_contents_page() {
             "site handbook {\n",
             "  title = \"Handbook\"\n",
             "  default_template = :book\n",
-            "  toc {\n",
-            "    chapter \"Introduction\" { page = intro }\n",
-            "    chapter \"Guide\" {\n",
-            "      chapter \"Getting Started\" { page = start }\n",
+            "  nav {\n",
+            "    item \"Introduction\" { page = intro }\n",
+            "    item \"Guide\" {\n",
+            "      item \"Getting Started\" { page = start }\n",
             "    }\n",
             "  }\n",
             "}\n",

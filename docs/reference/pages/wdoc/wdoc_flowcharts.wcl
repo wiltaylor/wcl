@@ -115,7 +115,7 @@ import <wdoc.wcl>
 
 site orders {
   title = "Orders"
-  toc { chapter "Fulfilment" { page = fulfilment } }
+  nav { item "Fulfilment" { page = fulfilment } }
 }
 
 page fulfilment {
