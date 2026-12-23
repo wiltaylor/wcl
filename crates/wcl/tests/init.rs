@@ -4,6 +4,11 @@ use assert_cmd::Command;
 use predicates::prelude::*;
 use tempfile::TempDir;
 
+#[path = "../../wcl_wdoc/tests/support/page.rs"]
+mod page;
+
+use page::read_page;
+
 fn wcl() -> Command {
     Command::cargo_bin("wcl").expect("wcl binary built")
 }
@@ -111,7 +116,7 @@ fn init_website_scaffold_checks_and_builds() {
 
     // The build emits the structured design rules, wires the script into
     // <head>, and slots the page's regions + content into the custom layout.
-    let html = std::fs::read_to_string(dest.join("_site/index.html")).expect("read index.html");
+    let html = read_page(dest.join("_site/index.html")).expect("read index.html");
     assert!(
         html.contains(".nav { display: flex;") && html.contains("assets/app.js"),
         "website: design rules or script missing: {html}"

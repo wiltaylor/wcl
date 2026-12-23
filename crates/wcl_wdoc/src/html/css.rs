@@ -467,12 +467,33 @@ pub(crate) fn render_css_block(block: &Block<'_>) -> Option<RenderedCss> {
     }
 }
 
-/// Render every named style once for reuse across a site's page loop.
-pub(crate) fn render_styles(doc: &Document) -> BTreeMap<String, RenderedCss> {
-    doc.blocks()
-        .filter(|block| block.kind() == "style")
-        .filter_map(|style| Some((label_string(&style)?, render_style(&style))))
-        .collect()
+/// A named `style` block, ready to be written to a file of its own.
+pub(crate) struct NamedStyle {
+    /// The rendered rules and the classes they select.
+    pub(crate) css: RenderedCss,
+    /// Whether the wdoc library declares it, and not the document.
+    pub(crate) library: bool,
+}
+
+/// Render every named style once for reuse across a site's page loop. One the
+/// author wrote replaces the library's of the same name.
+pub(crate) fn render_styles(doc: &Document) -> BTreeMap<String, NamedStyle> {
+    let mut styles: BTreeMap<String, NamedStyle> = BTreeMap::new();
+    for (origin, block) in doc.blocks_with_source() {
+        if block.kind() != "style" {
+            continue;
+        }
+        let Some(name) = label_string(&block) else {
+            continue;
+        };
+        let library = wcl_lang::is_system_source(origin);
+        if library && styles.contains_key(&name) {
+            continue;
+        }
+        let css = render_style(&block);
+        styles.insert(name, NamedStyle { css, library });
+    }
+    styles
 }
 
 /// Render one named `style` bundle. The build reads the same function for

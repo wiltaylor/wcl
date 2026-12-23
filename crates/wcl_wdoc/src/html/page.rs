@@ -17,49 +17,116 @@ use crate::svg::*;
 
 use super::*;
 
-/// Wrap a page's `body` HTML in the document shell. The `<head>`
-/// (title + favicon + global stylesheet) is owned here regardless of
-/// template; templates control the `<body>` contents via `render_template`.
-/// `favicon` is the resolved `<link rel="icon">` href (a `_wdoc/…` URL or an
-/// external one); `None` emits no favicon link. `head_extra` is verbatim
-/// HTML spliced in just before `</head>` — the site's `stylesheets` /
-/// `scripts` / `fonts` links plus any head fundamentals a template emits;
-/// pass `""` for none.
-pub(crate) fn render_page(
-    title: &str,
-    css: &str,
-    body: &str,
-    favicon: Option<&str>,
-    head_extra: &str,
-) -> String {
-    let favicon_link = favicon
+/// Where a whole-page template puts the page's stylesheets; the WCL part
+/// `wdoc_part_styles` writes it.
+const STYLES_MARKER: &str = "<!--wdoc:styles-->";
+
+/// What a page's `<head>` holds beside what its template puts there.
+#[derive(Default)]
+pub(crate) struct PageHead<'a> {
+    /// The text of `<title>`.
+    pub title: &'a str,
+    /// The `lang` attribute of `<html>`.
+    pub lang: Option<&'a str>,
+    /// The resolved favicon URL (a `_wdoc/…` one or an external one).
+    pub favicon: Option<&'a str>,
+    /// Links to the stylesheets every page of the site has, and to those of
+    /// the `style` blocks this page uses, in cascade order.
+    pub styles: String,
+    /// Links to the stylesheets of the `style` blocks this page uses.
+    pub used_styles: String,
+    /// The site's `stylesheets` / `fonts` / `scripts`, as markup.
+    pub site_extra: &'a str,
+}
+
+/// A link to the stylesheet at `href`.
+pub(crate) fn stylesheet_link(href: &str) -> String {
+    format!("<link rel=\"stylesheet\" href=\"{}\">", escape_html(href))
+}
+
+/// Make a rendered page into a document. The `<head>` is written here, and
+/// the template controls the contents of `<body>`; a template that returned
+/// an `html` element controls the whole page instead. `scripts` is the
+/// `<script>` markup that closes the body.
+pub(crate) fn render_page(head: &PageHead<'_>, page: &Rendered, scripts: &str) -> String {
+    if page.whole {
+        return render_whole_page(head, page, scripts);
+    }
+    let favicon_link = head
+        .favicon
         .map(|href| {
-            // An SVG favicon needs an explicit type; other formats are
-            // inferred from the file by the browser.
-            let ty = if href.ends_with(".svg") {
-                " type=\"image/svg+xml\""
-            } else {
-                ""
-            };
-            format!("<link rel=\"icon\"{ty} href=\"{}\">", escape_html(href))
+            format!(
+                "<link rel=\"icon\"{} href=\"{}\">",
+                match favicon_type(href) {
+                    "" => String::new(),
+                    ty => format!(" type=\"{ty}\""),
+                },
+                escape_html(href)
+            )
         })
+        .unwrap_or_default();
+    let lang = head
+        .lang
+        .map(|lang| format!(" lang=\"{}\"", escape_html(lang)))
         .unwrap_or_default();
     format!(
         "<!DOCTYPE html>\n\
-         <html>\n\
-         <head><meta charset=\"utf-8\"><title>{title}</title>{favicon_link}\n\
-         <style>{css}</style>{head_extra}</head>\n\
+         <html{lang}>\n\
+         <head><meta charset=\"utf-8\">\
+         <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
+         <title>{title}</title>{favicon_link}\n\
+         {styles}{site_extra}{template_head}</head>\n\
          <body class=\"wdoc-body\">\n\
-         {body}</body>\n\
+         {body}{scripts}</body>\n\
          </html>\n",
-        title = escape_html(title),
-        // The stylesheet carries author values (class fields and CSS, theme
-        // palettes); none of them may close the element early.
-        css = escape_style_text(css),
-        favicon_link = favicon_link,
-        head_extra = head_extra,
-        body = body,
+        title = escape_html(head.title),
+        styles = head.styles,
+        site_extra = head.site_extra,
+        template_head = page.head,
+        body = page.body,
     )
+}
+
+/// The media type a favicon link states. An SVG one needs it; the browser
+/// works out the others from the file.
+pub(crate) fn favicon_type(href: &str) -> &'static str {
+    if href.ends_with(".svg") {
+        "image/svg+xml"
+    } else {
+        ""
+    }
+}
+
+/// The document of a template that returned an `html` element. Its `head` is
+/// its own: the site's stylesheets go where it asked for them, and the page
+/// gets only the stylesheets it uses when it did not ask.
+fn render_whole_page(head: &PageHead<'_>, page: &Rendered, scripts: &str) -> String {
+    let mut html = page.body.clone();
+    let mut extra = page.head.clone();
+    if html.contains(STYLES_MARKER) {
+        html = html.replacen(
+            STYLES_MARKER,
+            &format!("{}{}", head.styles, head.site_extra),
+            1,
+        );
+    } else {
+        extra.insert_str(0, &head.used_styles);
+    }
+    if !extra.is_empty() {
+        match html.find("</head>") {
+            Some(at) => html.insert_str(at, &extra),
+            None => {
+                let at = html.find('>').map_or(html.len(), |i| i + 1);
+                html.insert_str(at, &format!("<head>{extra}</head>"));
+            }
+        }
+    }
+    let end = html
+        .rfind("</body>")
+        .or_else(|| html.rfind("</html>"))
+        .unwrap_or(html.len());
+    html.insert_str(end, scripts);
+    format!("<!DOCTYPE html>\n{html}\n")
 }
 
 /// Find a `@block("template")` instance by its inline name. One the author
@@ -87,6 +154,8 @@ pub(crate) struct Rendered {
     pub body: String,
     /// Markup hoisted out of the body into `<head>`.
     pub head: String,
+    /// Whether `body` is the whole `<html>` element, not the page body.
+    pub whole: bool,
     /// The page's first heading, used as its title when it declares none.
     pub page_heading: Option<String>,
     /// The first `(page, id)` collision found while emitting, if any —
@@ -170,15 +239,10 @@ pub(crate) fn render_template<'a>(
     slot_blocks: &[(String, Vec<Block<'a>>)],
     base_dir: Option<&Path>,
     title: &str,
+    head_title: &str,
     page_name: &str,
-    pages: &Value,
-    nav: &Value,
-    navs: &Value,
+    site: &BTreeMap<String, Value>,
     collection: Option<CollectionTemplateInput<'a>>,
-    theme_toggle: bool,
-    home_href: &str,
-    home_title: &str,
-    search: bool,
     patterns: &InlinePatterns,
 ) -> Rendered {
     let is_collection = collection.is_some();
@@ -283,7 +347,7 @@ pub(crate) fn render_template<'a>(
     } else {
         Value::list(Vec::new())
     };
-    let mut ctx = BTreeMap::new();
+    let mut ctx = site.clone();
     ctx.insert("content".to_string(), content);
     ctx.insert("slots".to_string(), slots);
     ctx.insert(
@@ -295,10 +359,16 @@ pub(crate) fn render_template<'a>(
         },
     );
     ctx.insert("title".to_string(), Value::Utf8(title.to_string()));
+    ctx.insert(
+        "head_title".to_string(),
+        Value::Utf8(head_title.to_string()),
+    );
     ctx.insert("page_name".to_string(), Value::Utf8(page_name.to_string()));
     ctx.insert(
         "page".to_string(),
-        crate::pages::find_page(pages, page_name),
+        site.get("pages").map_or(Value::None, |pages| {
+            crate::pages::find_page(pages, page_name)
+        }),
     );
     ctx.insert(
         "href".to_string(),
@@ -308,17 +378,7 @@ pub(crate) fn render_template<'a>(
             page_href(page_name)
         }),
     );
-    ctx.insert("pages".to_string(), pages.clone());
     ctx.insert("members".to_string(), members);
-    ctx.insert("nav".to_string(), nav.clone());
-    ctx.insert("navs".to_string(), navs.clone());
-    ctx.insert("theme_toggle".to_string(), Value::Bool(theme_toggle));
-    ctx.insert("search".to_string(), Value::Bool(search));
-    ctx.insert("home_href".to_string(), Value::Utf8(home_href.to_string()));
-    ctx.insert(
-        "home_title".to_string(),
-        Value::Utf8(home_title.to_string()),
-    );
     let arg = Value::Record {
         ty: vec!["TemplateCtx".to_string()],
         fields: std::sync::Arc::new(ctx),
@@ -387,6 +447,10 @@ pub(crate) fn render_template<'a>(
         page_heading,
         ..Rendered::default()
     };
+    // An `html` element that is alone, but for heads and styles, is the page.
+    let mut placed = items.iter().filter(|v| !is_style(v) && !is_head(v)).take(2);
+    rendered.whole =
+        placed.next().and_then(element_tag).as_deref() == Some("html") && placed.next().is_none();
     for v in items.iter() {
         match head_fundamental_html_with_blocks(doc, v, patterns, Some(&render_blocks)) {
             Some(h) => rendered.head.push_str(&h),

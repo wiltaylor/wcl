@@ -186,6 +186,9 @@ CONSOLE
       | "`search`"       | "`bool`"              | "The site's `search` flag" |
       | "`home_href`"    | "`utf8`"              | "Relative link back to the root site. Empty when this **is** the root" |
       | "`home_title`"   | "`utf8`"              | "The root site's title, for that link's text" |
+      | "`head_title`"   | "`utf8`"              | "The text for `<title>`: the page's title and the site's" |
+      | "`summary` / `lang` / `base_url`" | "`utf8?`" | "The site's fields of the same names" |
+      | "`favicon` / `favicon_type`" | "`utf8`"  | "The address of the site's icon, and the media type to state for it" |
   }
 
   p "Note what is **not** there: no current chapter, no previous page, no next page, no heading list. Those are derived, not carried, and the next section is why."
@@ -510,6 +513,8 @@ WCL
   table {
     rows:
       | "Part"                                | "Returns" |
+      | "`wdoc_part_head(c)`"                 | "The usual contents of `<head>`, for [a template that returns the whole page](#the-whole-page)" |
+      | "`wdoc_part_styles()`"                | "Only the links to the stylesheets" |
       | "`wdoc_part_home_link(c, cls)`"       | "The back-to-root link on a sub-site. Empty on the root" |
       | "`wdoc_part_search_box(enabled)`"     | "The search input and its results dropdown. Gate it on `c.search`" |
       | "`wdoc_part_theme_toggle(enabled)`"   | "The light and dark button and its script. Gate it on `c.theme_toggle`" |
@@ -686,6 +691,48 @@ CONSOLE
 
   p "The renderer checks the finished element too. The value of a URL attribute (`href`, `src`, `action` and the rest) must pass the same scheme check as a link, whichever way you wrote the element."
 
+  h2 "The whole page"
+
+  p "A template usually returns what goes in the `<body>`, and wdoc writes the rest. That is enough until you want an attribute on `<html>`, or a `<head>` with nothing of wdoc's in it. Return one `html` element, and it is the whole page:"
+
+  code wcl {
+    filename = "whole.wcl"
+    source = <<'WCL'
+import <wdoc.wcl>
+
+site {
+  title            = "Notes"
+  lang             = "en"
+  default_template = :plain
+}
+
+template plain {
+  slot content: content
+  render = fn(c: TemplateCtx) -> list<Html> html {
+    html {
+      lang = c.lang
+      head {
+        ...wdoc_part_head(c)
+        if c.summary != none { meta { name = "description"; content = c.summary } }
+      }
+      body {
+        main { ...slot(c, :content) }
+      }
+    }
+  }
+}
+
+page index {
+  title = "Home"
+  p "Hello."
+}
+WCL
+  }
+
+  p "`wdoc_part_head(c)` gives what wdoc puts in the `<head>` of any other page: the character set, the viewport, the title, the icon and the stylesheets. Leave it out, and the page has none of them. `wdoc_part_styles()` gives the stylesheets alone, for a `<head>` that you write yourself."
+
+  p "Two things arrive whether you ask or not, because the page would break without them. Each `css_style` that the page uses gets its link, and the scripts of the interactive blocks on the page go before `</body>`."
+
   h2 "The el constructor family"
 
   p "`html { … }` builds `Html` values, and you can also build one directly. That is the right tool where a function computes the tag, or where you want one `Html` and not a list. The long form is a record literal:"
@@ -760,7 +807,7 @@ TEXT
       | "`inl(text)`"            | "One prose run through the inline-pattern engine: bold, code spans, links, `:icons:`, `$math$`" | "By the engine" |
       | "`para(cls, spans)`"     | "`<p class>` of spans, each run through the inline patterns" | "By the engine" |
       | "`icon(name, cls)`"      | "An icon resolved against the declared `iconset`s and the built-in packs" | "n/a" |
-      | "`css_style(name)`"      | "A named top-level `style` block, in place, as `<style>…</style>`" | "n/a" |
+      | "`css_style(name)`"      | "A link to the stylesheet of a named top-level `style` block" | "n/a" |
   }
 
   p "`inl` does not wrap itself. Write `el(\"p\", [], [inl(txt)])`. `txt` is the one to reach for when a title comes from data: a `<` in it stays a `<`. `raw` is the escape hatch and the hazard in one: it is the only way to place markup a block already rendered, and the only way to inject markup that was never checked. [Text and formatting](wdoc_formatting) covers what the inline engine understands. `css_style` is how every `wdoc_part_*_css()` works. The stylesheet is a `style` block, and the part is one call."

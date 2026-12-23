@@ -170,6 +170,9 @@ on the site declares.
 | `search` | `bool` | The site's `search` flag. |
 | `home_href` | `utf8` | A relative href back to the root site. Empty on the root and in a single-site build. |
 | `home_title` | `utf8` | The root site's title, for the back-link text. |
+| `head_title` | `utf8` | `<page title> — <site title>`, for `<title>`. |
+| `summary`, `lang`, `base_url` | `utf8?` | The site's fields. |
+| `favicon`, `favicon_type` | `utf8` | The icon's address and its media type (empty for none). |
 
 `NavEntry` is `{ label, href, page, icon, children }`. `href` is empty for an entry that only
 groups; `page` is a `PageRef?`; `icon` is a name for `icon(e.icon, [])`, empty for none.
@@ -220,7 +223,9 @@ Shared:
 
 | Part | Returns |
 | --- | --- |
-| `wdoc_part_search_box(enabled)` | The search box and its `<style>`. Empty when `enabled` is false. |
+| `wdoc_part_head(c)` | Contents of `<head>` for a [whole-page template](#returning-the-whole-page). |
+| `wdoc_part_styles()` | Only the stylesheet links, for the same. |
+| `wdoc_part_search_box(enabled)` | The search box and its stylesheet. Empty when `enabled` is false. |
 | `wdoc_part_theme_toggle(enabled)` | The light/dark toggle button and its one-time script. |
 | `wdoc_part_home_link(c, cls)` | The back-to-root link for a sub-site. Empty otherwise. |
 
@@ -229,7 +234,7 @@ Webpage:
 | Part | Returns |
 | --- | --- |
 | `wdoc_webpage_layout(c)` | The whole `webpage` body. The template is exactly this. |
-| `wdoc_part_webpage_css()` | The header / nav / content-card `<style>`. |
+| `wdoc_part_webpage_css()` | The header / nav / content-card stylesheet. |
 | `wdoc_part_header(c)` | The site-title `<header class="site-header">`. |
 | `wdoc_part_navbar(c)` | The `<nav class="site-nav">`: back-link, search box, and the menu. |
 | `wdoc_part_content(c)` | The `content` slot inside `<main class="site-main">`. |
@@ -241,7 +246,7 @@ Book:
 | Part | Returns |
 | --- | --- |
 | `wdoc_book_layout(c)` | The whole `book` body. |
-| `wdoc_part_book_css()` | The sidebar / TOC / reading-column `<style>`. |
+| `wdoc_part_book_css()` | The sidebar / TOC / reading-column stylesheet. |
 | `wdoc_part_sidebar(c)` | The fixed `<nav class="book-sidebar">`: title, back-link, search, toggle, TOC, footer buttons, scroll script. |
 | `wdoc_part_sidebar_footer(c)` | The pinned footer buttons alone. Empty with no `nav footer`. |
 | `wdoc_part_book_content(c)` | The reading column `<main>` plus the previous/next pagination. |
@@ -310,6 +315,26 @@ syntax. What is particular to `html`:
 
 An attribute the build does not know, or a wrong keyword, stops the build with a suggestion.
 
+## Returning the whole page
+
+A `render` that returns **one `html` element** (heads and `css_style` beside it do not count) is
+the whole document. wdoc adds `<!DOCTYPE html>`, a link for each `css_style` in use, and the
+player scripts before `</body>`. Everything else is yours to place:
+
+```wcl
+render = fn(c: TemplateCtx) -> list<Html> html {
+  html {
+    lang = c.lang
+    head { ...wdoc_part_head(c) }
+    body { class = "wdoc-body"; ...slot(c, :content) }
+  }
+}
+```
+
+Without `wdoc_part_head(c)` or `wdoc_part_styles()` the page gets no wdoc CSS, theme or
+`site.stylesheets`. Any other template gets charset, viewport, title, icon and stylesheets from
+wdoc; a `head { … }` at the top level adds to them.
+
 ## The `el` constructor family
 
 `html { … }` gives a list. To build **one** `Html`, or an element whose tag is computed, call a
@@ -327,7 +352,7 @@ Html::Element { tag: "div", class: ["book-toc-row"], children: kids }
 | `eli(tag, id, cls, kids)` | The same, with an explicit HTML id. |
 | `txt(text)` | Plain text, **escaped**, no inline patterns. Use it for a title or label. |
 | `raw(html)` | Verbatim, pre-rendered HTML. **Not escaped.** |
-| `css_style(:name)` | A named top-level `style` block, rendered in place as `<style>`. |
+| `css_style(:name)` | Links the stylesheet of a named top-level `style` block in `<head>`. Its place in the tree has no effect. An unknown name is a `warning:`. |
 | `inl(text)` | An inline prose run, fed through the inline-pattern engine. |
 | `icon(name, cls)` | An icon from a declared `iconset` or a built-in pack. |
 | `para(cls, spans)` | A `<p>` of inline-patterned spans. |

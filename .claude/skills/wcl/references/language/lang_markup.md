@@ -1,8 +1,9 @@
 # Markup literals
 
 `name { … }` builds a tree of elements in the vocabulary `name`. The value is a `list` of the
-vocabulary's nodes. wdoc declares two vocabularies: `html` (gives `list<Html>`) and `css`
-(gives `list<Css>`). `import <wdoc.wcl>` brings in both. Without a declaration in scope the
+vocabulary's nodes. wdoc declares three vocabularies: `html` (gives `list<Html>`), `css`
+(gives `list<Css>`) and `xml` (gives `list<Xml>`, for an `output`). `import <wdoc.wcl>` brings
+in all of them. Without a declaration in scope the
 literal is an error: `no markup vocabulary 'html' is declared`.
 
 ```wcl

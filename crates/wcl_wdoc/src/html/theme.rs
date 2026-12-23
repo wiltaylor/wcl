@@ -197,7 +197,7 @@ pub(crate) fn site_theme_css(
     let mut out = String::new();
     // Default font stacks (themed sites only — keeps a site-less doc bare).
     // A theme's `font_*` fields override these via `theme_font_vars` below.
-    if let Some(defaults) = styles.get("wdoc-theme-font-defaults") {
+    if let Some(defaults) = styles.get("wdoc-theme-font-defaults").map(|s| &s.css) {
         out.push_str(&defaults.text);
         out.push('\n');
         classes.extend(defaults.classes.iter().cloned());
@@ -221,7 +221,7 @@ pub(crate) fn site_theme_css(
     // The accent selector is generated because its declaration comes from
     // site data. Every static authored rule lives in WCL below it.
     writeln!(out, ":root{{--wdoc-accent:{accent_expr};}}").expect("write to String");
-    if let Some(apply) = styles.get("wdoc-theme-apply") {
+    if let Some(apply) = styles.get("wdoc-theme-apply").map(|s| &s.css) {
         out.push_str(&apply.text);
         classes.extend(apply.classes.iter().cloned());
     }

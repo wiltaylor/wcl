@@ -165,7 +165,7 @@ rather than once per page. Two rules follow:
 | Part | Returns |
 | --- | --- |
 | `wdoc_presentation_layout(c)` | The whole deck body. The template is exactly this. |
-| `wdoc_part_presentation_css()` | The deck `<style>`: full-viewport slides, fragment fades, progress bar, counter, nav hints, notes overlay. |
+| `wdoc_part_presentation_css()` | The deck stylesheet: full-viewport slides, fragment fades, progress bar, counter, nav hints, notes overlay. |
 | `wdoc_part_deck(c)` | The `<div class="deck">` slide grid. |
 | `wdoc_part_deck_chrome()` | The progress bar, the counter and the nav-hint arrows. |
 | `wdoc_part_presentation_player()` | The request for the bundled `presentation.js`. |

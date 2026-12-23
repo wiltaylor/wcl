@@ -5,6 +5,11 @@ use std::fs;
 use tempfile::TempDir;
 use wcl_wdoc::{BuildOptions, build, build_with_options};
 
+#[path = "support/page.rs"]
+mod page;
+
+use page::read_page;
+
 /// Build `body` below the wdoc import: `index.html`, or the error.
 fn index(body: &str) -> Result<String, String> {
     let dir = TempDir::new().unwrap();
@@ -12,7 +17,7 @@ fn index(body: &str) -> Result<String, String> {
     fs::write(&file, format!("import <wdoc.wcl>\n{body}")).unwrap();
     let out = dir.path().join("out");
     build(&file, &out, None).map_err(|e| format!("{e}\n{e:?}"))?;
-    Ok(fs::read_to_string(out.join("index.html")).unwrap())
+    Ok(read_page(out.join("index.html")).unwrap())
 }
 
 /// A site whose one page is wrapped by `layout`, an `html { … }` body.

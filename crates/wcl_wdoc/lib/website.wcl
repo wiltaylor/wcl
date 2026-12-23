@@ -112,7 +112,7 @@ style "website_css" {
   class "ws-footer" { css = "padding: 2rem clamp(1rem, 5vw, 3rem); text-align: center; opacity: 0.7; border-top: 1px solid var(--wdoc-border, rgba(127,127,127,0.3));" }
 }
 
-// The `website` template's `<style>` block — include it to inherit the
+// The `website` template's stylesheet — include it to inherit the
 // default header / hero / layout / footer styling, or drop it for your own.
 let wdoc_part_website_css = fn() -> list<Html> [
   css_style(:website_css),

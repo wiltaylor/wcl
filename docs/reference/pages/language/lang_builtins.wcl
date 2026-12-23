@@ -16,7 +16,7 @@ page lang_builtins {
     version      = "wcl 0.33.2-alpha"
   }
 
-  p "A **builtin** is a function the language already knows. You do not import it, declare it or define it. You call it. There are exactly a hundred and one, and the `wcl` CLI adds three more of wdoc's own, for the 104 this chapter counts."
+  p "A **builtin** is a function the language already knows. You do not import it, declare it or define it. You call it. There are exactly a hundred and one, and the `wcl` CLI adds four more of wdoc's own, for the 105 this chapter counts."
 
   p "The bulk of this chapter is a catalogue. Each entry carries one builtin's signature, its parameters, its return value, and an example whose printed answer came from a real run."
 
@@ -122,7 +122,7 @@ WCL
   code console {
     source = <<'CONSOLE'
 $ wcl get catalogue.wcl count
-104usize
+105usize
 $ wcl get catalogue.wcl first
 ["__wdoc_slot", "abs", "acos"]
 $ wcl get catalogue.wcl sig
@@ -130,14 +130,14 @@ $ wcl get catalogue.wcl sig
 CONSOLE
   }
 
-  p "The count is 104 rather than 101, and the first name is one you did not write, because the environment a builtin lives in belongs to the **host**, not to the language. The `wcl` CLI is a wdoc-aware host: it registers wdoc's three builtins into every document it opens, whether or not the document imports wdoc. The bare language registers a hundred and one. `wcl repl` uses the same host environment, with or without a file:"
+  p "The count is 105 rather than 101, and the first name is one you did not write, because the environment a builtin lives in belongs to the **host**, not to the language. The `wcl` CLI is a wdoc-aware host: it registers wdoc's four builtins into every document it opens, whether or not the document imports wdoc. The bare language registers a hundred and one. `wcl repl` uses the same host environment, with or without a file:"
 
   code console {
     source = <<'CONSOLE'
 $ echo 'len(builtin_names())' | wcl repl
-104
+105
 $ echo 'len(builtin_names())' | wcl repl release.wcl
-104
+105
 CONSOLE
   }
 
@@ -152,7 +152,7 @@ CONSOLE
       | "`reflect`" | "12" | "[Reflection](#reflection)" |
       | "`paths`" | "3" | "[Paths and globs](#paths-and-globs)" |
       | "`units`" | "2" | "[Units](#units)" |
-      | "wdoc, via the host" | "3" | "[Builtins the host adds](#builtins-the-host-adds)" |
+      | "wdoc, via the host" | "4" | "[Builtins the host adds](#builtins-the-host-adds)" |
   }
 
   h2 "Choosing between the near-twins"
@@ -178,37 +178,38 @@ CONSOLE
 
   h2 "Every builtin, A to Z"
 
-  p "All 104 of them, alphabetically, each linked to its entry. The sections after this one group by what a builtin operates on, which is the right order to read the chapter in and the wrong one to look a name up in."
+  p "All 105 of them, alphabetically, each linked to its entry. The sections after this one group by what a builtin operates on, which is the right order to read the chapter in and the wrong one to look a name up in."
 
   table {
     rows:
-      | "A – D" | "D – L" | "L – S" | "S – Z" |
-      | "[`abs`](#abs)" | "[`drop`](#drop)" | "[`ln`](#ln)" | "[`slice`](#slice)" |
-      | "[`acos`](#acos)" | "[`e`](#e)" | "[`log10`](#log10)" | "[`sort`](#sort)" |
-      | "[`all`](#all)" | "[`ends_with`](#ends-with)" | "[`log2`](#log2)" | "[`sort_by`](#sort-by)" |
-      | "[`any`](#any)" | "[`enumerate`](#enumerate)" | "[`map`](#map)" | "[`sort_connected`](#sort-connected)" |
-      | "[`asin`](#asin)" | "[`error`](#error)" | "[`map_values`](#map-values)" | "[`split`](#split)" |
-      | "[`assert`](#assert)" | "[`eval`](#eval)" | "[`max`](#max)" | "[`sqrt`](#sqrt)" |
-      | "[`ast_string`](#ast-string)" | "[`exp`](#exp)" | "[`max_by`](#max-by)" | "[`starts_with`](#starts-with)" |
-      | "[`at`](#at)" | "[`filter`](#filter)" | "[`merge`](#merge)" | "[`sum`](#sum)" |
-      | "[`atan`](#atan)" | "[`find`](#find)" | "[`min`](#min)" | "[`tail`](#tail)" |
-      | "[`atan2`](#atan2)" | "[`flatten`](#flatten)" | "[`min_by`](#min-by)" | "[`take`](#take)" |
-      | "[`bits`](#bits)" | "[`floor`](#floor)" | "[`namespace_decls`](#namespace-decls)" | "[`tan`](#tan)" |
-      | "[`builtin_names`](#builtin-names)" | "[`fn_signature`](#fn-signature)" | "[`pad_end`](#pad-end)" | "[`tau`](#tau)" |
-      | "[`cbrt`](#cbrt)" | "[`fold`](#fold)" | "[`pad_start`](#pad-start)" | "[`tensor`](#tensor)" |
-      | "[`ceil`](#ceil)" | "[`format`](#format)" | "[`page_metadata`](#page-metadata)" | "[`tensor_data`](#tensor-data)" |
-      | "[`chars`](#chars)" | "[`format_unit`](#format-unit)" | "[`panic`](#panic)" | "[`tensor_reshape`](#tensor-reshape)" |
-      | "[`child_types`](#child-types)" | "[`format_unit_value`](#format-unit-value)" | "[`path_contains`](#path-contains)" | "[`tensor_shape`](#tensor-shape)" |
-      | "[`clamp`](#clamp)" | "[`glob_match`](#glob-match)" | "[`pi`](#pi)" | "[`to_lower`](#to-lower)" |
-      | "[`concat`](#concat)" | "[`glob_overlaps`](#glob-overlaps)" | "[`pow`](#pow)" | "[`to_upper`](#to-upper)" |
-      | "[`contains`](#contains)" | "[`group_by`](#group-by)" | "[`radians`](#radians)" | "[`trim`](#trim)" |
-      | "[`cos`](#cos)" | "[`head`](#head)" | "[`range`](#range)" | "[`trunc`](#trunc)" |
-      | "[`decl_info`](#decl-info)" | "[`hypot`](#hypot)" | "[`repeat`](#repeat)" | "[`type_fields`](#type-fields)" |
-      | "[`decorator_arg`](#decorator-arg)" | "[`index_of`](#index-of)" | "[`replace`](#replace)" | "[`unique`](#unique)" |
-      | "[`decorator_names`](#decorator-names)" | "[`join`](#join)" | "[`reverse`](#reverse)" | "[`values`](#values)" |
-      | "[`decorators_for_kind`](#decorators-for-kind)" | "[`keys`](#keys)" | "[`round`](#round)" | "[`site_pages`](#site-pages)" |
-      | "[`degrees`](#degrees)" | "[`len`](#len)" | "[`sign`](#sign)" | "[`zip`](#zip)" |
-      | "[`doc_comment`](#doc-comment)" | "[`list_contains`](#list-contains)" | "[`sin`](#sin)" | "[`__wdoc_slot`](#wdoc-slot)" |
+      | "A – D" | "E – L" | "L – S" | "S – Z" |
+      | "[`abs`](#abs)" | "[`e`](#e)" | "[`log10`](#log10)" | "[`sort`](#sort)" |
+      | "[`acos`](#acos)" | "[`ends_with`](#ends-with)" | "[`log2`](#log2)" | "[`sort_by`](#sort-by)" |
+      | "[`all`](#all)" | "[`enumerate`](#enumerate)" | "[`map`](#map)" | "[`sort_connected`](#sort-connected)" |
+      | "[`any`](#any)" | "[`error`](#error)" | "[`map_values`](#map-values)" | "[`split`](#split)" |
+      | "[`asin`](#asin)" | "[`eval`](#eval)" | "[`max`](#max)" | "[`sqrt`](#sqrt)" |
+      | "[`assert`](#assert)" | "[`exp`](#exp)" | "[`max_by`](#max-by)" | "[`starts_with`](#starts-with)" |
+      | "[`ast_string`](#ast-string)" | "[`filter`](#filter)" | "[`merge`](#merge)" | "[`sum`](#sum)" |
+      | "[`at`](#at)" | "[`find`](#find)" | "[`min`](#min)" | "[`tail`](#tail)" |
+      | "[`atan`](#atan)" | "[`flatten`](#flatten)" | "[`min_by`](#min-by)" | "[`take`](#take)" |
+      | "[`atan2`](#atan2)" | "[`floor`](#floor)" | "[`namespace_decls`](#namespace-decls)" | "[`tan`](#tan)" |
+      | "[`bits`](#bits)" | "[`fn_signature`](#fn-signature)" | "[`pad_end`](#pad-end)" | "[`tau`](#tau)" |
+      | "[`builtin_names`](#builtin-names)" | "[`fold`](#fold)" | "[`pad_start`](#pad-start)" | "[`tensor`](#tensor)" |
+      | "[`cbrt`](#cbrt)" | "[`format`](#format)" | "[`page_metadata`](#page-metadata)" | "[`tensor_data`](#tensor-data)" |
+      | "[`ceil`](#ceil)" | "[`format_date`](#format-date)" | "[`panic`](#panic)" | "[`tensor_reshape`](#tensor-reshape)" |
+      | "[`chars`](#chars)" | "[`format_unit`](#format-unit)" | "[`path_contains`](#path-contains)" | "[`tensor_shape`](#tensor-shape)" |
+      | "[`child_types`](#child-types)" | "[`format_unit_value`](#format-unit-value)" | "[`pi`](#pi)" | "[`to_lower`](#to-lower)" |
+      | "[`clamp`](#clamp)" | "[`glob_match`](#glob-match)" | "[`pow`](#pow)" | "[`to_upper`](#to-upper)" |
+      | "[`concat`](#concat)" | "[`glob_overlaps`](#glob-overlaps)" | "[`radians`](#radians)" | "[`trim`](#trim)" |
+      | "[`contains`](#contains)" | "[`group_by`](#group-by)" | "[`range`](#range)" | "[`trunc`](#trunc)" |
+      | "[`cos`](#cos)" | "[`head`](#head)" | "[`repeat`](#repeat)" | "[`type_fields`](#type-fields)" |
+      | "[`decl_info`](#decl-info)" | "[`hypot`](#hypot)" | "[`replace`](#replace)" | "[`unique`](#unique)" |
+      | "[`decorator_arg`](#decorator-arg)" | "[`index_of`](#index-of)" | "[`reverse`](#reverse)" | "[`values`](#values)" |
+      | "[`decorator_names`](#decorator-names)" | "[`join`](#join)" | "[`round`](#round)" | "[`zip`](#zip)" |
+      | "[`decorators_for_kind`](#decorators-for-kind)" | "[`keys`](#keys)" | "[`sign`](#sign)" | "[`__wdoc_slot`](#wdoc-slot)" |
+      | "[`degrees`](#degrees)" | "[`len`](#len)" | "[`sin`](#sin)" | "" |
+      | "[`doc_comment`](#doc-comment)" | "[`list_contains`](#list-contains)" | "[`site_pages`](#site-pages)" | "" |
+      | "[`drop`](#drop)" | "[`ln`](#ln)" | "[`slice`](#slice)" | "" |
   }
 
   h2 "How to read an entry"
@@ -2574,7 +2575,7 @@ SRC
   code console {
     source = <<'CONSOLE'
 $ wcl get schema.wcl builtins
-104usize
+105usize
 CONSOLE
   }
 
@@ -3034,7 +3035,7 @@ SRC
 
   h2 "Builtins the host adds"
 
-  p "The three the `wcl` CLI registers on wdoc's behalf. They are not part of the language, they are not in `wcl_lang`, and a host embedding WCL without wdoc will not have them. But `builtin_names()` reports them under the CLI, so they are catalogued here rather than left unexplained."
+  p "The four the `wcl` CLI registers on wdoc's behalf. They are not part of the language, they are not in `wcl_lang`, and a host embedding WCL without wdoc will not have them. But `builtin_names()` reports them under the CLI, so they are catalogued here rather than left unexplained."
 
   p "Nothing stops you adding your own. A host registers a Rust closure against a name and it becomes callable from every document that host opens. See the `wcl_lang` crate docs for `Environment::add_builtin` and `from_fn`."
 
@@ -3087,6 +3088,44 @@ SRC
   }
 
   p "wdoc's, not the language's. See [Pages from pages](wdoc_data_views#pages-from-pages)."
+
+  h3 "format_date"
+
+  code text {
+    source = <<'SRC'
+fn(date: utf8, pattern: utf8) -> utf8
+SRC
+  }
+
+  p "An ISO 8601 date written another way. The date may have a time (`2026-01-05T09:30`, with or without seconds) and an offset (`Z`, `+01:00`). The names of months and days are in English."
+
+  table {
+    rows:
+      | "Parameter" | "Type" | "Meaning" |
+      | "`date`" | "`utf8`" | "The date, such as `2026-01-05`." |
+      | "`pattern`" | "`utf8`" | "Text with the codes below in it." |
+      | "**Returns**" | "`utf8`" | "The text." |
+  }
+
+  code wcl {
+    source = <<'SRC'
+format_date("2026-01-05", "%e %B %Y")   # → "5 January 2026"
+SRC
+  }
+
+  table {
+    rows:
+      | "Codes" | "Write" |
+      | "`%Y` `%y`" | "The year, and its last two digits" |
+      | "`%m` `%B` `%b`" | "The month: `01`, `January`, `Jan`" |
+      | "`%d` `%e` `%j`" | "The day: `05`, `5`, and its number in the year" |
+      | "`%A` `%a`" | "The weekday: `Monday`, `Mon`" |
+      | "`%H` `%M` `%S`" | "The hour, minute and second" |
+      | "`%z`" | "The offset, `+0000`" |
+      | "`%%`" | "A percent sign" |
+  }
+
+  p "wdoc's, not the language's. WCL has no date type: a date is a string, and an ISO 8601 string sorts in date order. Keep the string in the data, and format it where you show it. A string that is not a date is an error."
 
   h3 "__wdoc_slot"
 

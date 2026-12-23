@@ -23,7 +23,7 @@ template site_main {
   slot footer:  content?
   render = fn(c: TemplateCtx) -> list<Html>
     flatten([
-      wdoc_head_meta("viewport", "width=device-width, initial-scale=1"),
+      wdoc_head_meta("theme-color", "#ffffff"),
       [
         raw($<<HTML
           <header class="nav"><a class="brand" href="index.html">${c.title}</a></header>
@@ -145,7 +145,7 @@ The result:
 <link rel="icon" type="image/svg+xml" href="_wdoc/favicon.svg">
 <link rel="stylesheet" href="assets/site.css">
 <script src="assets/app.js" defer></script>
-<meta name="viewport" content="width=device-width, initial-scale=1"></meta>
+<meta name="theme-color" content="#ffffff">
 ```
 
 ### From the layout
@@ -160,6 +160,8 @@ helpers wrap the common cases:
 | `wdoc_head_font(href)` | a web-font `<link rel="stylesheet">` |
 | `wdoc_head_meta(name, content)` | `<meta name content>` |
 | `wdoc_head_raw(html)` | verbatim head HTML |
+
+A `head { … }` element of an `html { … }` literal does the same.
 
 **wdoc hoists a `Head` from the layout's top level only.** Return it in the list `render` gives
 back, or in a part's list that `flatten` merges into it. A `Head` nested inside the body renders
@@ -206,7 +208,7 @@ page index { start = true
 ```
 
 Copy it as a starting point. `wdoc_website_layout(c)` is the template's whole body, and
-`wdoc_part_website_css()` is its `<style>`. Drop that one part to supply your own CSS.
+`wdoc_part_website_css()` is its stylesheet. Drop that one part to supply your own CSS.
 
 ## The scaffold
 

@@ -5,13 +5,16 @@ use std::path::Path;
 
 use wcl_lang::{Block, Document};
 
-use super::assets::BOOK_FONT_FILES;
+use super::assets::{BOOK_FONT_FILES, write_asset};
+use super::check::BuildError;
+use super::incremental::digest;
 use super::sites::block_in_site;
-use crate::html::{render_css_block, site_theme_css};
+use crate::html::{render_css_block, site_theme_css, stylesheet_link};
 use crate::render::{
     MAX_LOWER_DEPTH, Warnings, expand_component_children, expand_instance_children,
     expand_repeater_children, field_utf8,
 };
+use crate::routes::relativize_css;
 
 /// Build the document's `<style>` content for one site from structured CSS
 /// rules, ordered library-before-user
@@ -40,10 +43,12 @@ pub(super) struct CssBuckets {
     pub(super) authored: BTreeSet<String>,
 }
 
-/// One site's finished stylesheet plus the class vocabulary it selects.
+/// One site's finished stylesheets plus the class vocabulary they select.
 pub(super) struct SiteCss {
-    /// The finished stylesheet.
-    pub(super) text: String,
+    /// The library's rules, then the colour theme.
+    pub(super) base: String,
+    /// The document's own rules, which follow and so win.
+    pub(super) own: String,
     /// Every class name any rule selects.
     pub(super) declared: BTreeSet<String>,
     /// Class names selected by user-authored rules — the only ones the
@@ -192,8 +197,43 @@ pub(super) fn collect_css_block(
     }
 }
 
-/// Assemble one site's stylesheet: stdlib rules, then the colour
-/// theme, then the document's own rules.
+impl SiteCss {
+    /// Links to the two stylesheets, the second only when it has rules. Writes
+    /// the files too, unless a build that did so is still on disk.
+    pub(super) fn link(&self, out_dir: &Path, write: bool) -> Result<[String; 2], BuildError> {
+        Ok([
+            link_css(out_dir, "wdoc.css", &self.base, write)?,
+            link_css(out_dir, "site.css", &self.own, write)?,
+        ])
+    }
+}
+
+/// Write `css` to `_wdoc/<file>` and return a link to it. Empty CSS makes no
+/// file and no link. The address carries a digest of the text, so a browser
+/// that kept an older copy asks for the new one.
+pub(super) fn link_css(
+    out_dir: &Path,
+    file: &str,
+    css: &str,
+    write: bool,
+) -> Result<String, BuildError> {
+    if css.is_empty() {
+        return Ok(String::new());
+    }
+    // A URL in a rule counts from the site's folder; the file is one below.
+    let css = relativize_css(css, 1);
+    if write {
+        write_asset(out_dir, file, css.as_bytes())?;
+    }
+    Ok(stylesheet_link(&format!(
+        "{}/{file}?v={}",
+        crate::blocks::terminal::ASSET_DIR,
+        digest(&css)
+    )))
+}
+
+/// Assemble one site's stylesheets: stdlib rules and the colour theme in
+/// one, the document's own rules in the other.
 pub(super) fn site_css(
     doc: &Document,
     site_name: Option<&str>,
@@ -224,7 +264,7 @@ pub(super) fn site_css(
     if let Some(theme) = &theme_css {
         declared.extend(theme.classes.iter().cloned());
     }
-    let text = lib_rules
+    let base = lib_rules
         .into_iter()
         .chain(
             theme_css
@@ -232,11 +272,11 @@ pub(super) fn site_css(
                 .map(|theme| theme.text)
                 .filter(|s| !s.is_empty()),
         )
-        .chain(user_rules)
         .collect::<Vec<_>>()
         .join("\n");
     SiteCss {
-        text,
+        base,
+        own: user_rules.join("\n"),
         declared,
         authored,
     }

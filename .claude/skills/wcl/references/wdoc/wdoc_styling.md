@@ -312,7 +312,7 @@ selectors let the toggle override the system preference.
 | `font_face "Family" { src = … }` | An `@font-face`, with typed `weight` / `style` / `display` descriptors. |
 | `media "(query)" { … }` | An `@media` wrapping `class` and `base` children. |
 | `keyframes "name" { base "from" {…} base "to" {…} }` | An `@keyframes`, whose frames are `base` blocks. |
-| `style "name" { … }` | A **named bundle** of structured rules. It emits nothing on its own; a template renders it in place with `css_style(:name)`. |
+| `style "name" { … }` | A **named bundle** of structured rules. It has a stylesheet of its own; only a page whose template returns `css_style(:name)` links it. |
 
 ```wcl
 class card {

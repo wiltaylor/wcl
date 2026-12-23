@@ -7,6 +7,11 @@ use std::path::Path;
 use tempfile::TempDir;
 use wcl_wdoc::{BuildError, BuildOptions, BuildReport, PageSize, build, build_with_options, pdf};
 
+#[path = "support/page.rs"]
+mod page;
+
+use page::read_page;
+
 /// Build `body` (with the stdlib import prepended) as a one-file site and
 /// return the build result plus the output directory.
 fn build_doc(body: &str) -> (Result<BuildReport, BuildError>, TempDir) {
@@ -53,7 +58,7 @@ fn describe(e: &BuildError) -> String {
 }
 
 fn read_index(root: &Path) -> String {
-    std::fs::read_to_string(root.join("out").join("index.html")).expect("read index.html")
+    read_page(root.join("out").join("index.html")).expect("read index.html")
 }
 
 #[test]

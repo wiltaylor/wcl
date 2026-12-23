@@ -15,18 +15,21 @@
 //! the files below one.
 //!
 //! **Scope.** `href` and `src` attributes, plus the `url(…)` values in the
-//! stylesheet each page inlines — mostly `@font-face` `src:` descriptors. #276
+//! stylesheets each page links — mostly `@font-face` `src:` descriptors. #276
 //! stopped the renderer emitting an `@font-face` rule for a bundled family the
 //! site does not ship, so those resolve now, and #279 widened the walk to
 //! them. A font URL is a URL. It breaks the tree the same way.
 //!
-//! The CSS half reads `<style>` bodies and nothing else. A page may also
+//! The CSS half reads `<style>` bodies, which is where `read_page` puts a
+//! linked stylesheet, and nothing else. A page may also
 //! *show* CSS, in a code listing. That is prose about a URL, not one the
 //! browser will fetch, and resolving it would fail a page that is fine. The
 //! scoping is the whole defence — escaped quotes are not, because a listing
 //! moved inside a `<style>` body would be read like any other rule.
 
 use std::path::Path;
+
+use super::page::read_page;
 
 /// Every `href=` / `src=` attribute value in one HTML document.
 ///
@@ -47,7 +50,7 @@ fn html_urls(html: &str) -> Vec<String> {
     urls
 }
 
-/// Every `url(…)` target in the page's inlined stylesheets.
+/// Every `url(…)` target in the page's stylesheets.
 ///
 /// `<style>` bodies only, so a code listing that shows CSS stays out of it.
 /// Public because `wcl_wdoc/tests/build.rs` reads the same values to check the
@@ -111,7 +114,7 @@ pub fn html_pages(root: &Path) -> Vec<(std::path::PathBuf, String)> {
             if path.extension().is_none_or(|e| e != "html") {
                 continue;
             }
-            let html = std::fs::read_to_string(&path).expect("read page");
+            let html = read_page(&path).expect("read page");
             pages.push((path, html));
         }
     }
@@ -119,7 +122,7 @@ pub fn html_pages(root: &Path) -> Vec<(std::path::PathBuf, String)> {
 }
 
 /// Assert the build tree under `root` is relocatable: no `href`/`src` in any
-/// `.html` under it, and no `url(…)` in any stylesheet it inlines, is
+/// `.html` under it, and no `url(…)` in any stylesheet it links, is
 /// root-absolute, and every one naming a local file resolves to a file that
 /// exists.
 ///

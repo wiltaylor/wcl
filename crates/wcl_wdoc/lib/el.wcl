@@ -85,7 +85,8 @@ let raw = fn(html: utf8) -> Html
 let txt = fn(text: utf8) -> Html
   Html::Text { value: text }
 
-// Render a named top-level `style` block in place as `<style>…</style>`.
+// Link the stylesheet of a named top-level `style` block. Where it stands in
+// the page does not matter.
 let css_style = fn(name: symbol) -> Html
   Html::Style { name: name }
 

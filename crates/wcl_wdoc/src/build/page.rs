@@ -8,15 +8,18 @@ use wcl_lang::{Block, Document, Value};
 
 use super::assets::{create_parent, write_asset};
 use super::check::BuildError;
+use super::css::link_css;
+use super::incremental::digest;
 use super::sites::{SiteSpec, collect_duplicate_id};
 use super::slots::{declared_slots, expand_page_repeaters, site_declared_slot_names};
 use crate::css_lint::ClassScan;
 use crate::html::{
-    CollectionTemplateInput, find_template, render_block, render_page, render_template,
+    CollectionTemplateInput, PageHead, Rendered, find_template, render_block, render_page,
+    render_template,
 };
 use crate::inline::InlinePatterns;
 use crate::render::{field_bool, field_utf8};
-use crate::routes::{depth, page_href, relativize_html};
+use crate::routes::{depth, is_segment, page_href, relativize_html};
 
 /// Which interactive players a site uses, so each page loads only the
 /// `<script>` tags it needs. Computed once per site in [`build_site`].
@@ -67,10 +70,11 @@ impl PlayerScripts {
         players
     }
 
-    /// Append the `<script>` tags for the players this site uses. Loaded
+    /// The `<script>` tags for the players this site uses. Loaded
     /// once per page; each no-ops on a page that doesn't use it. Shared
     /// verbatim by the per-page loop and the presentation deck.
-    pub(super) fn inject(self, body: &mut String, video: bool) {
+    pub(super) fn scripts(self, video: bool) -> String {
+        let mut body = String::new();
         if self.terminals {
             body.push_str("\n<script src=\"_wdoc/terminal-player.js\" defer></script>\n");
         }
@@ -91,6 +95,7 @@ impl PlayerScripts {
         if self.search {
             body.push_str("\n<script src=\"_wdoc/wdoc-search.js\" defer></script>\n");
         }
+        body
     }
 }
 
@@ -106,8 +111,8 @@ pub(super) struct PageRenderCtx<'a> {
     pub(super) spec: &'a SiteSpec<'a>,
     /// Directory this site writes into.
     pub(super) out_dir: &'a Path,
-    /// The site's finished stylesheet.
-    pub(super) css: &'a str,
+    /// Links to the library's stylesheet and to the site's own.
+    pub(super) css_links: &'a [String; 2],
     /// Where every page this context writes records its class uses.
     pub(super) scan: &'a ClassScan,
     /// Favicon markup for the page head.
@@ -124,22 +129,55 @@ pub(super) struct PageRenderCtx<'a> {
     pub(super) start: Option<&'a str>,
     /// The site title, shown in the chrome.
     pub(super) site_title: Option<&'a str>,
-    /// Whether to render the light/dark toggle.
-    pub(super) theme_toggle: bool,
-    /// The entries of the site's main nav, as a template reads them.
-    pub(super) nav: &'a Value,
-    /// Every nav of the site by name, as a template reads them.
-    pub(super) navs: &'a Value,
-    /// Every page of the site, as rendered data.
-    pub(super) pages_value: &'a Value,
-    /// Link target for the home affordance.
-    pub(super) home_href: &'a str,
-    /// Label for the home affordance.
-    pub(super) home_title: &'a str,
+    /// The language of the site's text.
+    pub(super) lang: Option<&'a str>,
+    /// The fields of a `SiteCtx`: what a template reads about the site.
+    pub(super) site_fields: &'a BTreeMap<String, Value>,
     /// Which interactive players this site loads.
     pub(super) players: PlayerScripts,
     /// Whether this site ships a search index.
     pub(super) search: bool,
+}
+
+impl PageRenderCtx<'_> {
+    /// Write one rendered page to each file of `names`.
+    fn write(
+        &self,
+        names: &[&str],
+        title: &str,
+        page: &Rendered,
+        scripts: &str,
+    ) -> Result<(), BuildError> {
+        let mut used = [String::new(), String::new()];
+        for (name, style) in self.inline_patterns.take_used_styles() {
+            let file = if is_segment(&name) {
+                format!("style-{name}.css")
+            } else {
+                format!("style-{}.css", digest(&name))
+            };
+            used[usize::from(!style.library)].push_str(&link_css(
+                self.out_dir,
+                &file,
+                &style.css.text,
+                true,
+            )?);
+        }
+        let [base, own] = self.css_links;
+        let head = PageHead {
+            title,
+            lang: self.lang,
+            favicon: Some(self.favicon),
+            // The document's rules follow the library's, so they win.
+            styles: format!("{base}{}{own}{}", used[0], used[1]),
+            used_styles: used.concat(),
+            site_extra: self.head_extra,
+        };
+        let html = render_page(&head, page, scripts);
+        for name in names {
+            write_html_page(self.out_dir, name, &html, self.scan)?;
+        }
+        Ok(())
+    }
 }
 
 /// Render any collection template once to the site's `index.html`. Member
@@ -161,17 +199,12 @@ pub(super) fn build_collection_page(
         &slot_blocks,
         ctx.base_dir,
         &title,
+        &title,
         "",
-        ctx.pages_value,
-        ctx.nav,
-        ctx.navs,
+        ctx.site_fields,
         Some(CollectionTemplateInput {
             pages: &ctx.spec.pages,
         }),
-        ctx.theme_toggle,
-        ctx.home_href,
-        ctx.home_title,
-        ctx.search,
         ctx.inline_patterns,
     );
     if let Some((page, id)) = rendered.duplicate_id.take() {
@@ -187,21 +220,16 @@ pub(super) fn build_collection_page(
     if needs_presentation_player {
         rendered.body = rendered.body.replace(PRESENTATION_ASSET, "");
     }
-    ctx.players
-        .inject(&mut rendered.body, ctx.inline_patterns.videos().is_used());
+    let mut scripts = ctx.players.scripts(ctx.inline_patterns.videos().is_used());
     if needs_presentation_player {
         write_asset(
             ctx.out_dir,
             "presentation.js",
             crate::svg::PRESENTATION_PLAYER_JS,
         )?;
-        rendered
-            .body
-            .push_str("\n<script src=\"_wdoc/presentation.js\" defer></script>\n");
+        scripts.push_str("\n<script src=\"_wdoc/presentation.js\" defer></script>\n");
     }
-    let head = format!("{}{}", ctx.head_extra, rendered.head);
-    let html = render_page(&title, ctx.css, &rendered.body, Some(ctx.favicon), &head);
-    write_html_page(ctx.out_dir, "index", &html, ctx.scan)?;
+    ctx.write(&["index"], &title, &rendered, &scripts)?;
     Ok(1)
 }
 
@@ -308,7 +336,14 @@ pub(super) fn build_normal_page(
             content.push('\n');
         }
     }
-    let mut rendered = match template_name {
+    // Browser tab title: the page's own `title` (else its name), suffixed
+    // with the site title as `<page> — <site>` when the site sets one.
+    let page_title = field_utf8(page, "title").unwrap_or_else(|| page_name.clone());
+    let doc_title = match ctx.site_title {
+        Some(st) if st != page_title.as_str() => format!("{page_title} — {st}"),
+        _ => page_title,
+    };
+    let rendered = match template_name {
         Some(name) => {
             let Some(tmpl) = find_template(ctx.doc, &name) else {
                 return Err(BuildError::BadTemplate(format!(
@@ -326,55 +361,33 @@ pub(super) fn build_normal_page(
                 &slot_blocks.into_iter().collect::<Vec<_>>(),
                 ctx.base_dir,
                 &title,
+                &doc_title,
                 &page_name,
-                ctx.pages_value,
-                ctx.nav,
-                ctx.navs,
+                ctx.site_fields,
                 None,
-                ctx.theme_toggle,
-                ctx.home_href,
-                ctx.home_title,
-                ctx.search,
                 ctx.inline_patterns,
             )
         }
-        None => crate::html::Rendered {
+        None => Rendered {
             body: content.clone(),
-            head: String::new(),
             page_heading: crate::pages::heading_title(page),
-            duplicate_id: None,
+            ..Rendered::default()
         },
     };
-    ctx.players
-        .inject(&mut rendered.body, ctx.inline_patterns.videos().is_used());
-    // Browser tab title: the page's own `title` (else its name), suffixed
-    // with the site title as `<page> — <site>` when the site sets one.
-    let page_title = field_utf8(page, "title").unwrap_or_else(|| page_name.clone());
-    let doc_title = match ctx.site_title {
-        Some(st) if st != page_title.as_str() => format!("{page_title} — {st}"),
-        _ => page_title,
-    };
-    // The site-level head assets come first, then any head the template
-    // emitted (so a template can override the site's links).
-    let head = format!("{}{}", ctx.head_extra, rendered.head);
-    let html = render_page(
-        &doc_title,
-        ctx.css,
-        &rendered.body,
-        Some(ctx.favicon),
-        &head,
-    );
+    let scripts = ctx.players.scripts(ctx.inline_patterns.videos().is_used());
 
     // Landing page: the page marked `start` is also this site's `index.html`,
     // so `/` (or `/<site>/`) serves it without needing a page literally named
     // `index` — and in place of one. It stays reachable under its own name.
     let is_start = ctx.start == Some(page_name.as_str());
+    let mut names = Vec::new();
     if page_name != "index" || ctx.start.is_none() || is_start {
-        write_html_page(ctx.out_dir, &page_name, &html, ctx.scan)?;
+        names.push(page_name.as_str());
     }
     if is_start && page_name != "index" {
-        write_html_page(ctx.out_dir, "index", &html, ctx.scan)?;
+        names.push("index");
     }
+    ctx.write(&names, &doc_title, &rendered, &scripts)?;
     if !ctx.search {
         return Ok(None);
     }

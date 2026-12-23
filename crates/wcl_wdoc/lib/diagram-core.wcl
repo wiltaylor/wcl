@@ -513,7 +513,7 @@ union Html {
   Raw { html: utf8 }
   // Plain text, escaped. No inline patterns apply: `**` stays `**`.
   Text { value: utf8 }
-  // A named structured `style` block rendered in place as `<style>…</style>`.
+  // A named structured `style` block that the page links. It shows nothing itself.
   // Unlike `Raw`, selectors and at-rules remain typed WCL blocks.
   Style { name: symbol }
   // Head content. When a template (or a part it calls) returns a `Head`

@@ -67,6 +67,8 @@ site docs {
 | `default_template` | `symbol?` | `:webpage`, `:book`, `:presentation`, `:website`, or the name of your own `template`. |
 | `title` | `utf8?` | Shown in the header or the sidebar, and in the browser tab as `<page title> — <site title>`. |
 | `summary` | `utf8?` | A one-line description. No built-in template renders it; a template of your own can read it off the site block. |
+| `lang` | `utf8?` | The language of the text (`en`). The `lang` of every page's `<html>`. |
+| `base_url` | `utf8?` | Where the site is published. Only `absolute_url`, `rss` and `sitemap` read it. |
 | `icon` | `utf8?` | A favicon path, resolved against the document and copied into `_wdoc/`. An `http(s)://` or `data:` URL passes through. Absent means a default WCL icon ships. |
 | `stylesheets` | `list<utf8>?` | Each href becomes a `<link rel="stylesheet">` in every page head. |
 | `scripts` | `list<utf8>?` | Each src becomes a deferred `<script>` in every page head. |
@@ -78,7 +80,8 @@ site docs {
 | `accent` | `symbol?` | One of `:red :orange :yellow :green :cyan :blue :purple :pink`. |
 | `ui_theme`, `ui_accent`, `ui_mode` | `symbol?` | The theme for `wf_*` wireframe widgets — the look of the mocked application, separate from the document theme. Each one falls back to the document value. |
 
-Child blocks: `nav`, any number, each with its own name ([below](#the-nav-block)).
+Child blocks: `nav`, any number, each with its own name ([below](#the-nav-block)), and `output`,
+any number ([below](#files-beside-the-pages)).
 
 ## The `page` block
 
@@ -232,6 +235,40 @@ hit. Escape clears the box.
 The widget fetches the index over HTTP. Search therefore works when a host serves the site, or
 when `wcl wdoc serve` does. It does not work when you open a page directly from disk.
 
+## Files beside the pages
+
+An `output` block on the `site` writes one file. HTML target only.
+
+```wcl
+let posts = fn(c: SiteCtx) -> list<FeedItem>
+  map(pages_of(c.pages, :post), fn(p: PageRef) -> FeedItem {
+    { title: p.title, href: p.href, date: p.data.date, summary: none }
+  })
+
+site {
+  title    = "Notes"
+  base_url = "https://example.org/notes/"
+  output "feed.xml"       { render = fn(c: SiteCtx) -> list<Xml> rss(c, posts(c)) }
+  output "sitemap.xml"    { render = sitemap }
+  output "api/posts.json" { render = fn(c: SiteCtx) -> list<FeedItem> posts(c) }
+  output "robots.txt"     { render = fn(c: SiteCtx) -> utf8 "User-agent: *\n" }
+}
+```
+
+The value `render` returns sets the format: `utf8` → as is; `list<Xml>` → XML document (exactly
+one element at the top); anything else → JSON, and only for a path that ends in `.json`. Path
+names use `A-Za-z0-9._-`. A path in `_wdoc/`, or one a page already uses, is an error. For an
+extra HTML file write a `page`.
+
+| Name | Meaning |
+| --- | --- |
+| `SiteCtx` | `title`, `summary`, `lang`, `base_url`, `favicon`, `favicon_type`, `pages`, `nav`, `navs`, `theme_toggle`, `search`, `home_href`, `home_title`. `TemplateCtx` extends it. |
+| `rss(c, items)` | RSS 2.0. `FeedItem` is `{ title, href, date?, summary? }`; `date` is ISO 8601. |
+| `sitemap(c)` | Every page of the site. |
+| `absolute_url(c, href)` | Full address below `base_url`; an error without it. `…/index.html` → `…/`. |
+| `wdoc_head_feed(href, title)` | The `<link rel="alternate">` for a feed. Return it from a template. |
+| `xml { … }` | Vocabulary with the RSS, Atom and sitemap elements. Quote any other: `"media:rating" { … }`. |
+
 ## The output tree
 
 ### One site
@@ -263,10 +300,11 @@ _site/
   index.html          # a copy of the `start` page
   intro.html
   setup.html
-  _wdoc/              # fonts, favicon, pages.json, bundled scripts, icon sprite
+  _wdoc/              # stylesheets, fonts, favicon, pages.json, bundled scripts, icon sprite
 ```
 
-`_wdoc/` holds everything the pages share: the bundled fonts, the favicon, the page manifest
+`_wdoc/` holds everything the pages share: the stylesheets (`wdoc.css`, `site.css` and one
+`style-<name>.css` for each `style` block in use), the bundled fonts, the favicon, the page manifest
 (`pages.json`: each page's name and first-heading title, in order, which `wdoc serve` checks
 before a targeted rebuild) and the icon sprite. It also holds the small player scripts a page asks for —
 search, terminal replay, diagram pan and zoom, the deck player. A page references that folder

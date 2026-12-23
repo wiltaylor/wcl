@@ -6,6 +6,7 @@ mod assets;
 pub(crate) mod check;
 mod css;
 mod incremental;
+mod outputs;
 mod page;
 mod sites;
 mod slots;
@@ -25,7 +26,7 @@ use miette::Report;
 use wcl_lang::{Block, Document, Environment, Registry, Value, disk_loader, from_fn};
 
 use crate::css_lint::ClassScan;
-use crate::html::{find_template, render_page};
+use crate::html::{PageHead, Rendered, favicon_type, find_template, render_page, stylesheet_link};
 use crate::inline::InlinePatterns;
 use crate::nav::SiteNavs;
 use crate::pages::{page_ref, page_title};
@@ -35,11 +36,12 @@ use assets::{
     WDOC_SEARCH_JS, copy_dir_all, write_asset, write_book_font_assets, write_default_favicon,
     write_icon_sprite, write_terminal_assets,
 };
-use css::{BundledFonts, site_css};
+use css::{BundledFonts, SiteCss, site_css};
 use incremental::{
     NAV_MANIFEST, affected_pages, nav_manifest, nav_manifest_matches, nav_manifest_path,
     sprite_has_icons,
 };
+use outputs::write_outputs;
 use page::{
     PageRenderCtx, PlayerScripts, SearchEntry, build_collection_page, build_normal_page,
     write_html_page,
@@ -101,6 +103,7 @@ pub fn schema_registry() -> Registry {
         include_str!("../../lib/presentation.wcl"),
     );
     r.register("wdoc/website.wcl", include_str!("../../lib/website.wcl"));
+    r.register("wdoc/xml.wcl", include_str!("../../lib/xml.wcl"));
     r.register("wdoc/inline.wcl", include_str!("../../lib/inline.wcl"));
     r.register(
         "wdoc/inline-patterns.wcl",
@@ -163,7 +166,8 @@ pub fn schema_registry() -> Registry {
 
 /// The [`Environment`] every wdoc backend uses to open a document: the base
 /// environment, the wdoc [`Expander`](wcl_lang::Expander) for `@contextual`
-/// block kinds, and the template builtins (`page_metadata`, `__wdoc_slot`).
+/// block kinds, and the builtins wdoc adds (`page_metadata`, `site_pages`,
+/// `format_date`, `__wdoc_slot`).
 pub fn wdoc_environment() -> Environment {
     let mut env = Environment::new();
     // Without this every `@children` projection over a repeater /
@@ -175,6 +179,7 @@ pub fn wdoc_environment() -> Environment {
     env.add_param_kind_alias("slot", "wdoc_slot");
     crate::page_metadata::register(&mut env);
     crate::pages::register(&mut env);
+    crate::dates::register(&mut env);
     env.add_builtin(
         "__wdoc_slot",
         from_fn(|slots: Value, requested: Value, field: Value| -> Result<Value, String> {
@@ -639,7 +644,7 @@ fn build_inner(
             // live under its own subdirectory, so the chooser's own `_wdoc/`
             // carries no fonts and its CSS must name none.
             let chooser_css = site_css(&doc, None, None, BundledFonts::default(), &warnings);
-            write_chooser_index(out_dir, &chooser_css.text, &build_set, &scan)?;
+            write_chooser_index(out_dir, &chooser_css, &build_set, &scan)?;
         }
 
         Ok(count)
@@ -776,7 +781,7 @@ fn build_site(
         terminal: players.terminals,
     };
 
-    // The page <style>: bundled theme + structured rules, scoped
+    // The stylesheets: bundled theme + structured rules, scoped
     // to this site (global blocks plus those whose `sites` list names it).
     let site_warnings = Warnings::default();
     let css = site_css(
@@ -789,6 +794,7 @@ fn build_site(
     // This site's contribution to the class lint. Every site contributes,
     // because a rule scoped to one site would read as dead in the others.
     scan.record_rules(&css.declared, &css.authored);
+    let css_links = css.link(out_dir, write_shared)?;
 
     // A map drives the same viewBox camera as a pan/zoom diagram, so it
     // needs the pan/zoom player too — plus its own layer/card player.
@@ -974,6 +980,34 @@ fn build_site(
     // The main nav's shared identity is the memoisation key for page_metadata.
     let (nav_value, navs_value) = navs.to_values(&pages_value, &inline_patterns);
 
+    let lang = spec.block.as_ref().and_then(|b| field_utf8(b, "lang"));
+    let text = |value: &str| Value::Utf8(value.to_string());
+    let optional = |field: &str| {
+        spec.block
+            .as_ref()
+            .and_then(|b| field_utf8(b, field))
+            .map_or(Value::None, Value::Utf8)
+    };
+    let site_title_text = site_title.as_deref().or(spec.name.as_deref());
+    let site_fields: BTreeMap<String, Value> = [
+        ("title", text(site_title_text.unwrap_or_default())),
+        ("summary", optional("summary")),
+        ("lang", optional("lang")),
+        ("base_url", optional("base_url")),
+        ("favicon", text(&favicon)),
+        ("favicon_type", text(favicon_type(&favicon))),
+        ("pages", pages_value),
+        ("nav", nav_value),
+        ("navs", navs_value),
+        ("theme_toggle", Value::Bool(theme_toggle)),
+        ("search", Value::Bool(search)),
+        ("home_href", text(home_href)),
+        ("home_title", text(home_title)),
+    ]
+    .into_iter()
+    .map(|(name, value)| (name.to_string(), value))
+    .collect();
+
     // Everything the page-rendering paths read but never mutate, resolved
     // once and shared by the presentation and per-page paths below.
     let ctx = PageRenderCtx {
@@ -981,7 +1015,7 @@ fn build_site(
         base_dir,
         spec,
         out_dir,
-        css: &css.text,
+        css_links: &css_links,
         scan,
         favicon: &favicon,
         head_extra: &head_extra,
@@ -989,12 +1023,8 @@ fn build_site(
         default_template: default_template.as_deref(),
         start: start.as_deref(),
         site_title: site_title.as_deref(),
-        theme_toggle,
-        nav: &nav_value,
-        navs: &navs_value,
-        pages_value: &pages_value,
-        home_href,
-        home_title,
+        lang: lang.as_deref(),
+        site_fields: &site_fields,
         players,
         search,
     };
@@ -1110,6 +1140,15 @@ fn build_site(
         return Err(BuildError::BadLink(link_errors));
     }
 
+    if write_shared {
+        let mut taken: HashSet<String> = HashSet::from(["index.html".to_string()]);
+        if !is_collection {
+            taken.extend(pages.iter().map(|(_, href, _)| href.clone()));
+        }
+        let site = Value::record(vec!["SiteCtx".to_string()], site_fields.clone());
+        write_outputs(doc, spec, out_dir, &site, taken)?;
+    }
+
     // Every page is out: record the navigation they were rendered against,
     // for the next incremental rebuild to check.
     if write_shared {
@@ -1151,7 +1190,7 @@ fn ensure_site_index(out_dir: &Path, spec: &SiteSpec<'_>) -> Result<(), BuildErr
 /// name). Reuses the page shell so it inherits the global stylesheet.
 fn write_chooser_index(
     out_dir: &Path,
-    css: &str,
+    css: &SiteCss,
     sites: &[&SiteSpec<'_>],
     scan: &ClassScan,
 ) -> Result<(), BuildError> {
@@ -1173,7 +1212,17 @@ fn write_chooser_index(
     // owns it), written into the root `_wdoc/`.
     write_default_favicon(out_dir)?;
     let favicon = format!("{}/favicon.svg", crate::blocks::terminal::ASSET_DIR);
-    let html = render_page("index", css, &body, Some(&favicon), "");
+    let head = PageHead {
+        title: "index",
+        favicon: Some(&favicon),
+        styles: css.link(out_dir, true)?.concat(),
+        ..PageHead::default()
+    };
+    let page = Rendered {
+        body,
+        ..Rendered::default()
+    };
+    let html = render_page(&head, &page, "");
     write_html_page(out_dir, "index", &html, scan)
 }
 
@@ -1191,10 +1240,7 @@ fn site_head_extra(site: Option<&Block<'_>>) -> String {
         .iter()
         .chain(field_utf8_list(site, "fonts").iter())
     {
-        out.push_str(&format!(
-            "<link rel=\"stylesheet\" href=\"{}\">",
-            escape_html(href)
-        ));
+        out.push_str(&stylesheet_link(href));
     }
     for src in field_utf8_list(site, "scripts") {
         out.push_str(&format!(

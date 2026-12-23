@@ -3,8 +3,8 @@
 // A template wraps a page's rendered content in a surrounding layout.
 // Templates are WCL functions returning fundamentals; the renderer
 // calls a template's `render` with a `TemplateCtx` and the resulting
-// fundamentals become the page <body>. The `<head>` + stylesheet are
-// still emitted by the renderer.
+// fundamentals become the page <body>. The renderer writes the `<head>`,
+// unless the template returns a whole `html` element.
 //
 // "Parts" are just functions returning `list<Html>`: a
 // template composes them and places the framework-provided authored
@@ -91,7 +91,7 @@ type Navigation {
 
 // The entries of the nav called `name`, such as `nav_entries(c, :footer)`;
 // empty when the site declares no such nav. `c.nav` is the main one.
-let nav_entries = fn(c: TemplateCtx, name: symbol) -> list<NavEntry>
+let nav_entries = fn(c: SiteCtx, name: symbol) -> list<NavEntry>
   flatten(map(filter(c.navs, fn(n: Navigation) -> bool n.name == name),
     fn(n: Navigation) -> list<NavEntry> n.entries))
 
@@ -131,20 +131,22 @@ type PageMetadata {
   headings:      list<OnPageHeading>
 }
 
-// Context handed to a template's (and any part function's) `render`.
-type TemplateCtx extends SlotOwner {
-  @doc("The page's authored block tree as read-only typed handles. Query or reorder it, then place handles with `wdoc_blocks` / `Html::Blocks`.")
-  content:      list<BlockHandle>
-  @doc("The current page's name.")
-  page_name:    utf8
-  @doc("The current page, as listed in `pages`; `none` in a collection template.")
-  page:         PageRef?
-  @doc("Every page in the current site, in source order (for building navigation).")
+// What a template, or an `output` of the site, reads about the site.
+interface SiteCtx {
+  @doc("The site's title, else its name. In a template of a site with no title, the page's name.")
+  title:        utf8
+  @doc("The site's `summary`.")
+  summary:      utf8?
+  @doc("The site's `lang`.")
+  lang:         utf8?
+  @doc("The site's `base_url`; use `absolute_url(c, href)` to write a full address.")
+  base_url:     utf8?
+  @doc("The address of the site's icon.")
+  favicon:      utf8
+  @doc("The media type to state for the icon; empty for one that needs none.")
+  favicon_type: utf8
+  @doc("Every page in the site, in source order (for building navigation).")
   pages:        list<PageRef>
-  @doc("The current page's output file, such as `blog/first.html`; empty in a collection template.")
-  href:         utf8
-  @doc("Typed, lazily rendered page members. Non-empty only for a collection template.")
-  members:      list<PageHandle>
   @doc("The entries of the site's main `nav`; one entry per page when the site declares none.")
   nav:          list<NavEntry>
   @doc("Every `nav` of the site by name; read one with `nav_entries(c, :footer)`.")
@@ -157,6 +159,22 @@ type TemplateCtx extends SlotOwner {
   home_href:    utf8
   @doc("The root site's title, for the back-link text.")
   home_title:   utf8
+}
+
+// Context handed to a template's (and any part function's) `render`.
+type TemplateCtx extends SiteCtx, SlotOwner {
+  @doc("The page's authored block tree as read-only typed handles. Query or reorder it, then place handles with `wdoc_blocks` / `Html::Blocks`.")
+  content:      list<BlockHandle>
+  @doc("The current page's name.")
+  page_name:    utf8
+  @doc("The current page, as listed in `pages`; `none` in a collection template.")
+  page:         PageRef?
+  @doc("The text for `<title>`: `<page title> — <site title>`.")
+  head_title:   utf8
+  @doc("The current page's output file, such as `blog/first.html`; empty in a collection template.")
+  href:         utf8
+  @doc("Typed, lazily rendered page members. Non-empty only for a collection template.")
+  members:      list<PageHandle>
 }
 
 type TemplateSlot {
@@ -250,6 +268,10 @@ type SiteConfig {
   // read off the `site` block.
   @doc("One-line site description. Metadata only — the built-in templates do not render it.")
   summary:          utf8?
+  @doc("The language of the site's text, such as `en` or `en-GB`; the `lang` attribute of every page.")
+  lang:             utf8?
+  @doc("The address the site is published at, such as `https://example.org/docs/`. Needed only for full addresses, as in a feed or a sitemap.")
+  base_url:         utf8?
   // Path to a favicon image, resolved relative to the document and copied
   // into `_wdoc/` (external `http(s)://` / `data:` URLs pass through).
   // Absent ⇒ a default WCL icon ships instead.
@@ -308,6 +330,9 @@ type SiteConfig {
   // With no main nav, a template gets one entry per page.
   @doc("Navigation trees. The unnamed one is the site's main nav; `nav footer` holds the pinned buttons of the `book` sidebar.")
   @children("nav") navs: list<Nav>
+  // Written by the HTML build alone; see `xml.wcl`.
+  @doc("Files to write beside the pages, such as a feed or a sitemap.")
+  @children("output") outputs: list<SiteOutput>
   // A collection template's non-repeated slots are filled here. Named fills
   // are interpreted against the selected template at build time; ordinary
   // ContentBlocks implicitly fill a non-repeated reserved `content` slot.
@@ -323,8 +348,8 @@ type Template {
   render: fn(TemplateCtx) -> list<Html>
 }
 
-// The `webpage` template's own CSS, embedded as a `<style>` in the page
-// body (browsers honour it). It styles only this template's regions, so
+// The `webpage` template's own CSS, in a stylesheet that its pages link.
+// It styles only this template's regions, so
 // it lives with the template rather than as a global rule — uses flex /
 // gap / descendant selectors a bare `class` can't express. `.site-header`
 // colour/weight is the bundled `class "site-header"`.
@@ -503,7 +528,7 @@ let menu_script = raw(
 // `default_template` / a page's `template` field.
 // The site search box: an input plus a results dropdown, wired up by
 // the bundled `wdoc-search.js` (injected by the build when the site
-// sets `search = true`). The `<style>` ships with the box so the CSS
+// sets `search = true`). The stylesheet ships with the box so the CSS
 // loads only when search is enabled.
 style "wdoc_search_css" {
   rules = css {
@@ -584,9 +609,43 @@ let wdoc_search_box = fn(enabled: bool) -> list<Html> html {
 // `wdoc_*_layout` wholesale, append to it, or copy its body and swap a part
 // to retheme a page (a blog, an app home page, …).
 
+// Whole-page parts ───────────────────────────────────────────────────
+//
+// A template may return one `html` element instead of the contents of a body.
+// It is then the whole page, and wdoc adds only what the page asks for.
+//
+//   render = fn(c: TemplateCtx) -> list<Html> html {
+//     html {
+//       lang = c.lang
+//       head { ...wdoc_part_head(c) }
+//       body { class = "wdoc-body"; ...slot(c, :content) }
+//     }
+//   }
+
+// What wdoc puts in the `<head>` of an ordinary page: the character set, the
+// viewport, the title, the icon and the stylesheets.
+let wdoc_part_head = fn(c: TemplateCtx) -> list<Html> html {
+  meta { charset = "utf-8" }
+  meta { name = "viewport"; content = "width=device-width, initial-scale=1" }
+  title c.head_title
+  link { rel = "icon"; type = if c.favicon_type != "" { c.favicon_type }; href = c.favicon }
+  ...wdoc_part_styles()
+}
+
+// Only the stylesheets: the library's rules and the theme, the document's own
+// rules, and the site's `stylesheets`, `fonts` and `scripts`. Without it, a
+// whole page links only the `css_style` parts it uses.
+let wdoc_part_styles = fn() -> list<Html> [raw("<!--wdoc:styles-->")]
+
+// A link to a feed the site writes, for a feed reader to find:
+// `wdoc_head_feed("feed.xml", c.title)` at a template's top level.
+let wdoc_head_feed = fn(href: utf8, title: utf8) -> list<Html> html {
+  head { link { rel = "alternate"; type = "application/rss+xml"; title = title; href = href } }
+}
+
 // Shared parts ───────────────────────────────────────────────────────
 
-// The site search box (input + results dropdown) plus its `<style>` when
+// The site search box (input + results dropdown) plus its stylesheet when
 // `enabled`; empty otherwise. Gate it on `c.search`.
 let wdoc_part_search_box = fn(enabled: bool) -> list<Html>
   wdoc_search_box(enabled)
@@ -603,7 +662,7 @@ let wdoc_part_home_link = fn(c: TemplateCtx, cls: utf8) -> list<Html>
 
 // Webpage parts ──────────────────────────────────────────────────────
 
-// The `webpage` template's `<style>` block — include it to inherit the
+// The `webpage` template's stylesheet — include it to inherit the
 // stdlib header / nav / content-card styling, or omit it and supply your own.
 let wdoc_part_webpage_css = fn() -> list<Html> [
   css_style(:webpage_css),
@@ -710,8 +769,8 @@ let book_pagenav = fn(m: PageMetadata) -> list<Html> {
 }
 
 // The `book` template's own CSS — the fixed left sidebar, the nested TOC
-// list, the reading column, and the theme toggle. Embedded as a `<style>`
-// in the body so it loads only on book-templated pages. Uses position /
+// list, the reading column, and the theme toggle. A stylesheet of its own,
+// so it loads only on book-templated pages. Uses position /
 // descendant / compound / `:hover` selectors a bare `class` can't express;
 // the chapter / section colours are the bundled `class "book-chapter" /
 // "book-section" / "current"`.
@@ -828,7 +887,7 @@ style "book_css" {
 // column. The table of contents is the site's main `nav`.
 // Book parts ─────────────────────────────────────────────────────────
 
-// The `book` template's `<style>` block — the fixed sidebar, nested TOC,
+// The `book` template's stylesheet — the fixed sidebar, nested TOC,
 // reading column, and theme toggle. Include it for stdlib book styling.
 let wdoc_part_book_css = fn() -> list<Html> [
   css_style(:book_css),

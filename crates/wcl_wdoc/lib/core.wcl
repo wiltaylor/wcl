@@ -46,7 +46,8 @@ type Site {
   @children("site")           sites:       list<SiteConfig>
 }
 
-// A named, structured set of rules rendered in place by `css_style(:name)`.
+// A named, structured set of rules in a stylesheet of its own. Only a page whose
+// template returns `css_style(:name)` links it.
 // This keeps template-local CSS beside the template without falling back to
 // an opaque CSS string. Top-level rule blocks remain global.
 @block("style")
@@ -270,7 +271,7 @@ type Frontmatter { }
 // Style bundle. Referenced from any IR block's `class: list<utf8>?`
 // field; each entry names a class by its inline identifier. Classes
 // are document-global and emitted as `.name { ... }` rules in the
-// page <style> block.
+// site's stylesheets.
 @block("class")
 type Class {
   @inline(0) name: identifier

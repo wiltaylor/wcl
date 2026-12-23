@@ -72,7 +72,7 @@ wrote 1 page
 CONSOLE
   }
 
-  p "The rules arrive at the end of the page's `<style>`:"
+  p "The rules arrive in `_site/_wdoc/site.css`, which every page links:"
 
   code css {
     source = <<'CSS'
@@ -348,7 +348,7 @@ WCL
 
   h2 "style bundles"
 
-  p "A `style` block is a **named** set of the same rules: `class`, `base`, `font_face`, `media` and `keyframes` children, under one identifier. It differs from a top-level rule in exactly one way, and it is the important one: **the build never emits a `style` bundle into the page stylesheet.** The build renders it where a template asks for it."
+  p "A `style` block is a **named** set of the same rules: `class`, `base`, `font_face`, `media` and `keyframes` children, under one identifier. It differs from a top-level rule in exactly one way, and it is the important one: **the build never puts a `style` bundle in the site's stylesheet.** The bundle has a file of its own, and only the pages that ask for it link that file."
 
   code wcl {
     source = <<'WCL'
@@ -361,9 +361,9 @@ WCL
 
   p "A bundle may also carry `rules = css { … }`, the same as a `stylesheet`. The built-in `webpage` layout is written that way."
 
-  p "Nothing above reaches a page until a template writes `css_style(:card_extras)`, which places the bundle's rules as a `<style>` element at that point in the output. Declare that same `class \"kicker\"` at the top level instead and it is in every page of the site whether anything uses it or not."
+  p "Nothing above reaches a page until a template writes `css_style(:card_extras)`, which links `_wdoc/style-card_extras.css` from the page. A bundle of yours comes after all other rules, and a bundle of the library comes before your rules. Declare that same `class \"kicker\"` at the top level instead and it is in every page of the site whether anything uses it or not."
 
-  p "This is how the built-in templates keep their layout CSS beside themselves. The book, webpage, website and presentation templates each render one bundle by name. Reach for the same mechanism when you write your own. [Templates and layouts](wdoc_templates) covers the template side. [Writing your own blocks](wdoc_extending) covers `css_style` among the other `Html` constructors."
+  p "This is how the built-in templates keep their layout CSS beside themselves. The book, webpage, website and presentation templates each use one bundle by name. Reach for the same mechanism when you write your own. [Templates and layouts](wdoc_templates) covers the template side. [Writing your own blocks](wdoc_extending) covers `css_style` among the other `Html` constructors."
 
   callout "The theme is two style bundles" {
     kind = :info

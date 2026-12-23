@@ -285,12 +285,15 @@ WCL
       | "`root`"             | "Render this site at the output root instead of a subdirectory."      | "[One document, several sites](#one-document-several-sites)" |
       | "`default_template`" | "`:book`, `:webpage`, `:presentation`, or your own."                  | "[Templates and layouts](wdoc_templates)" |
       | "`title`"            | "The site title, shown in the chrome and in every page's `<title>`."  | "This chapter" |
+      | "`lang`"             | "The language of the text, such as `en`. It becomes the `lang` of every page's `<html>`." | "This chapter" |
+      | "`base_url`"         | "The address the site is published at. A feed or a sitemap needs it." | "[Files beside the pages](#files-beside-the-pages)" |
       | "`theme` / `accent` / `theme_toggle`" | "Colour scheme, accent hue, light and dark toggle."      | "[Themes](wdoc_styling)" |
       | "`search`"           | "Client-side full-text search over this site's pages."                | "[Templates and layouts](wdoc_templates)" |
       | "`icon`"             | "A favicon path, resolved relative to the document and copied into the output." | "This chapter" |
       | "`assets`"           | "Folders copied verbatim into the site's output."                     | "[The assets folder](#the-assets-folder)" |
       | "`stylesheets` / `scripts` / `fonts`" | "Extra `<head>` links, emitted verbatim."           | "[Websites](wdoc_websites)" |
       | "`nav`"              | "A navigation tree: contents, menu or slides."                       | "[Navigation](#navigation)" |
+      | "`output`"           | "A file beside the pages, such as `feed.xml`."                       | "[Files beside the pages](#files-beside-the-pages)" |
   }
 
   p "That is the shape of the block, not the whole of it. A `summary` line describes the site to a parent document that lists it, and a `ui_theme` / `ui_accent` / `ui_mode` trio themes the mocked application inside a wireframe separately from the document around it. See [Wireframes](wdoc_wireframe)."
@@ -509,11 +512,15 @@ _acme/handbook/deploying.html
 _acme/handbook/index.html
 _acme/handbook/_wdoc/favicon.svg
 _acme/handbook/_wdoc/pages.json
+_acme/handbook/_wdoc/style-book_css.css
+_acme/handbook/_wdoc/wdoc.css
 _acme/home.html
 _acme/index.html
 _acme/product.html
 _acme/_wdoc/favicon.svg
 _acme/_wdoc/pages.json
+_acme/_wdoc/style-webpage_css.css
+_acme/_wdoc/wdoc.css
 CONSOLE
   }
 
@@ -525,7 +532,7 @@ CONSOLE
     li "**One `.html` per page**, named after the page's route, in its site's directory. A route with a `/` in it adds the folders it names."
     li "**The root site renders flat** at `--out`. Every other site renders under `<out>/<name>/`. A single-site document, and a `--site` build, are the flat case."
     li "**`index.html` is a full page**, not a redirect, when a `start` page produced it. The page stays reachable at its own name as well."
-    li "**Each site owns a `_wdoc/` directory** holding what its own pages reference: the favicon, the book typography, the shared icon sprite, the search index, and the small player scripts an interactive block pulls in. The last three are paid for only on use. There are no player scripts in the listing above because no page used one, and no icon sprite because no page drew an icon. It also holds `pages.json`, the site's page list, which a later rebuild compares against to decide whether navigation changed ([Output targets](wdoc_outputs))."
+    li "**Each site owns a `_wdoc/` directory** holding what its own pages reference: the stylesheets, the favicon, the book typography, the shared icon sprite, the search index, and the small player scripts an interactive block pulls in. The last three are paid for only on use. There are no player scripts in the listing above because no page used one, and no icon sprite because no page drew an icon. It also holds `pages.json`, the site's page list, which a later rebuild compares against to decide whether navigation changed ([Output targets](wdoc_outputs))."
   }
 
   h3 "The assets folder"
@@ -552,6 +559,101 @@ WCL
     kind = :note
     body  = "An `image` block resolves its own path and copies the file into `_wdoc/` for you, with the `<img>` pointed at the copy. Reach for `assets` for the files no block references: the bundle, the archive, the `robots.txt`. See [Images, videos and file assets](wdoc_media)."
   }
+
+  h3 "Files beside the pages"
+
+  p "A site often needs files that are not pages: a feed, a sitemap, a list of pages for a script. An `output` block on the site writes one. Its label is the path in the site's folder, and its `render` is a function that makes the content:"
+
+  code wcl {
+    filename = "blog.wcl"
+    source = <<'WCL'
+import <wdoc.wcl>
+
+@block("post")
+type Post extends Page {
+  date:    utf8
+  summary: utf8?
+}
+
+let posts = fn(c: SiteCtx) -> list<FeedItem>
+  map(pages_of(c.pages, :post), fn(p: PageRef) -> FeedItem {
+    { title: p.title, href: p.href, date: p.data.date, summary: p.data.summary }
+  })
+
+site {
+  title    = "Notes"
+  base_url = "https://example.org/notes/"
+
+  output "feed.xml"       { render = fn(c: SiteCtx) -> list<Xml> rss(c, posts(c)) }
+  output "sitemap.xml"    { render = sitemap }
+  output "api/posts.json" { render = fn(c: SiteCtx) -> list<FeedItem> posts(c) }
+  output "robots.txt"     { render = fn(c: SiteCtx) -> utf8 "User-agent: *\n" }
+}
+
+page index { p "Hello." }
+
+post "2026/first" {
+  title   = "First"
+  date    = "2026-01-05"
+  summary = "It works."
+}
+WCL
+  }
+
+  code console {
+    source = <<'CONSOLE'
+$ wcl wdoc build blog.wcl --out _blog
+wrote 2 pages
+$ cat _blog/api/posts.json
+[
+  {
+    "date": "2026-01-05",
+    "href": "2026/first.html",
+    "summary": "It works.",
+    "title": "First"
+  }
+]
+$ cat _blog/sitemap.xml
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.org/notes/</loc></url><url><loc>https://example.org/notes/2026/first.html</loc></url></urlset>
+CONSOLE
+  }
+
+  p "What `render` returns decides what the file holds. Text goes in as it is. A `list<Xml>` becomes an XML document. Any other value becomes JSON, if the path ends in `.json`. The build stops when a path clashes with a page, or when a function returns something else."
+
+  p "The function gets a `SiteCtx`: the site's `title`, `summary`, `lang` and `base_url`, its `pages`, and its `nav`. A `TemplateCtx` has the same fields, so a helper that takes a `SiteCtx` also works in a template. Three helpers cover the usual files:"
+
+  table {
+    rows:
+      | "Helper"                  | "Gives" |
+      | "`rss(c, items)`"         | "An RSS 2.0 feed. Each item is a `FeedItem`: `title`, `href`, and an optional `date` and `summary`" |
+      | "`sitemap(c)`"            | "A sitemap of every page" |
+      | "`absolute_url(c, href)`" | "`href` as a full address, below `base_url`" |
+  }
+
+  p "For another format, write the XML yourself. `xml { … }` is a [markup literal](lang_markup) that knows the elements of RSS, Atom and sitemaps. An element of any other format goes in quotes:"
+
+  code wcl {
+    source = <<'WCL'
+let atom = fn(c: SiteCtx) -> list<Xml> xml {
+  feed {
+    xmlns = "http://www.w3.org/2005/Atom"
+    title c.title
+    id absolute_url(c, "")
+    for p in pages_of(c.pages, :post) {
+      entry {
+        title p.title
+        link { href = absolute_url(c, p.href) }
+        updated format_date(p.data.date, "%Y-%m-%dT%H:%M:%SZ")
+        "media:rating" { "nonadult" }
+      }
+    }
+  }
+}
+WCL
+  }
+
+  p "A feed reader finds a feed through a link in the page. A template adds it with `wdoc_head_feed(\"feed.xml\", c.title)`. Only the HTML target writes `output` files."
 
   h3 "The output tree is relocatable"
 

@@ -53,7 +53,7 @@ type Notes extends ContentBlock {
 
 // ── The `presentation` template ─────────────────────────────────────
 
-// The deck's own CSS, embedded as a body `<style>` (like webpage / book).
+// The deck's own CSS, linked by the pages that use it (like webpage / book).
 // Full-viewport slides, only the `.active` one shown, with a fade/scale
 // transition; fragments fade in as they're revealed; a thin progress bar,
 // a slide counter, on-screen nav hints, and a notes overlay. Consumes the
@@ -118,7 +118,7 @@ let deck_section_el = fn(c: TemplateCtx, e: NavEntry) -> Html
 // Composable building blocks for a deck `template`, matching the
 // `wdoc_part_*` parts in `templates.wcl`. Compose with `flatten([…])`.
 
-// The deck's `<style>` block — full-viewport slides, fragment fades, the
+// The deck's stylesheet — full-viewport slides, fragment fades, the
 // progress bar / counter / nav-hint / notes-overlay styling.
 let wdoc_part_presentation_css = fn() -> list<Html> [
   css_style(:presentation_css),

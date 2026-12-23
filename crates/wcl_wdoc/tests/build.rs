@@ -15,6 +15,10 @@ fn examples_dir() -> PathBuf {
         .join("examples")
 }
 
+#[path = "support/page.rs"]
+mod page;
+use page::read_page;
+
 /// Write a wdoc fixture to `path`, prepending the `import <wdoc.wcl>`
 /// line a real document needs now that `build` no longer injects the
 /// stdlib. Repeated imports are a no-op, so this is safe even if `body`
@@ -105,7 +109,7 @@ page index { p "CSS vocabulary" }
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
 
     let representative_css = concat!(
         ".__css_roundtrip_start { --roundtrip:start; }\n",
@@ -192,8 +196,7 @@ fn build_emits_fundamentals_for_example_site() {
 
     // The richer content (text + classes + diagram + flowchart) is on
     // the showcase overview page (at the root, since showcase is `root`).
-    let overview =
-        std::fs::read_to_string(out.path().join("overview.html")).expect("read overview.html");
+    let overview = read_page(out.path().join("overview.html")).expect("read overview.html");
     // Browser title: the page name (no page `title` set) suffixed with the
     // showcase site's title.
     assert!(
@@ -368,7 +371,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // The chain `outer -> inner -> Rect` resolves all the way through.
     assert!(
         html.contains("<rect x=\"5\" y=\"5\" width=\"20\" height=\"20\" fill=\"#abc\""),
@@ -425,7 +428,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("content-ir"),
         "content lowering missing:\n{html}"
@@ -465,7 +468,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // The class rule carries the custom property.
     assert!(
         html.contains(".deploy { --callout-accent:#b48ead; }"),
@@ -510,7 +513,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("wdoc: lowering depth limit reached"),
         "{html}"
@@ -555,7 +558,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // Text now emits with centering attributes and a `<tspan>` per
     // line. Match the substring without pinning the full element.
     assert!(
@@ -597,7 +600,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // Chrome rect covers the full declared box and falls back to
     // fill="none" when only stroke is given.
@@ -647,7 +650,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // The themed boundary rect is emitted (default class, no inline paint).
     assert!(
@@ -704,7 +707,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // shop bbox (20,20,120,50) + default padding 12, with the labelled top
     // edge widened to 8 + 14 + 4 = 26 of headroom so the title is never
@@ -760,7 +763,7 @@ page index {
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
 
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
     // Container declares 200×100; child rect stretched against that
     // with 10/10 horizontal and 20/20 vertical anchors.
     assert!(
@@ -788,7 +791,7 @@ page index {
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
 
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
     // Both spans concatenate into the one paragraph, each escaped.
     assert!(
         html.contains("<p>A &amp; B &lt;c&gt;say &quot;hi&quot;</p>"),
@@ -823,7 +826,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
 
     // Bullet list → <ul>, with an inline-formatted item and a nested <ul>.
     assert!(
@@ -876,7 +879,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
 
     // Value path: text → one <p> of the generated spans' prose, in order.
     assert!(
@@ -927,7 +930,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
 
     // Computed table: header + a stringified numeric cell.
     assert!(
@@ -976,7 +979,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
     let svg_start = html.find("<svg").expect("an <svg>");
     let svg = &html[svg_start
         ..html[svg_start..]
@@ -1068,7 +1071,7 @@ page index {
         ("cont_api", "API", "api"),
         ("cont_db", "Database", "db"),
     ] {
-        let page = std::fs::read_to_string(out.path().join(format!("{route}.html")))
+        let page = read_page(out.path().join(format!("{route}.html")))
             .unwrap_or_else(|e| panic!("read {route}.html: {e}"));
         assert!(
             page.contains(&format!(">{title}</h1>")),
@@ -1082,7 +1085,7 @@ page index {
 
     // The book sidebar lists the data-driven chapters, each linking to its
     // generated page.
-    let index = std::fs::read_to_string(out.path().join("index.html")).expect("read index.html");
+    let index = read_page(out.path().join("index.html")).expect("read index.html");
     assert!(
         index.contains("cont_web.html") && index.contains("Web App"),
         "book TOC should link the generated chapter to its page:\n{index}"
@@ -1129,7 +1132,7 @@ page reference {
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
 
-    let index = std::fs::read_to_string(out.path().join("index.html")).expect("read index.html");
+    let index = read_page(out.path().join("index.html")).expect("read index.html");
     assert!(
         index.contains("<div class=\"book-sidebar-footer\">"),
         "the sidebar should carry a pinned footer:\n{index}"
@@ -1152,8 +1155,7 @@ page reference {
     );
 
     // On the page it links to, the button is marked `current`.
-    let reference =
-        std::fs::read_to_string(out.path().join("reference.html")).expect("read reference.html");
+    let reference = read_page(out.path().join("reference.html")).expect("read reference.html");
     assert!(
         reference.contains("<a class=\"book-footer-btn current\" href=\"reference.html\""),
         "the footer button should be `current` on the page it links to:\n{reference}"
@@ -1291,7 +1293,7 @@ page all {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("all.html")).expect("read html");
+    let html = read_page(out.path().join("all.html")).expect("read html");
 
     // Each server's heading appears once...
     assert!(
@@ -1357,7 +1359,7 @@ page pg {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("pg.html")).expect("read html");
+    let html = read_page(out.path().join("pg.html")).expect("read html");
 
     // Repeater-binding form rendered both steps' bodies under their headings.
     assert!(
@@ -1428,7 +1430,7 @@ page cycle {
     build_ok(&src, out.path());
 
     // List projection: both bodies render, in order.
-    let all = std::fs::read_to_string(out.path().join("all.html")).expect("read all");
+    let all = read_page(out.path().join("all.html")).expect("read all");
     assert!(
         all.contains("<p>first note</p>") && all.contains("<p>second note</p>"),
         "both list-projected bodies render:\n{all}"
@@ -1437,7 +1439,7 @@ page cycle {
     // Self-cycle: the outer projection renders the body once; the inner
     // self-project is dropped by the guard, so `before`/`after` appear once
     // and the build terminates.
-    let cycle = std::fs::read_to_string(out.path().join("cycle.html")).expect("read cycle");
+    let cycle = read_page(out.path().join("cycle.html")).expect("read cycle");
     assert_eq!(
         cycle.matches("<p>before</p>").count(),
         1,
@@ -1487,7 +1489,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
 
     // Slot interpolation into a callout title + the per-instance class.
     assert!(
@@ -1583,7 +1585,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
     assert!(
         html.contains("<header class=\"hero\"><h1 class=\"heading-1\"")
             && html.contains("<main><p>Body.</p>"),
@@ -1647,7 +1649,7 @@ page landing { template = :marketing p "Landing." }
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
     assert!(html.contains("Body.") && !html.contains("Sale"), "{html}");
 }
 
@@ -1807,7 +1809,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
     let header = html
         .split_once("<header>")
         .and_then(|(_, rest)| rest.split_once("</header>"))
@@ -1847,7 +1849,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
     assert!(html.contains("Sale"), "{html}");
 }
 
@@ -1926,7 +1928,7 @@ page index { badge { label = "Typed" } }
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
     assert!(
         html.contains("callout note") && html.contains("Typed"),
         "{html}"
@@ -1960,7 +1962,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
     assert!(
         html.contains("Named header") && html.contains("Named body."),
         "component holes were not placed independently:\n{html}"
@@ -2045,7 +2047,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
     assert!(
         html.contains("Layout hero") && html.contains("Body."),
         "{html}"
@@ -2074,8 +2076,8 @@ page filled { footer { p "Page footer." } p "Body." }
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let absent = std::fs::read_to_string(out.path().join("absent.html")).expect("read absent");
-    let filled = std::fs::read_to_string(out.path().join("filled.html")).expect("read filled");
+    let absent = read_page(out.path().join("absent.html")).expect("read absent");
+    let filled = read_page(out.path().join("filled.html")).expect("read filled");
     assert!(
         absent.contains("<footer class=\"fallback\">Layout fallback</footer>"),
         "{absent}"
@@ -2165,7 +2167,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
     assert!(
         html.contains("<p>Nested <span class=\"bold\">payload</span>.</p>"),
         "the outer content slot was forwarded through the inner component:\n{html}"
@@ -2195,7 +2197,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
     assert!(
         html.contains("<p>Nested <span class=\"bold\">payload</span>.</p>"),
         "the demo wrapper kept the component's structural slot context:\n{html}"
@@ -2237,7 +2239,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
     assert!(
         html.contains("<rect x=\"10\" y=\"10\" width=\"100\" height=\"50\" />"),
         "the diagram walker filled the component slot with shape nodes:\n{html}"
@@ -2285,7 +2287,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
 
     // Component-in-repeater: one <p> per element, with that element's data.
     assert!(
@@ -2385,7 +2387,7 @@ page index {
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
 
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
 
     // Block-side path: rect picks up id directly.
     assert!(html.contains("id=\"box\""), "{html}");
@@ -2488,7 +2490,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
 
     let order = [
         "<h1 class=\"heading-1\">First</h1>",
@@ -2578,7 +2580,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // One shared <defs><marker> per diagram that has edges.
     assert!(
@@ -2663,7 +2665,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // Vertical stack: polyline starts at south(top) (50,50) and ends
     // at north(bottom) (50,150). Elbow routing keeps it a single
@@ -2715,7 +2717,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // Frame: 140 wide, derived height = header(28) + 2*row(30) = 88.
     assert!(
@@ -2789,7 +2791,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
 
     // Collect the y of every layout-positioned group `translate(tx ty)`.
     let tys: Vec<f64> = html
@@ -2856,7 +2858,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // The repeated table derives the same height as the literal one:
     // header(28) + 2*row(30) = 88. Before the fix it was header-only (28).
@@ -2926,7 +2928,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // The `lit_a -> rep_a` arrow draws to the generated row's west anchor,
     // identical geometry to the data-driven form (kind defaults to :default).
@@ -2970,7 +2972,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // Parse the boundary rect's box.
     let b = html
@@ -3036,7 +3038,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // The flow shape stays at the container origin — before the fix the
     // label's phantom 80x40 cell pushed the inner container (and its rect)
     // right by ~120px.
@@ -3143,7 +3145,7 @@ page index {
     let out = TempDir::new().expect("mkdir out");
     // Build SUCCEEDS (non-fatal) and the dangling edge draws nothing.
     let warnings = build_report(&src, out.path()).warnings;
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         !html.contains("marker-end=\"url(#wdoc-arrow)\""),
         "the unmatched edge should not have drawn a line:\n{html}"
@@ -3191,7 +3193,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // The polyline must include at least one bend (>= 3 points,
     // i.e. >= 2 commas in the points list) and a y value that
     // differs from the straight-line y=100 to clear the blocker.
@@ -3269,7 +3271,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // Parse the routed edge polyline.
     let poly = html
         .split("<polyline points=\"")
@@ -3338,7 +3340,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // Two polylines, both with the same start/end x; their middle
     // segment's y should be nudged ±step from y=100. Since these
     // polylines only have 2 points (no middle segment between bends),
@@ -3385,7 +3387,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // Both polylines start at "70,100" — the shared :east anchor.
     let starts: Vec<&str> = html
         .split("<polyline points=\"")
@@ -3433,7 +3435,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // Each rect is wrapped in <g transform="translate(tx ty)"> at
     // its layered offset. a starts at the top (ty=0); b is one
     // rank down (40 + 20 = 60); c another rank (120).
@@ -3487,7 +3489,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // a at left (tx=0); b at tx = 80 + 20 = 100; c at tx = 200.
     assert!(
         html.contains("<g transform=\"translate(0 0)\""),
@@ -3545,7 +3547,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("<g transform=\"translate(120 0)\""),
         "container should sit at x=120:\n{html}"
@@ -3592,7 +3594,7 @@ page index {
         write_fixture(&src, fixture);
         let out = TempDir::new().expect("mkdir out");
         build_ok(&src, out.path());
-        std::fs::read_to_string(out.path().join("index.html")).expect("read")
+        read_page(out.path().join("index.html")).expect("read")
     };
 
     let html = render();
@@ -3661,7 +3663,7 @@ page index {
         write_fixture(&src, fixture);
         let out = TempDir::new().expect("mkdir out");
         build_ok(&src, out.path());
-        std::fs::read_to_string(out.path().join("index.html")).expect("read")
+        read_page(out.path().join("index.html")).expect("read")
     };
 
     let html = render();
@@ -3743,7 +3745,7 @@ page index {
     write_fixture(&src, fixture);
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // Parse the <line> elements in emission (= edge declaration) order.
     let starts: Vec<(String, String)> = html
@@ -3810,7 +3812,7 @@ page index {
     write_fixture(&src, fixture);
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // Elbow edges render as <polyline>; the first coordinate is the
     // egress anchor. Edges declare nbr->hub, hub->e, hub->s, hub->w, so
@@ -3857,7 +3859,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("<line x1=\"80\" y1=\"100\" x2=\"220\" y2=\"100\""),
         "straight edge did not attach to the circle boundaries:\n{html}"
@@ -3899,7 +3901,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("<polyline points=\"110,77 230,77 230,64 276,64\""),
         "elbow edge stopped at the box side instead of the circle:\n{html}"
@@ -3940,7 +3942,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("280,130 303.2153903091735,130"),
         "spread arrival above the axis missed the circle:\n{html}"
@@ -3984,7 +3986,7 @@ page second { h1 "Second" {} }
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // Nested menu structure: a top <ul class="menu"> and a nested one.
     assert_eq!(
@@ -4040,7 +4042,7 @@ page second { h1 "Second" {} }
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     assert!(
         html.contains("<a class=\"menu-link current\" href=\"index.html\">Home</a>")
@@ -4102,8 +4104,8 @@ page other {
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
 
-    let index = std::fs::read_to_string(out.path().join("index.html")).expect("read index");
-    let home = std::fs::read_to_string(out.path().join("home.html")).expect("read home");
+    let index = read_page(out.path().join("index.html")).expect("read index");
+    let home = read_page(out.path().join("home.html")).expect("read home");
     // The root index is the start page, served directly (not a redirect).
     assert_eq!(index, home, "index.html should be a copy of the start page");
     assert!(
@@ -4195,7 +4197,7 @@ fn build_renders_bold_inline() {
     let src = write_inline_fixture(&tmp, "Hello **world**");
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("<p>Hello <span class=\"bold\">world</span></p>"),
         "bold not rendered:\n{html}"
@@ -4208,7 +4210,7 @@ fn build_renders_italic_inline() {
     let src = write_inline_fixture(&tmp, "an _accent_ here");
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("<p>an <span class=\"italic\">accent</span> here</p>"),
         "italic not rendered:\n{html}"
@@ -4224,7 +4226,7 @@ fn build_intraword_underscores_stay_literal() {
     let src = write_inline_fixture(&tmp, "set safe_mode_password to a _real_ value");
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("safe_mode_password"),
         "snake_case identifier mangled:\n{html}"
@@ -4243,7 +4245,7 @@ fn build_renders_code_inline() {
     let src = write_inline_fixture(&tmp, "say `hello`");
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("<p>say <span class=\"code\">hello</span></p>"),
         "code not rendered:\n{html}"
@@ -4258,7 +4260,7 @@ fn build_code_span_contents_are_verbatim() {
     let src = write_inline_fixture(&tmp, "A `reading_long_format` B");
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("<span class=\"code\">reading_long_format</span>"),
         "code span should be verbatim (no italic leak):\n{html}"
@@ -4275,7 +4277,7 @@ fn build_renders_link_inline() {
     let src = write_inline_fixture(&tmp, "see [docs](https://example.com)");
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("<a class=\"link\" href=\"https://example.com\">docs</a>"),
         "link not rendered:\n{html}"
@@ -4305,7 +4307,7 @@ fn build_drops_links_with_disallowed_schemes() {
          [e](data:text/html,x) [f](mailto:me@x.y) [g](#top)",
     );
     let warnings = build_report(&src, out.path()).warnings;
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     let lower = html.to_ascii_lowercase();
     assert!(
         !lower.contains("script:x.y"),
@@ -4343,7 +4345,7 @@ fn build_drops_diagram_shape_links_with_disallowed_schemes() {
     );
     let out = TempDir::new().expect("mkdir out");
     let warnings = build_report(&src, out.path()).warnings;
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(!html.contains("alert(1)"), "script link emitted:\n{html}");
     assert!(
         html.contains("<a><rect"),
@@ -4386,7 +4388,7 @@ page index { probe {} }
     );
     let out = TempDir::new().expect("mkdir out");
     let warnings = build_report(&src, out.path()).warnings;
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(!html.contains("onmouseover"), "{html}");
     assert!(!html.contains("<script>alert(2)"), "{html}");
     assert!(!html.contains("alert(3)"), "{html}");
@@ -4412,7 +4414,7 @@ fn build_renders_recursive_inline() {
     let src = write_inline_fixture(&tmp, "**bold _and italic_**");
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // Bold span wraps a literal prefix plus an inner italic span.
     assert!(
         html.contains("<span class=\"bold\">bold <span class=\"italic\">and italic</span></span>"),
@@ -4444,7 +4446,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("<span class=\"tag\">world</span>"),
         "missing first hashtag span:\n{html}"
@@ -4517,7 +4519,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // At least one wrapper span shows up, and (eventually) a literal X.
     assert!(
         html.contains("<span class=\"loop\">"),
@@ -4552,7 +4554,7 @@ page about {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let index = std::fs::read_to_string(out.path().join("index.html")).expect("read index");
+    let index = read_page(out.path().join("index.html")).expect("read index");
     assert!(
         index.contains("<a class=\"link\" href=\"about.html\">About</a>"),
         "cross-page link missing:\n{index}"
@@ -4581,7 +4583,7 @@ page about {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let index = std::fs::read_to_string(out.path().join("index.html")).expect("read index");
+    let index = read_page(out.path().join("index.html")).expect("read index");
     assert!(
         index.contains("<a class=\"link\" href=\"about.html#section\">deep section</a>"),
         "fragment-bearing cross-page link missing:\n{index}"
@@ -4604,7 +4606,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("<a class=\"link\" href=\"https://example.com\">docs</a>"),
         "external url should pass through:\n{html}"
@@ -4627,7 +4629,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("<a class=\"link\" href=\"#top\">top</a>"),
         "same-page anchor should pass through:\n{html}"
@@ -4707,7 +4709,7 @@ page target {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let index = std::fs::read_to_string(out.path().join("index.html")).expect("read index");
+    let index = read_page(out.path().join("index.html")).expect("read index");
     assert!(
         index.contains("<a href=\"target.html\">"),
         "linked shape anchor missing:\n{index}"
@@ -4738,7 +4740,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // Scope the assertion to the inlined diagram SVG so unrelated page
     // chrome can't influence it.
     let start = html.find("<svg").expect("diagram svg present");
@@ -4822,7 +4824,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // Outer width / height match the declared dims (page-layout slot).
     assert!(
@@ -4889,7 +4891,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // Extract the single polyline.
     let poly = html
         .split("<polyline points=\"")
@@ -4947,7 +4949,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("text-anchor=\"middle\"") && html.contains("dominant-baseline=\"middle\""),
         "label is not center-aligned:\n{html}"
@@ -4979,7 +4981,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // Three tspans (one per line).
     assert_eq!(
         html.matches("<tspan").count(),
@@ -5025,7 +5027,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // Extract the font-size attribute of the first <text>.
     let font_size: f64 = html
         .split("<text ")
@@ -5080,7 +5082,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     assert!(
         html.contains("<pre class=\"code-block\""),
@@ -5123,7 +5125,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     assert!(
         html.contains("<code class=\"language-wcl\">"),
@@ -5155,7 +5157,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     assert!(
         html.contains("<pre class=\"code-block\""),
@@ -5192,7 +5194,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // Only the rendered <pre> chunk should be inspected — escape
     // assertions on the surrounding HTML would always pass thanks
     // to the page chrome's own tags.
@@ -5228,7 +5230,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("<pre class=\"code-block framed\" id=\"snippet\">"),
         "missing combined class + id on <pre>:\n{html}"
@@ -5244,7 +5246,7 @@ fn build_processes_full_code_example_page() {
     let out = TempDir::new().expect("mkdir tempdir");
     let n = build_ok(&examples_dir().join("wdoc").join("main.wcl"), out.path());
     assert_eq!(n, 22);
-    let html = std::fs::read_to_string(out.path().join("code.html")).expect("read code.html");
+    let html = read_page(out.path().join("code.html")).expect("read code.html");
     assert!(
         html.matches("<pre class=\"code-block\"").count() >= 5,
         "expected one <pre> per code block on code.html:\n{html}"
@@ -5274,7 +5276,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains(
             "<table class=\"wdoc-table\"><thead><tr><th>Name</th><th>Age</th></tr></thead>\
@@ -5305,7 +5307,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("<td><span class=\"bold\">bold</span> now</td>"),
         "{html}"
@@ -5331,7 +5333,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("<thead><tr><th>only</th><th>header</th></tr></thead>"),
         "{html}"
@@ -5360,7 +5362,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         !html.contains("<table"),
         "empty table should emit nothing:\n{html}"
@@ -5398,7 +5400,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains(
             "<table class=\"wdoc-table\"><thead><tr><th>A</th><th>B</th></tr></thead>\
@@ -5448,7 +5450,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     assert!(
         html.contains("<strong>Prepared site context</strong>"),
@@ -5502,7 +5504,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     assert!(
         html.contains("id=\"overview\">"),
@@ -5574,7 +5576,7 @@ page appendix { h1 "Appendix" }
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
 
-    let html = std::fs::read_to_string(out.path().join("usage.html")).expect("read usage");
+    let html = read_page(out.path().join("usage.html")).expect("read usage");
     assert!(
         html.contains("<div class=\"previous\">Introduction</div>"),
         "previous page:\n{html}"
@@ -5635,7 +5637,7 @@ page index { boom {} }
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read index");
+    let html = read_page(out.path().join("index.html")).expect("read index");
     assert!(html.contains("<p>Index</p>"), "{html}");
 }
 
@@ -5664,7 +5666,7 @@ page about {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("<header class=\"site-header\">My Site</header>"),
         "{html}"
@@ -5718,8 +5720,8 @@ page plain {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let wrapped = std::fs::read_to_string(out.path().join("index.html")).expect("read");
-    let bare = std::fs::read_to_string(out.path().join("plain.html")).expect("read");
+    let wrapped = read_page(out.path().join("index.html")).expect("read");
+    let bare = read_page(out.path().join("plain.html")).expect("read");
     assert!(wrapped.contains("<main class=\"site-main\">"), "{wrapped}");
     assert!(
         !bare.contains("<main"),
@@ -5760,7 +5762,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // The hero slot renders inside the hero section.
     assert!(
         html.contains(
@@ -5819,7 +5821,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("class=\"ws-controls\""),
         "theme_toggle should add the header controls cluster:\n{html}"
@@ -5856,7 +5858,7 @@ page index { h2 "Body heading" {} }
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // (The `.ws-controls` / `.theme-toggle` CSS rules still ship in the
     // template's <style>; only the markup must be absent.)
     assert!(
@@ -5888,7 +5890,7 @@ page index { h1 "Hi" {} }
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     let (head, body) = split_head_body(&html);
     assert!(
         head.contains("<link rel=\"stylesheet\" href=\"assets/site.css\">"),
@@ -5937,7 +5939,7 @@ page index { h1 "Hi" {} }
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     let (head, body) = split_head_body(&html);
     assert!(
         head.contains("<link rel=\"stylesheet\" href=\"theme.css\">"),
@@ -6010,7 +6012,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // Part function output is present.
     assert!(
         html.contains("<footer class=\"ft\" data-x=\"a&quot;b\">T</footer>"),
@@ -6063,8 +6065,8 @@ page index {{ probe {{}} }}
     let out_short = TempDir::new().expect("mkdir out");
     build_ok(&long, out_long.path());
     build_ok(&short, out_short.path());
-    let a = std::fs::read_to_string(out_long.path().join("index.html")).expect("read");
-    let b = std::fs::read_to_string(out_short.path().join("index.html")).expect("read");
+    let a = read_page(out_long.path().join("index.html")).expect("read");
+    let b = read_page(out_short.path().join("index.html")).expect("read");
     assert_eq!(a, b, "explicit `: none` changed the rendering");
     assert!(a.contains("<div>x</div>"), "{a}");
 }
@@ -6106,7 +6108,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // Untaken: the `none` entries leave no trace, and the all-none list
     // emits no `class` attribute.
     assert!(
@@ -6154,7 +6156,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(html.contains("class=\"chip\""), "{html}");
     // Pin the all-`none` shape itself: the circle must carry no `class` at
     // all. A page-wide `class=""` search would also pass if the circle were
@@ -6192,7 +6194,7 @@ page other { h1 "Other" {} }
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("<nav class=\"site-nav\">"),
         "navbar part missing:\n{html}"
@@ -6228,7 +6230,7 @@ page index { h1 "Post" {} }
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // The full stdlib webpage chrome is reused wholesale.
     assert!(html.contains("<header class=\"site-header\">"), "{html}");
     assert!(html.contains("<nav class=\"site-nav\">"), "{html}");
@@ -6270,7 +6272,7 @@ page index { h1 "Home" {} }
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("<header class=\"hero\">App</header>"),
         "custom header missing:\n{html}"
@@ -6314,7 +6316,7 @@ page usage { h1 "Usage" {} }
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("<nav class=\"book-sidebar\">"),
         "sidebar part missing:\n{html}"
@@ -6353,7 +6355,7 @@ page b { h1 "B" {} }
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("<div class=\"deck\">"),
         "deck grid part missing:\n{html}"
@@ -6397,7 +6399,7 @@ page other { h1 "Other" {} }
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("<ul class=\"menu\">"),
         "bare menu <ul> missing:\n{html}"
@@ -6433,7 +6435,7 @@ page index { h1 "Home" {} }
     write_fixture(&src_on, body.replace("SEARCH", "true"));
     let out_on = TempDir::new().expect("mkdir out");
     build_ok(&src_on, out_on.path());
-    let on = std::fs::read_to_string(out_on.path().join("index.html")).expect("read");
+    let on = read_page(out_on.path().join("index.html")).expect("read");
     assert!(
         on.contains("class=\"wdoc-search\"") && on.contains(".wdoc-search-input"),
         "search box + style missing when enabled:\n{on}"
@@ -6445,7 +6447,7 @@ page index { h1 "Home" {} }
     write_fixture(&src_off, body.replace("SEARCH", "false"));
     let out_off = TempDir::new().expect("mkdir out");
     build_ok(&src_off, out_off.path());
-    let off = std::fs::read_to_string(out_off.path().join("index.html")).expect("read");
+    let off = read_page(out_off.path().join("index.html")).expect("read");
     assert!(
         !off.contains("class=\"wdoc-search\""),
         "search box should be absent when disabled:\n{off}"
@@ -6498,7 +6500,7 @@ page usage {
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
 
-    let intro = std::fs::read_to_string(out.path().join("intro.html")).expect("read");
+    let intro = read_page(out.path().join("intro.html")).expect("read");
     // Sidebar with the book title and a link per chapter.
     assert!(intro.contains("<nav class=\"book-sidebar\">"), "{intro}");
     assert!(intro.contains("<ul class=\"book-toc\">"), "{intro}");
@@ -6524,7 +6526,7 @@ page usage {
     );
 
     // On usage.html the highlight moves to the `usage` chapter.
-    let usage = std::fs::read_to_string(out.path().join("usage.html")).expect("read");
+    let usage = read_page(out.path().join("usage.html")).expect("read");
     assert!(
         usage.contains("<a class=\"book-chapter current\" href=\"usage.html\">Usage</a>"),
         "{usage}"
@@ -6561,7 +6563,7 @@ page internals { h1 "Internals" {} }
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("internals.html")).expect("read");
+    let html = read_page(out.path().join("internals.html")).expect("read");
 
     // Custom titles from the toc (not raw page names).
     assert!(
@@ -6640,7 +6642,7 @@ page index { text { span "hi" {} } }
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(html.contains(".panel { background:#2e3440; }"), "{html}");
     assert!(
         html.contains("@media (prefers-color-scheme: light) { .panel { background:#eceff4; } }"),
@@ -6677,7 +6679,7 @@ page index { text { span "hi" {} } }
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // The default (dark) and the system-light media rule.
     assert!(
         html.contains(".wdoc-body { color:#d8dee9;background:#2e3440; }"),
@@ -6715,7 +6717,7 @@ page index { p "hi" { class = ["accent"] } }
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains(".accent { color:#003a8c;font-weight:bold; }"),
         "{html}"
@@ -6748,7 +6750,7 @@ page index { sites = [:home]
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // Bundled structural classes (weight / slant / monospace).
     assert!(html.contains(".bold { font-weight:bold; }"), "{html}");
@@ -6785,7 +6787,7 @@ fn inline_bold_unthemed_has_weight_but_no_theme_colour() {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     assert!(html.contains(".bold { font-weight:bold; }"), "{html}");
     assert!(
@@ -6807,7 +6809,7 @@ fn book_theme_toggle_is_gated_by_site_flag() {
         );
         let out = TempDir::new().expect("mkdir out");
         build_ok(&src, out.path());
-        std::fs::read_to_string(out.path().join("index.html")).expect("read")
+        read_page(out.path().join("index.html")).expect("read")
     };
 
     let on = fixture(true);
@@ -6859,7 +6861,7 @@ page syntax {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("syntax.html")).expect("read");
+    let html = read_page(out.path().join("syntax.html")).expect("read");
     assert!(
         html.contains(".wdoc-body { color:#d8dee9;background:#2e3440; }"),
         "{html}"
@@ -6924,7 +6926,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // Two categories × two series = four bars, each tagged with a
     // cycling palette class and no inline fill (CSS drives the colour).
@@ -6997,7 +6999,7 @@ page index {{
         );
         let out = TempDir::new().expect("mkdir out");
         build_ok(&src, out.path());
-        std::fs::read_to_string(out.path().join("index.html")).expect("read")
+        read_page(out.path().join("index.html")).expect("read")
     }
 
     let explicit = render(
@@ -7053,7 +7055,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // One marker + connector + label per item (4).
     assert_eq!(
@@ -7145,7 +7147,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // Three items resolve.
     assert_eq!(
@@ -7194,7 +7196,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // A card is drawn as an SVG <foreignObject> at its resolved box,
     // holding an XHTML-namespaced wdoc-card <div>.
@@ -7251,7 +7253,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // Two event cards → two foreignObject cards, each with a marker on
     // the axis. The Beta card sits at the mid-scale position (frac 0.5).
@@ -7305,7 +7307,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // `every = 2` keeps every other month: Jan, Mar, May, Jul, Sep, Nov.
     for present in [">Jan 2026</tspan>", ">Mar</tspan>", ">Nov</tspan>"] {
@@ -7354,7 +7356,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // Three points ⇒ two connecting line segments (compound class) and
     // three circle markers.
@@ -7405,7 +7407,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // One value label per data point, on the dedicated point-label class.
     assert_eq!(
@@ -7455,7 +7457,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // Each annotation draws a marker circle + a label, both carrying the
     // annotation class ⇒ two occurrences per point.
@@ -7502,7 +7504,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // One polygon per slice, each on its own palette class, plus a
     // centroid label per slice.
@@ -7552,7 +7554,7 @@ page index {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // Both the bundled default and the user override are present, in
     // that order, so the override wins by source order.
@@ -7592,7 +7594,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     assert!(
         html.contains("class=\"wdoc-terminal\""),
@@ -7658,7 +7660,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // Progress bar: a filled run (█) and a track run (░).
     assert!(
@@ -7714,7 +7716,7 @@ fn terminal_inline_text_lays_out_via_vt() {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // One <text> per cell, centred.
     assert!(
         html.contains("text-anchor=\"middle\""),
@@ -7757,7 +7759,7 @@ fn pan_zoom_diagram_inside_component_ships_player_js() {
         out.path().join("_wdoc/diagram-pan-zoom.js").exists(),
         "pan-zoom JS not shipped for a diagram inside a component"
     );
-    let html = std::fs::read_to_string(out.path().join("p.html")).expect("read");
+    let html = read_page(out.path().join("p.html")).expect("read");
     assert!(
         html.contains("diagram-pan-zoom.js"),
         "no pan-zoom <script> injected:\n{html}"
@@ -7806,7 +7808,7 @@ fn players_on_different_pages_each_ship() {
         "dopesheet player shipped without a dopesheet"
     );
     // Each page loads the site's players, so the plain page carries both.
-    let plain = std::fs::read_to_string(out.path().join("plain.html")).expect("read");
+    let plain = read_page(out.path().join("plain.html")).expect("read");
     assert!(plain.contains("_wdoc/terminal-player.js"), "{plain}");
     assert!(plain.contains("_wdoc/diagram-pan-zoom.js"), "{plain}");
 }
@@ -7830,7 +7832,7 @@ fn terminal_replay_emits_player_and_assets() {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     assert!(
         html.contains("data-term-player="),
@@ -7897,7 +7899,7 @@ fn terminal_missing_cast_is_marked_not_fatal() {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("wdoc-terminal-error"),
         "no error marker:\n{html}"
@@ -7921,7 +7923,7 @@ fn terminal_replay_json_cannot_close_its_script() {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     let start = html
         .find("class=\"term-frames\"")
         .expect("frames script present");
@@ -7952,7 +7954,7 @@ fn terminal_missing_cast_error_shows_authored_path() {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(html.contains("cannot read cast: ./nope.cast"), "{html}");
     let host = tmp.path().to_string_lossy().to_string();
     assert!(!html.contains(&host), "host path leaked:\n{html}");
@@ -7991,7 +7993,7 @@ fn build_icons(src: &str) -> (String, Option<String>) {
     write_fixture(&file, src);
     let out = TempDir::new().expect("mkdir out");
     build_ok(&file, out.path());
-    let index = std::fs::read_to_string(out.path().join("index.html")).expect("read index.html");
+    let index = read_page(out.path().join("index.html")).expect("read index.html");
     let sprite = std::fs::read_to_string(out.path().join("_wdoc").join("icons.svg")).ok();
     (index, sprite)
 }
@@ -8279,7 +8281,7 @@ fn each_callout_kind_gets_its_own_accent_hue() {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     let hues = [
         ("note", "blue"),
         ("info", "cyan"),
@@ -8371,7 +8373,7 @@ fn build_tilemap_warnings(src: &str, sheet_w: u32, sheet_h: u32) -> (String, Tem
     write_fixture(&file, src);
     let out = TempDir::new().expect("mkdir out");
     let warnings = build_report(&file, out.path()).warnings;
-    let index = std::fs::read_to_string(out.path().join("index.html")).expect("read index.html");
+    let index = read_page(out.path().join("index.html")).expect("read index.html");
     (index, out, warnings)
 }
 
@@ -8719,7 +8721,7 @@ fn build_image(src: &str, w: u32, h: u32) -> (String, TempDir) {
     write_fixture(&file, src);
     let out = TempDir::new().expect("mkdir out");
     build_ok(&file, out.path());
-    let index = std::fs::read_to_string(out.path().join("index.html")).expect("read index.html");
+    let index = read_page(out.path().join("index.html")).expect("read index.html");
     (index, out)
 }
 
@@ -8850,7 +8852,7 @@ fn build_video_warnings(src: &str) -> (String, TempDir, Vec<String>) {
     write_fixture(&file, src);
     let out = TempDir::new().expect("mkdir out");
     let warnings = build_report(&file, out.path()).warnings;
-    let index = std::fs::read_to_string(out.path().join("index.html")).expect("read index.html");
+    let index = read_page(out.path().join("index.html")).expect("read index.html");
     (index, out, warnings)
 }
 
@@ -9000,7 +9002,7 @@ fn build_page(src: &str) -> (String, TempDir) {
     write_fixture(&file, src);
     let out = TempDir::new().expect("mkdir out");
     build_ok(&file, out.path());
-    let index = std::fs::read_to_string(out.path().join("index.html")).expect("read index.html");
+    let index = read_page(out.path().join("index.html")).expect("read index.html");
     (index, out)
 }
 
@@ -9091,7 +9093,7 @@ fn wireframe_html(body: &str) -> String {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    std::fs::read_to_string(out.path().join("index.html")).expect("read")
+    read_page(out.path().join("index.html")).expect("read")
 }
 
 #[test]
@@ -9165,7 +9167,7 @@ fn wireframe_class_paint_and_raw_color_are_baked_onto_widget() {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("fill=\"#1f6feb\""),
         "class fill not baked onto the button box:\n{html}"
@@ -9188,7 +9190,7 @@ fn wireframe_class_colours_cannot_break_out_of_their_attribute() {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // Only the SVG matters here: the class also lands verbatim in the
     // page stylesheet, which is author CSS by design.
     let svg = &html[html.find("<svg").expect("diagram svg")..];
@@ -9278,7 +9280,7 @@ fn wireframe_in_layered_layout_sized_by_content() {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains(">First step here</text>") && html.contains(">Second</text>"),
         "layered wireframes not both rendered:\n{html}"
@@ -9326,7 +9328,7 @@ fn wireframe_site_ui_theme_decouples_from_doc_theme() {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("p.html")).expect("read");
+    let html = read_page(out.path().join("p.html")).expect("read");
     assert!(
         html.contains("fill=\"#3c3836\""),
         "wireframe should bake the site's gruvbox ui_theme:\n{html}"
@@ -9389,7 +9391,7 @@ fn multi_site_builds_subdirs_and_chooser() {
         assert!(out.join("docs/index.html").exists(), "missing docs/index");
         assert!(out.join("blog/index.html").exists(), "missing blog/index");
         // A top-level chooser links to each site's subdirectory.
-        let chooser = std::fs::read_to_string(out.join("index.html")).expect("chooser");
+        let chooser = read_page(out.join("index.html")).expect("chooser");
         assert!(chooser.contains("href=\"docs/\""), "{chooser}");
         assert!(chooser.contains("href=\"blog/\""), "{chooser}");
         assert!(
@@ -9429,7 +9431,7 @@ fn nav_lists_only_the_sites_own_pages() {
     with_multisite_build(TWO_SITES, None, |out| {
         // The webpage template builds nav from this site's pages only —
         // blog's nav must not link the docs-only `guide`.
-        let blog = std::fs::read_to_string(out.join("blog/index.html")).expect("blog index");
+        let blog = read_page(out.join("blog/index.html")).expect("blog index");
         assert!(
             blog.contains("href=\"post1.html\""),
             "blog nav missing post1:\n{blog}"
@@ -9455,7 +9457,7 @@ fn site_filter_builds_one_flat() {
             !out.join("guide.html").exists(),
             "docs-only page leaked into blog"
         );
-        let idx = std::fs::read_to_string(out.join("index.html")).expect("index");
+        let idx = read_page(out.join("index.html")).expect("index");
         assert!(
             !idx.contains("href=\"docs/\""),
             "flat build should not be a chooser"
@@ -9475,8 +9477,8 @@ class "wdoc-body" { sites = [:docs]  css = "background:#2e3440;" }
 page index { sites = [:docs, :blog]  h1 "Home" {} }
 "##;
     with_multisite_build(src, None, |out| {
-        let docs = std::fs::read_to_string(out.join("docs/index.html")).expect("docs index");
-        let blog = std::fs::read_to_string(out.join("blog/index.html")).expect("blog index");
+        let docs = read_page(out.join("docs/index.html")).expect("docs index");
+        let blog = read_page(out.join("blog/index.html")).expect("blog index");
         assert!(
             docs.contains(".wdoc-body { background:#2e3440; }"),
             "docs should carry the scoped theme:\n{docs}"
@@ -9497,8 +9499,8 @@ page index { sites = [:docs]  h1 "Docs home" {} }
 page index { sites = [:blog]  h1 "Blog home" {} }
 "##;
     with_multisite_build(src, None, |out| {
-        let docs = std::fs::read_to_string(out.join("docs/index.html")).expect("docs index");
-        let blog = std::fs::read_to_string(out.join("blog/index.html")).expect("blog index");
+        let docs = read_page(out.join("docs/index.html")).expect("docs index");
+        let blog = read_page(out.join("blog/index.html")).expect("blog index");
         assert!(
             docs.contains("Docs home") && !docs.contains("Blog home"),
             "{docs}"
@@ -9618,7 +9620,7 @@ page b { sites = [:blog]  h1 "B" {} }
 "##;
     with_multisite_build(src, None, |out| {
         for page in ["docs/a.html", "blog/b.html"] {
-            let html = std::fs::read_to_string(out.join(page)).expect(page);
+            let html = read_page(out.join(page)).expect(page);
             assert!(
                 html.contains(".wdoc-body { background:#2e3440; }"),
                 "{page} should carry the global class:\n{html}"
@@ -9676,7 +9678,7 @@ fn root_site_renders_flat_others_in_subdirs() {
         assert!(out.join("docs/guide.html").exists());
         assert!(out.join("blog/post.html").exists());
         // No chooser — the root index is the root site's own index.
-        let root = std::fs::read_to_string(out.join("index.html")).expect("root index");
+        let root = read_page(out.join("index.html")).expect("root index");
         assert!(
             !root.contains("<h1>Sites</h1>"),
             "root must not be a chooser:\n{root}"
@@ -9688,7 +9690,7 @@ fn root_site_renders_flat_others_in_subdirs() {
 fn cross_site_links_resolve_all_directions() {
     with_multisite_build(ROOT_SITE_DOC, None, |out| {
         // root → subdir
-        let home = std::fs::read_to_string(out.join("index.html")).expect("home");
+        let home = read_page(out.join("index.html")).expect("home");
         assert!(
             home.contains("href=\"docs/guide.html\""),
             "root→subdir:\n{home}"
@@ -9698,7 +9700,7 @@ fn cross_site_links_resolve_all_directions() {
             "root→subdir:\n{home}"
         );
         // subdir → root, and subdir → other subdir
-        let guide = std::fs::read_to_string(out.join("docs/guide.html")).expect("guide");
+        let guide = read_page(out.join("docs/guide.html")).expect("guide");
         assert!(
             guide.contains("href=\"../index.html\""),
             "subdir→root:\n{guide}"
@@ -9773,7 +9775,7 @@ fn multisite_example_root_site_and_subdirs() {
 
     // The root index is the showcase demo (not a chooser), and its
     // cross-site links reach the subdir sites.
-    let root = std::fs::read_to_string(dir.join("index.html")).expect("root index");
+    let root = read_page(dir.join("index.html")).expect("root index");
     assert!(
         root.contains("wdoc showcase"),
         "root index should be the showcase demo:\n{root}"
@@ -9785,7 +9787,7 @@ fn multisite_example_root_site_and_subdirs() {
     assert!(root.contains("href=\"blog/post_launch.html\""), "{root}");
 
     // Subdir → root and subdir → subdir cross-site links.
-    let docs = std::fs::read_to_string(dir.join("docs/index.html")).expect("docs index");
+    let docs = read_page(dir.join("docs/index.html")).expect("docs index");
     assert!(
         docs.contains("href=\"../index.html\""),
         "docs→root link:\n{docs}"
@@ -9798,12 +9800,12 @@ fn multisite_example_root_site_and_subdirs() {
     // Every sub-site page (not just its index) carries a nav back-link to
     // the root site; the root site's own pages don't. The book sidebar
     // uses `.book-home`, the webpage nav `.site-home`.
-    let config = std::fs::read_to_string(dir.join("docs/config.html")).expect("docs config");
+    let config = read_page(dir.join("docs/config.html")).expect("docs config");
     assert!(
         config.contains("<a class=\"book-home\" href=\"../index.html\">← wdoc showcase</a>"),
         "deep book page should link back to the root site:\n{config}"
     );
-    let post = std::fs::read_to_string(dir.join("blog/post_launch.html")).expect("blog post");
+    let post = read_page(dir.join("blog/post_launch.html")).expect("blog post");
     assert!(
         post.contains("<a class=\"site-home\" href=\"../index.html\">← wdoc showcase</a>"),
         "deep webpage page should link back to the root site:\n{post}"
@@ -9829,7 +9831,7 @@ fn multisite_example_root_site_and_subdirs() {
         !dir.join("talk/title.html").exists(),
         "deck slides are inlined"
     );
-    let deck = std::fs::read_to_string(dir.join("talk/index.html")).expect("talk index");
+    let deck = read_page(dir.join("talk/index.html")).expect("talk index");
     assert_eq!(
         deck.matches("class=\"deck-slide\"").count(),
         5,
@@ -9864,7 +9866,7 @@ page index { text { span "Hi" {} } }
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // Mocha (dark) base + Latte (light) base, each emitted on :root.
     assert!(
@@ -9945,7 +9947,7 @@ fn every_shipped_theme_gives_the_six_callout_kinds_six_colours() {
         );
         let out = TempDir::new().expect("mkdir out");
         build_ok(&src, out.path());
-        let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+        let html = read_page(out.path().join("index.html")).expect("read");
 
         for (mode, start) in [
             ("dark", ":root{"),
@@ -9996,7 +9998,7 @@ page index { text { span "Hi" {} } }
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     for (var, value) in [
         ("body-size", "15px"),
@@ -10029,7 +10031,7 @@ fn typography_falls_back_to_the_shipped_constants() {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     assert!(
         html.contains("font-size:var(--wdoc-body-size, 17px);"),
@@ -10061,7 +10063,7 @@ fn a_shipped_theme_carries_its_typography() {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("--wdoc-body-size:17px;") && html.contains("--wdoc-measure:60rem;"),
         "a shipped theme should state its own metrics:\n{html}"
@@ -10081,7 +10083,7 @@ page index { text { span "Hi" {} } }
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // Forge outer bg (dark) + light bg, and the accent defaulting to the
     // theme's own `accent` (via `--wdoc-accent-pal`) when `accent` is unset.
@@ -10133,7 +10135,7 @@ page index { text { span "Hi" {} } }
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     assert!(
         html.contains("--wdoc-bg:#0b0b14;"),
@@ -10154,10 +10156,9 @@ page index { text { span "Hi" {} } }
 }
 
 #[test]
-fn author_values_cannot_close_the_page_style_element() {
+fn author_values_in_a_stylesheet_stay_out_of_the_markup() {
     // Class fields, class CSS and theme palette values all land in the
-    // page <style>. A `</style` in any of them must not end the element,
-    // while ordinary author CSS still arrives intact.
+    // site's stylesheets. A page links those, so no value reaches its markup.
     let tmp = TempDir::new().expect("mkdir tempdir");
     let src = tmp.path().join("style.wcl");
     write_fixture(
@@ -10177,24 +10178,12 @@ page index { p "hi" { class = ["evil"] } }
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
     let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
-    // Inside the element the values are inert text; the element must end
-    // only at the renderer's own `</style>`, after all three of them.
-    let end = html
-        .to_ascii_lowercase()
-        .find("</style")
-        .expect("style element closes");
-    for n in 1..=3 {
-        let value = format!("<script>alert({n})");
-        assert!(html[..end].contains(&value), "value {n} missing:\n{html}");
-        assert!(
-            !html[end..].contains(&value),
-            "value {n} escaped the <style> element:\n{html}"
-        );
-    }
-    assert!(!html.contains("<!--<script>"), "{html}");
-    assert!(html.contains("color:#123456;"), "author CSS lost:\n{html}");
-    assert!(html.contains("<\\/style>"), "{html}");
-    assert!(html.contains("\\3C !--"), "{html}");
+    assert!(!html.contains("alert("), "{html}");
+    assert!(!html.contains("<style"), "{html}");
+    let css = |file: &str| std::fs::read_to_string(out.path().join("_wdoc").join(file)).unwrap();
+    assert!(css("wdoc.css").contains("alert(3)"));
+    let own = css("site.css");
+    assert!(own.contains("color:#123456;"), "author CSS lost:\n{own}");
 }
 
 #[test]
@@ -10217,7 +10206,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     let svg = &html[html.find("<svg").expect("diagram svg")..];
     assert!(
         !svg.contains("onload=\"alert(1)"),
@@ -10237,7 +10226,7 @@ fn bare_document_without_site_is_unthemed() {
     write_fixture(&src, "page index { text { span \"Hi\" {} } }\n");
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     assert!(
         !html.contains("--wdoc-bg:#") && !html.contains(":root{--wdoc-"),
@@ -10261,8 +10250,8 @@ page pb { sites = [:b]  text { span "B" {} } }
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let a = std::fs::read_to_string(out.path().join("pa.html")).expect("read pa");
-    let b = std::fs::read_to_string(out.path().join("b").join("pb.html")).expect("read pb");
+    let a = read_page(out.path().join("pa.html")).expect("read pa");
+    let b = read_page(out.path().join("b").join("pb.html")).expect("read pb");
 
     assert!(
         a.contains("--wdoc-bg:#1d2021;"),
@@ -10298,7 +10287,7 @@ fn build_renders_math_block_self_contained() {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("<div class=\"wdoc-math\">"),
         "math block should wrap in a centring div:\n{html}"
@@ -10326,7 +10315,7 @@ fn build_renders_inline_math() {
     let src = write_inline_fixture(&tmp, "Energy is $E = mc^2$ today");
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("class=\"wdoc-math-inline\""),
         "inline math span missing:\n{html}"
@@ -10348,7 +10337,7 @@ fn build_renders_display_inline_math() {
     let src = write_inline_fixture(&tmp, "sum $$x^2 + y^2 = z^2$$ here");
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("class=\"wdoc-math-inline\"") && html.contains("<svg"),
         "display inline math should render an svg span:\n{html}"
@@ -10363,7 +10352,7 @@ fn build_inline_math_leaves_currency_alone() {
     let src = write_inline_fixture(&tmp, "it cost $10 or $20 total");
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("$10 or $20"),
         "currency should pass through literally:\n{html}"
@@ -10386,7 +10375,7 @@ fn build_math_preserves_explicit_color() {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("rgba(255,0,0"),
         "explicit red should be preserved:\n{html}"
@@ -10409,7 +10398,7 @@ fn build_bad_math_is_error_marker_not_failure() {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path()); // must not panic / error
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("wdoc-math-error"),
         "bad equation should emit an error marker:\n{html}"
@@ -10433,7 +10422,7 @@ fn build_map(src: &str, files: &[(&str, u32, u32)]) -> (String, TempDir) {
     write_fixture(&file, src);
     let out = TempDir::new().expect("mkdir out");
     build_ok(&file, out.path());
-    let index = std::fs::read_to_string(out.path().join("index.html")).expect("read index.html");
+    let index = read_page(out.path().join("index.html")).expect("read index.html");
     (index, out)
 }
 
@@ -10636,7 +10625,7 @@ page second { p "Second story" }
     let out = TempDir::new().expect("mkdir out");
     assert_eq!(build_ok(&src, out.path()), 1);
 
-    let index = std::fs::read_to_string(out.path().join("index.html")).expect("read index");
+    let index = read_page(out.path().join("index.html")).expect("read index");
     assert!(index.contains("Weekly digest"), "{index}");
     assert!(
         index.contains("data-member=\"first\" data-title=\"First headline\"><p>First story</p>"),
@@ -10753,7 +10742,7 @@ page unplaced { image "missing.png" {} }
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let index = std::fs::read_to_string(out.path().join("index.html")).expect("read index");
+    let index = read_page(out.path().join("index.html")).expect("read index");
     assert!(index.contains("Placed member"), "{index}");
     assert!(!index.contains("missing.png"), "{index}");
 }
@@ -10887,7 +10876,7 @@ page topic  { h2 "Topic" {} }
     // The whole deck is one file, so the build reports a single page.
     assert_eq!(n, 1);
 
-    let index = std::fs::read_to_string(out.path().join("index.html")).expect("read index.html");
+    let index = read_page(out.path().join("index.html")).expect("read index.html");
     // Two sections, three slides.
     assert_eq!(
         index.matches("<section class=\"deck-section\">").count(),
@@ -10961,7 +10950,7 @@ page one {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let index = std::fs::read_to_string(out.path().join("index.html")).expect("read index.html");
+    let index = read_page(out.path().join("index.html")).expect("read index.html");
 
     // The fragment is wrapped for step reveal.
     assert!(
@@ -11012,7 +11001,7 @@ page two { h1 "Two" {} }
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert_eq!(html.matches("<section class=\"deck-section\">").count(), 2);
     assert_eq!(html.matches("<div class=\"deck-slide\">").count(), 2);
 }
@@ -11038,7 +11027,7 @@ page intro {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("intro.html")).expect("read intro");
+    let html = read_page(out.path().join("intro.html")).expect("read intro");
     assert!(
         html.contains("<title>Getting Started — WCL Docs</title>"),
         "browser title not composed:\n{html}"
@@ -11065,7 +11054,7 @@ page intro {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("intro.html")).expect("read intro");
+    let html = read_page(out.path().join("intro.html")).expect("read intro");
     assert!(
         html.contains("<title>intro — Site</title>"),
         "browser title fallback wrong:\n{html}"
@@ -11091,7 +11080,7 @@ page intro { h1 "Intro" {} }
         out.path().join("_wdoc").join("favicon.svg").exists(),
         "default favicon not written"
     );
-    let html = std::fs::read_to_string(out.path().join("intro.html")).expect("read intro");
+    let html = read_page(out.path().join("intro.html")).expect("read intro");
     assert!(
         html.contains("<link rel=\"icon\" type=\"image/svg+xml\" href=\"_wdoc/favicon.svg\">"),
         "default favicon link missing:\n{html}"
@@ -11125,7 +11114,7 @@ page intro { h1 "Intro" {} }
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("intro.html")).expect("read intro");
+    let html = read_page(out.path().join("intro.html")).expect("read intro");
     assert!(
         html.contains("<link rel=\"icon\" href=\"_wdoc/image-logo-"),
         "site icon link missing:\n{html}"
@@ -11176,7 +11165,7 @@ page index {
     let out = TempDir::new().expect("mkdir out");
     let n = build_ok(&src, out.path());
     assert_eq!(n, 1, "expected the single page to render");
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read index");
+    let html = read_page(out.path().join("index.html")).expect("read index");
     assert!(html.contains("<p>Hello</p>"), "{html}");
 }
 
@@ -11245,7 +11234,7 @@ site s { default_template = :book  nav { item "H" { page = index } } }
 
     let out = tmp.path().join("out");
     build_ok(&main, &out);
-    let html = std::fs::read_to_string(out.join("index.html")).expect("read index");
+    let html = read_page(out.join("index.html")).expect("read index");
     assert!(html.contains("users = 1"), "{html}");
     assert!(html.contains("edges = 1"), "{html}");
 }
@@ -11311,7 +11300,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read index");
+    let html = read_page(out.path().join("index.html")).expect("read index");
 
     // The collected bodies appear, in document order, after the body prose
     // (where the `collect` sits).
@@ -11345,7 +11334,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read index");
+    let html = read_page(out.path().join("index.html")).expect("read index");
     assert_eq!(
         html.matches("Pinned tip.").count(),
         2,
@@ -11371,7 +11360,7 @@ fn collect_gathers_partials_from_imported_files() {
     .expect("write main");
     let out = tmp.path().join("out");
     build_ok(&main, &out);
-    let html = std::fs::read_to_string(out.join("index.html")).expect("read index");
+    let html = read_page(out.join("index.html")).expect("read index");
     assert!(
         html.contains("Imported term."),
         "collect must gather partials from imported files:\n{html}"
@@ -11387,7 +11376,7 @@ fn collect_with_no_matching_partials_renders_nothing() {
     write_fixture(&src, "page index { p \"Only prose.\"  collect missing }\n");
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read index");
+    let html = read_page(out.path().join("index.html")).expect("read index");
     assert!(html.contains("Only prose."), "{html}");
 }
 
@@ -11408,7 +11397,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read index");
+    let html = read_page(out.path().join("index.html")).expect("read index");
     // The body renders once at the outer collect; the inner collect is a
     // re-entrant no-op.
     assert_eq!(html.matches("Cycle body.").count(), 1, "{html}");
@@ -11447,7 +11436,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
     // Each element resolved to the component named by its data `ref`.
     assert!(
         html.contains("<p>BADGE:A</p>")
@@ -11480,7 +11469,7 @@ page index { p "Body." }
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
     assert!(
         html.contains(".brand-primary")
             && html.contains("#5e81ac")
@@ -11518,7 +11507,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
     // All three data-driven buttons drew their text inside the frame's SVG.
     assert!(
         html.contains("<svg")
@@ -11557,10 +11546,8 @@ wdoc_repeater { each = screens  as = :s
     let out = TempDir::new().expect("mkdir out");
     let pages = build_ok(&src, out.path());
     assert_eq!(pages, 2, "one page per screen record");
-    let listing =
-        std::fs::read_to_string(out.path().join("screen-listing.html")).expect("read listing");
-    let detail =
-        std::fs::read_to_string(out.path().join("screen-detail.html")).expect("read detail");
+    let listing = read_page(out.path().join("screen-listing.html")).expect("read listing");
+    let detail = read_page(out.path().join("screen-detail.html")).expect("read detail");
     assert!(
         listing.contains("<p>CARD:Headphones</p>"),
         "listing screen did not render its component:\n{listing}"
@@ -11603,7 +11590,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // One label per node (7 nodes), each a left-anchored <text>.
     for label in [
@@ -11662,7 +11649,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     assert!(
         html.contains("_wdoc/icons.svg#lucide-folder")
@@ -11709,7 +11696,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // The second node's east anchor sits at its row midpoint: row index 1,
     // y = 24 + 24/2 = 36, x = tree width 160.
@@ -11745,7 +11732,7 @@ fn diagram_desc_becomes_svg_title_and_aria_label() {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("p.html")).expect("read html");
+    let html = read_page(out.path().join("p.html")).expect("read html");
     assert!(
         html.contains("role=\"img\" aria-label=\"Request flow from client to server\""),
         "aria attributes on the svg: {html}"
@@ -11794,7 +11781,7 @@ fn search_site_ships_index_and_widget() {
 
     // The widget: input + results container in the sidebar, the bundled
     // script on the page, and the script asset on disk.
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
     assert!(html.contains("wdoc-search-input"), "search box rendered");
     assert!(
         html.contains("_wdoc/wdoc-search.js"),
@@ -11821,7 +11808,7 @@ fn search_is_off_by_default() {
         !out.path().join("_wdoc/search-index.json").exists(),
         "no index without search = true"
     );
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
     assert!(!html.contains("wdoc-search-input"), "no widget markup");
     assert!(!html.contains("wdoc-search.js"), "no widget script");
 }
@@ -11842,7 +11829,7 @@ fn toc_fallback_titles_entries_by_first_h1() {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read html");
+    let html = read_page(out.path().join("index.html")).expect("read html");
     assert!(
         html.contains(">Getting Started</a>") || html.contains("Getting Started</a>"),
         "sidebar entry uses the h1 title: {html}"
@@ -11898,7 +11885,7 @@ page ref {
 
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("ref.html")).expect("read html");
+    let html = read_page(out.path().join("ref.html")).expect("read html");
 
     // block_reference: one h3 kind heading per child slot, per usage.
     assert_eq!(
@@ -12016,7 +12003,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     // Labels populated + optional defaulted to none (rendered "-").
     assert!(html.contains("a=first"), "inline label + field:\n{html}");
@@ -12086,8 +12073,8 @@ page gen {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let lit = std::fs::read_to_string(out.path().join("lit.html")).expect("read lit");
-    let generated = std::fs::read_to_string(out.path().join("gen.html")).expect("read gen");
+    let lit = read_page(out.path().join("lit.html")).expect("read lit");
+    let generated = read_page(out.path().join("gen.html")).expect("read gen");
 
     for html in [&lit, &generated] {
         assert!(html.contains("a=-"), "first item renders:\n{html}");
@@ -12127,7 +12114,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     assert!(
         html.contains("stroke-dasharray=\"5 4\""),
@@ -12176,7 +12163,7 @@ page seq {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("seq.html")).expect("read");
+    let html = read_page(out.path().join("seq.html")).expect("read");
 
     // Columns rank in declaration order: lifelines at the column centres
     // (col_width 140 → 70 / 210 / 350 / 490).
@@ -12250,7 +12237,7 @@ page sc {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("sc.html")).expect("read");
+    let html = read_page(out.path().join("sc.html")).expect("read");
 
     // Longest-path ranks along x (`:left_to_right`, cell 110 + gap 64):
     // pending 0, paid/cancelled 174, shipped 348 — rounded boxes (rx).
@@ -12306,7 +12293,7 @@ page sc {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("sc.html")).expect("read");
+    let html = read_page(out.path().join("sc.html")).expect("read");
     // Default flow is :top_to_bottom: rank 1 sits below rank 0
     // (cell 44 + layer gap 64 = 108).
     assert!(
@@ -12346,7 +12333,7 @@ page t {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("t.html")).expect("read");
+    let html = read_page(out.path().join("t.html")).expect("read");
     let levels = html.matches("level").count();
     assert!(
         (30..=40).contains(&levels),
@@ -12440,7 +12427,7 @@ page t {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("t.html")).expect("read");
+    let html = read_page(out.path().join("t.html")).expect("read");
     assert!(
         html.contains("<p>got:Xavier</p>"),
         "slot bound from same-named outer binding:\n{html}"
@@ -12482,7 +12469,7 @@ page seq {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("seq.html")).expect("read");
+    let html = read_page(out.path().join("seq.html")).expect("read");
     for text in [
         "literal",
         "repeated one",
@@ -12524,7 +12511,7 @@ page sc {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("sc.html")).expect("read");
+    let html = read_page(out.path().join("sc.html")).expect("read");
     // Three distinct ranks along x despite the cycle.
     for x in ["0", "174", "348"] {
         assert!(
@@ -12862,7 +12849,7 @@ fn incremental_targets_only_the_edited_page() {
 
     // Capture page B's output so we can prove a targeted A rebuild leaves it
     // byte-for-byte untouched.
-    let b_before = std::fs::read_to_string(out.path().join("b.html")).expect("read b.html");
+    let b_before = read_page(out.path().join("b.html")).expect("read b.html");
 
     // Edit only page A's content file.
     let a = tmp.path().join("a.wcl");
@@ -12877,9 +12864,9 @@ fn incremental_targets_only_the_edited_page() {
         RebuildOutcome::Full { pages } => panic!("expected targeted, got full ({pages} pages)"),
     }
 
-    let a_html = std::fs::read_to_string(out.path().join("a.html")).expect("read a.html");
+    let a_html = read_page(out.path().join("a.html")).expect("read a.html");
     assert!(a_html.contains("Edited A content!"), "{a_html}");
-    let b_after = std::fs::read_to_string(out.path().join("b.html")).expect("read b.html");
+    let b_after = read_page(out.path().join("b.html")).expect("read b.html");
     assert_eq!(b_before, b_after, "page B must not be re-rendered");
 }
 
@@ -13044,7 +13031,7 @@ fn incremental_heading_edit_refreshes_other_pages_nav() {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&main, out.path());
-    let b_html = std::fs::read_to_string(out.path().join("b.html")).expect("read b.html");
+    let b_html = read_page(out.path().join("b.html")).expect("read b.html");
     assert!(b_html.contains("Page A"), "{b_html}");
 
     // Only a.wcl changes, but its first heading is the title every other
@@ -13053,7 +13040,7 @@ fn incremental_heading_edit_refreshes_other_pages_nav() {
     std::fs::write(&a, nav_page("a", "docs", "Renamed A")).expect("rewrite a.wcl");
     rebuild(&main, out.path(), &[a]);
 
-    let b_html = std::fs::read_to_string(out.path().join("b.html")).expect("read b.html");
+    let b_html = read_page(out.path().join("b.html")).expect("read b.html");
     assert!(
         b_html.contains("Renamed A"),
         "stale nav in b.html: {b_html}"
@@ -13104,7 +13091,7 @@ fn incremental_reorder_within_a_file_refreshes_other_pages_nav() {
         let second = html.find("second.html").expect("second in nav");
         first < second
     };
-    let c_html = std::fs::read_to_string(out.path().join("c.html")).expect("read c.html");
+    let c_html = read_page(out.path().join("c.html")).expect("read c.html");
     assert!(in_order(&c_html), "{c_html}");
 
     // Swap the two pages. The page set is unchanged and pair.wcl holds only
@@ -13118,7 +13105,7 @@ fn incremental_reorder_within_a_file_refreshes_other_pages_nav() {
     std::fs::write(&pair_path, swapped).expect("rewrite pair.wcl");
     rebuild(&main, out.path(), &[pair_path]);
 
-    let c_html = std::fs::read_to_string(out.path().join("c.html")).expect("read c.html");
+    let c_html = read_page(out.path().join("c.html")).expect("read c.html");
     assert!(!in_order(&c_html), "stale nav order in c.html: {c_html}");
 }
 
@@ -13138,7 +13125,7 @@ fn incremental_page_deletion_refreshes_other_pages_nav() {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&main, out.path());
-    let c_html = std::fs::read_to_string(out.path().join("c.html")).expect("read c.html");
+    let c_html = read_page(out.path().join("c.html")).expect("read c.html");
     assert!(c_html.contains("gone.html"), "{c_html}");
 
     let pair_path = tmp.path().join("pair.wcl");
@@ -13147,7 +13134,7 @@ fn incremental_page_deletion_refreshes_other_pages_nav() {
         RebuildOutcome::Full { .. } => {}
         RebuildOutcome::Targeted { pages } => panic!("expected full, got targeted: {pages:?}"),
     }
-    let c_html = std::fs::read_to_string(out.path().join("c.html")).expect("read c.html");
+    let c_html = read_page(out.path().join("c.html")).expect("read c.html");
     assert!(
         !c_html.contains("gone.html"),
         "stale nav in c.html: {c_html}"
@@ -13197,8 +13184,7 @@ fn incremental_heading_edit_refreshes_nav_across_multiple_sites() {
     let a = tmp.path().join("a.wcl");
     std::fs::write(&a, nav_page("a", "docs", "Renamed A")).expect("rewrite a.wcl");
     rebuild(&main, out.path(), &[a]);
-    let b_html =
-        std::fs::read_to_string(out.path().join("docs").join("b.html")).expect("read b.html");
+    let b_html = read_page(out.path().join("docs").join("b.html")).expect("read b.html");
     assert!(
         b_html.contains("Renamed A"),
         "stale nav in docs/b.html: {b_html}"
@@ -13229,7 +13215,7 @@ site digest { default_template = :digest }
         RebuildOutcome::Full { .. } => {}
         RebuildOutcome::Targeted { pages } => panic!("expected full, got targeted: {pages:?}"),
     }
-    let index = std::fs::read_to_string(out.path().join("index.html")).expect("read index");
+    let index = read_page(out.path().join("index.html")).expect("read index");
     assert!(index.contains("Retitled A"), "{index}");
 }
 
@@ -13253,7 +13239,7 @@ fn markdown_source_previews_generated_markdown() {
     );
 
     build_ok(&main, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read index.html");
+    let html = read_page(out.path().join("index.html")).expect("read index.html");
 
     // The body lowered to Markdown, shown in a highlighted `markdown` code block.
     assert!(
@@ -13282,7 +13268,7 @@ fn build_index(src: &str) -> String {
     write_fixture(&file, src);
     let out = TempDir::new().expect("mkdir out");
     build_ok(&file, out.path());
-    std::fs::read_to_string(out.path().join("index.html")).expect("read index.html")
+    read_page(out.path().join("index.html")).expect("read index.html")
 }
 
 #[test]
@@ -13408,7 +13394,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     assert!(html.contains("<header class=\"chapter-header\">"), "{html}");
     assert!(
@@ -13450,7 +13436,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     assert!(
         html.contains("<section class=\"wdoc-footnotes\">"),
@@ -13500,7 +13486,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     assert!(
         html.contains(
@@ -13676,7 +13662,7 @@ fn a_terminal_free_site_ships_no_dangling_font_urls() {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     assert!(
         !html.contains("JetBrainsMonoNerdFontMono"),
@@ -13703,7 +13689,7 @@ fn a_site_with_a_terminal_keeps_its_font_urls() {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     assert!(
         html.contains("JetBrainsMonoNerdFontMono-Regular.woff2"),
@@ -13721,7 +13707,7 @@ fn a_site_less_document_ships_no_bundled_font_urls() {
     write_fixture(&src, "page index {\n  p { text = \"hi\" }\n}\n");
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     assert!(
         !html.contains("SourceSerif4") && !html.contains("JetBrainsMonoNerdFontMono"),
@@ -13751,7 +13737,7 @@ fn a_documents_own_font_face_survives_the_drop() {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     assert!(
         html.contains("MyOwnFace.woff2"),
@@ -14100,7 +14086,7 @@ fn an_imported_class_rule_wins_over_the_theme() {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     let theme = html
         .find(".wdoc-series-1 { fill:var(--wdoc-blue)")
         .expect("theme rule");
@@ -14223,7 +14209,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     assert!(
         listings(&html).contains("from disk"),
@@ -14255,7 +14241,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("<span class=\"code-name\">api.rs</span>"),
         "source_file did not name the listing:\n{html}"
@@ -14280,7 +14266,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("<span class=\"code-name\">src/api.rs</span>"),
         "explicit filename should win:\n{html}"
@@ -14307,7 +14293,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         listings(&html).contains("pub const N"),
         "sibling-directory listing not resolved:\n{html}"
@@ -14341,7 +14327,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
 
     let code = listings(&html);
     assert!(code.contains("kept"), "anchored region missing:\n{code}");
@@ -14381,7 +14367,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     let code = listings(&html);
     assert!(
         code.contains("two"),
@@ -14408,7 +14394,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // "2-" keeps two and three; "-1" keeps one. Between them every line
     // appears, and the open-ended forms parsed at all.
     let code = listings(&html);
@@ -14444,7 +14430,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     let code = listings(&html);
     assert!(
         code.contains("fn inner"),
@@ -14481,7 +14467,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let code = listings(&std::fs::read_to_string(out.path().join("index.html")).expect("read"));
+    let code = listings(&read_page(out.path().join("index.html")).expect("read"));
     assert!(code.contains("fn kept"), "listing missing:\n{code}");
     assert!(!code.contains("ANCHOR"), "markers leaked in:\n{code}");
 }
@@ -14611,7 +14597,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         listings(&html).contains("still_inline"),
         "inline listing regressed:\n{html}"
@@ -14647,7 +14633,7 @@ page index {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         listings(&html).contains("deep_in_a_callout"),
         "nested file-backed listing not resolved:\n{html}"
@@ -14679,7 +14665,7 @@ site book {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     // The metric it restates wins.
     assert!(
         html.contains("--wdoc-measure:46rem"),
@@ -14722,7 +14708,7 @@ site book { default_template = :book  theme = :tinted }
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("--wdoc-bg:#000000"),
         "own role not emitted:\n{html}"
@@ -14809,7 +14795,7 @@ site book { default_template = :book  theme = :ping }
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("--wdoc-bg:#111111") && html.contains("--wdoc-bg:#eeeeee"),
         "cycle did not contribute both links:\n{html}"
@@ -14838,7 +14824,7 @@ site book { default_template = :book  theme = :orphan }
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&src, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     assert!(
         html.contains("--wdoc-bg:#123456") && html.contains("--wdoc-bg:#654321"),
         "own roles lost:\n{html}"
@@ -14871,7 +14857,7 @@ fn incremental_falls_back_when_a_shared_declaration_changes() {
         RebuildOutcome::Full { .. } => {}
         RebuildOutcome::Targeted { pages } => panic!("expected full, got targeted: {pages:?}"),
     }
-    let b = std::fs::read_to_string(out.path().join("b.html")).expect("read b.html");
+    let b = read_page(out.path().join("b.html")).expect("read b.html");
     assert!(b.contains("b says NEW"), "{b}");
 
     // An unchanged `let` does not cost the page beside it its fast path.
@@ -14917,7 +14903,7 @@ fn a_link_target_keeps_balanced_parentheses() {
     );
     let out = TempDir::new().expect("mkdir out");
     build_ok(&main, out.path());
-    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    let html = read_page(out.path().join("index.html")).expect("read");
     for href in [
         "https://x.dev/Foo_(bar)",
         "https://x.dev/a",
@@ -14934,7 +14920,7 @@ fn index_of(body: &str) -> String {
     std::fs::write(&src, body).expect("write document");
     let out = tmp.path().join("_site");
     build_ok(&src, &out);
-    std::fs::read_to_string(out.join("index.html")).expect("read index")
+    read_page(out.join("index.html")).expect("read index")
 }
 
 /// The author's part and template replace the library's, whichever import
@@ -14970,7 +14956,7 @@ template webpage {
         .expect("write document");
         let out = tmp.path().join("_site");
         build_ok(&src, &out);
-        let read = |page: &str| std::fs::read_to_string(out.join(page)).expect("read page");
+        let read = |page: &str| read_page(out.join(page)).expect("read page");
         assert!(read("index.html").contains("MY HEADER"), "{imports}");
         assert!(read("plain.html").contains("MY WEBPAGE"), "{imports}");
     }

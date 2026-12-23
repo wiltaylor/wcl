@@ -69,7 +69,9 @@ pub(crate) struct InlinePatterns {
     compiled: Vec<CompiledPattern>,
     /// Named structured styles, rendered once per site rather than resolving
     /// and re-rendering their blocks for every page template invocation.
-    styles: BTreeMap<String, crate::html::RenderedCss>,
+    styles: BTreeMap<String, crate::html::NamedStyle>,
+    /// Names of the styles the page being rendered uses, in order of first use.
+    used_styles: RefCell<Vec<String>>,
     /// Names of every `page` in the current site, used by `render_link`
     /// to recognise bare `[text](page_name)` references and rewrite them
     /// to `page_name.html`.
@@ -260,6 +262,7 @@ impl InlinePatterns {
         InlinePatterns {
             compiled,
             styles: render_styles(doc),
+            used_styles: RefCell::new(Vec::new()),
             page_names,
             current_site,
             current_prefix,
@@ -281,9 +284,29 @@ impl InlinePatterns {
         }
     }
 
-    /// CSS for a named structured style referenced by an `Html::Style`.
-    pub(crate) fn style(&self, name: &str) -> Option<&str> {
-        self.styles.get(name).map(|style| style.text.as_str())
+    /// Record that the page being rendered uses the `style` block `name`, so
+    /// the page links its stylesheet.
+    pub(crate) fn use_style(&self, name: &str) {
+        if !self.styles.contains_key(name) {
+            self.warnings
+                .record(format!("no `style` block is called \"{name}\""));
+            return;
+        }
+        let mut used = self.used_styles.borrow_mut();
+        if !used.iter().any(|n| n == name) {
+            used.push(name.to_string());
+        }
+    }
+
+    /// The styles used since the last call, in order of first use.
+    pub(crate) fn take_used_styles(&self) -> Vec<(String, &crate::html::NamedStyle)> {
+        std::mem::take(&mut *self.used_styles.borrow_mut())
+            .into_iter()
+            .filter_map(|name| {
+                let style = self.styles.get(&name)?;
+                Some((name, style))
+            })
+            .collect()
     }
 
     /// Set the current site's name and template kind for block-visibility

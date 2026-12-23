@@ -172,7 +172,7 @@ custom site chrome — where the semantic IR has no matching concept:
 | `Text { value }` | Plain text, escaped. No inline patterns. |
 | `Raw { html }` | Verbatim, unescaped HTML. |
 | `Head { children }` | Hoisted into the page `<head>` when returned at the top level. |
-| `Style { name }` | A named structured `style` block, rendered in place. |
+| `Style { name }` | A named structured `style` block; the page links its stylesheet. |
 | `Highlighted { source language }`, `Math { latex display }` | Leaves computed in Rust. |
 | `Blocks { blocks slot owner fallback }` | Typed placement of authored blocks. Templates only. |
 

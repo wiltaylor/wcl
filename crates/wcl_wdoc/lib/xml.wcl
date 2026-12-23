@@ -1,0 +1,125 @@
+// ── Outputs that are not pages ─────────────────────────────────────
+//
+// A `site` may write files beside its pages, each from a function:
+//
+//   site {
+//     base_url = "https://example.org/"
+//     output "sitemap.xml" { render = sitemap }
+//     output "feed.xml"    { render = fn(c: SiteCtx) -> list<Xml> rss(c, posts(c)) }
+//     output "robots.txt"  { render = fn(c: SiteCtx) -> utf8 "User-agent: *\n" }
+//     output "pages.json"  { render = fn(c: SiteCtx) -> list<utf8>
+//       map(c.pages, fn(p: PageRef) -> utf8 p.href) }
+//   }
+
+namespace wdoc
+
+// One file of the site's HTML output. What `render` returns decides what is
+// written: `utf8` as it is, a `list<Xml>` as an XML document, and any other
+// value as JSON when the path ends in `.json`.
+@block("output")
+type SiteOutput {
+  @doc("Where the file goes, from the site's folder, such as `feed.xml` or `api/pages.json`.")
+  @inline(0) path: utf8
+  @doc("Makes the content from the site.")
+  render: fn(SiteCtx) -> any
+}
+
+// ── The `xml { … }` vocabulary ─────────────────────────────────────
+//
+// The elements of RSS 2.0, Atom and sitemaps are declared, so a misspelled one
+// is an error. An element of another format goes in quotes: `"atom:link" { … }`.
+@markup("xml")
+union Xml {
+  Element { tag: utf8  attrs: list<list<utf8>>  children: list<Xml> }
+  Text    { value: utf8 }
+}
+
+@element("xml", [
+  "channel", "item", "title", "description", "language", "copyright", "managingEditor",
+  "webMaster", "pubDate", "lastBuildDate", "generator", "docs", "ttl", "image", "width",
+  "height", "comments", "author", "name", "uri", "email", "id", "updated", "published",
+  "subtitle", "rights", "icon", "logo", "contributor", "entry", "url", "loc", "lastmod",
+  "changefreq", "priority", "sitemap",
+])
+type XmlPlain {}
+
+@element("xml", ["rss"])
+type XmlRss { version: utf8  xmlns: utf8? }
+
+@element("xml", ["feed", "urlset", "sitemapindex"])
+type XmlRoot { xmlns: utf8 }
+
+@element("xml", ["guid"])
+type XmlGuid { isPermaLink: utf8? }
+
+@element("xml", ["category"])
+type XmlCategory { domain: utf8?  term: utf8?  scheme: utf8?  label: utf8? }
+
+@element("xml", ["enclosure"])
+type XmlEnclosure { url: utf8  length: i64  type: utf8 }
+
+@element("xml", ["link"])
+type XmlLink { href: utf8?  rel: utf8?  type: utf8?  hreflang: utf8?  title: utf8? }
+
+@element("xml", ["content", "summary"])
+type XmlText { type: utf8?  src: utf8? }
+
+// ── Addresses, sitemaps and feeds ──────────────────────────────────
+
+// `href` as a full address, below the site's `base_url`. A page's `href` and a
+// page of a folder's `index.html` become the folder. A URL that is full already
+// stays as it is.
+let absolute_url = fn(c: SiteCtx, href: utf8) -> utf8
+  if contains(href, "://") { href }
+  else if c.base_url == none {
+    error("a full address needs the address of the site: set `base_url` on the `site` block")
+  } else {
+    let base = if ends_with(c.base_url, "/") { c.base_url } else { format("{}/", c.base_url) };
+    let file = if href == "index.html" || ends_with(href, "/index.html") {
+      replace(href, "index.html", "")
+    } else { href };
+    format("{}{}", base, file)
+  }
+
+// The site's `sitemap.xml`: the address of every page.
+let sitemap = fn(c: SiteCtx) -> list<Xml> xml {
+  urlset {
+    xmlns = "http://www.sitemaps.org/schemas/sitemap/0.9"
+    for p in c.pages {
+      url { loc absolute_url(c, p.href) }
+    }
+  }
+}
+
+// One entry of a feed. `date` is an ISO 8601 date, `2026-01-05`, with a time
+// after it or not.
+type FeedItem {
+  title:   utf8
+  href:    utf8
+  date:    utf8?
+  summary: utf8?
+}
+
+// An RSS 2.0 feed of `items`, in the order they are in. Its title, description
+// and language are the site's.
+let rss = fn(c: SiteCtx, items: list<FeedItem>) -> list<Xml> xml {
+  rss {
+    version = "2.0"
+    channel {
+      title c.title
+      link absolute_url(c, "")
+      let about = if c.summary != none { c.summary } else { c.title }
+      description about
+      if c.lang != none { language c.lang }
+      for i in items {
+        item {
+          title i.title
+          link absolute_url(c, i.href)
+          guid absolute_url(c, i.href)
+          if i.date != none { pubDate format_date(i.date, "%a, %d %b %Y %H:%M:%S %z") }
+          if i.summary != none { description i.summary }
+        }
+      }
+    }
+  }
+}

@@ -3,7 +3,7 @@
 // Written against #176, and split in two when it reached 20 `h2` sections:
 // the CSS block vocabulary moved to `wdoc_css.wcl`. Every *emitted CSS* fragment quoted below was read out
 // of a real build: the WCL was built with `wcl wdoc build` and the resulting
-// `<style>` element copied from the HTML. The authored WCL snippets were built
+// stylesheet copied from `_wdoc/`. The authored WCL snippets were built
 // too, but they are written for this chapter, not captured from one. The
 // palette numbers were extracted from `crates/wcl_wdoc/lib/theme.wcl`, and the
 // emission order from `crates/wcl_wdoc/src/render/theme.rs` +
@@ -42,13 +42,15 @@ page wdoc_styling {
 
   p "The two layers do not compete. A theme sets **CSS custom properties**: `--wdoc-bg`, `--wdoc-fg`, `--wdoc-blue`, thirty-one of them. Every built-in rule paints with `var(--wdoc-…)` rather than with a colour. So the theme decides the colours and the rules decide the shapes, and a new block type needs no theme work at all: it references the variables and it is themed."
 
-  p "The rules themselves arrive in three groups, and the build emits them into one `<style>` element in this order:"
+  p "The rules themselves arrive in three groups, and every page links them in this order:"
 
   list {
     li "**Library rules.** The bundled `class` and `base` blocks that ship inside wdoc (`lib/css-classes.wcl` and its neighbours). They stand on their own without a theme, so a document with no `site` block still renders legibly: most carry a literal colour, and the syntax-token rules carry a variable **with a literal fallback**, `color: var(--wdoc-syn-kw, #cf222e)`."
     li "**The theme.** The custom properties for the selected palette, followed by the rules that apply them (`lib/theme-rules.wcl`). These overwrite the library colours."
     li "**Your rules.** Every `class`, `base`, `media`, `keyframes` or `font_face` block you write yourself."
   }
+
+  p "The first two groups are in `_wdoc/wdoc.css` and yours are in `_wdoc/site.css`. Every page of the site links the same two files, so a browser loads them once. A digest in the link (`wdoc.css?v=…`) changes when the rules do, so no reader sees an old copy."
 
   p "Same specificity, later wins. That single ordering is the whole override story: your `class \"wdoc-series-1\"` beats the theme's, which beats the library's, and you never write `!important`. The section on [emission order](wdoc_css#the-order-rules-are-emitted-in) shows the three rules for one class stacked up in real output."
 
@@ -91,7 +93,7 @@ wrote 1 page
 CONSOLE
   }
 
-  p "Open `_site/colour.html` and the `<style>` element holds the palette, as literal hex, on `:root`:"
+  p "Open `_site/_wdoc/wdoc.css` and it holds the palette, as literal hex, on `:root`:"
 
   code css {
     source = <<'CSS'

@@ -38,24 +38,22 @@ pub(crate) fn lower_html_block(
         .collect()
 }
 
-/// If `value` is an `Html::Head`, render its `children` (the
-/// head fragment) and return it; otherwise `None`. Lets `render_template`
-/// hoist a template's top-level head fundamentals into the page `<head>`.
+/// If `value` is a head, as `Html::Head` or as the `head` element of an
+/// `html { … }` literal, render its `children` and return them; otherwise
+/// `None`. Lets `render_template` hoist a template's top-level heads into the
+/// page `<head>`.
 pub(crate) fn head_fundamental_html_with_blocks(
     doc: &Document,
     value: &Value,
     patterns: &InlinePatterns,
     block_renderer: Option<&BlockRenderer<'_>>,
 ) -> Option<String> {
-    let Value::Variant {
-        variant, payload, ..
-    } = value
-    else {
-        return None;
-    };
-    if kind_for_variant(variant) != "head" {
+    if !is_head(value) {
         return None;
     }
+    let Value::Variant { payload, .. } = value else {
+        return None;
+    };
     let VariantPayload::Record(map) = payload else {
         return Some(String::new());
     };
@@ -67,6 +65,32 @@ pub(crate) fn head_fundamental_html_with_blocks(
         _ => String::new(),
     };
     Some(head)
+}
+
+/// Whether `value` is an `Html::Head` or a `head` element.
+pub(crate) fn is_head(value: &Value) -> bool {
+    matches!(value, Value::Variant { variant, .. } if kind_for_variant(variant) == "head")
+        || element_tag(value).as_deref() == Some("head")
+}
+
+/// The tag of an `Html::Element`; `None` for every other variant.
+pub(crate) fn element_tag(value: &Value) -> Option<String> {
+    let Value::Variant {
+        variant,
+        payload: VariantPayload::Record(map),
+        ..
+    } = value
+    else {
+        return None;
+    };
+    (kind_for_variant(variant) == "element")
+        .then(|| map_utf8(map, "tag"))
+        .flatten()
+}
+
+/// Whether `value` is an `Html::Style`, which puts nothing on the page.
+pub(crate) fn is_style(value: &Value) -> bool {
+    matches!(value, Value::Variant { variant, .. } if kind_for_variant(variant) == "style")
 }
 
 /// Render one lowered content variant as HTML.
@@ -145,18 +169,19 @@ pub(crate) fn render_html_variant_with_blocks(
         "element" => render_element_payload(doc, map, depth, patterns, block_renderer),
         "raw" => render_raw_payload(map),
         "text" => escape_html(&map_utf8(map, "value").unwrap_or_default()),
-        "style" => map
-            .get("name")
-            .and_then(|value| match value {
+        // The page's `<head>` links the stylesheet; nothing shows here.
+        "style" => {
+            if let Some(
                 Value::Symbol(name)
                 | Value::Identifier(name)
                 | Value::Utf8(name)
-                | Value::Ascii(name) => Some(name.as_str()),
-                _ => None,
-            })
-            .and_then(|name| patterns.style(name))
-            .map(|css| format!("<style>{}</style>", escape_style_text(css)))
-            .unwrap_or_default(),
+                | Value::Ascii(name),
+            ) = map.get("name")
+            {
+                patterns.use_style(name);
+            }
+            String::new()
+        }
         // A `Head` reached in body context renders to nothing — its
         // children are hoisted into `<head>` only when the fundamental is
         // returned at a template's top level (see `head_fundamental_html`).

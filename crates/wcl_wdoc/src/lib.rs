@@ -49,6 +49,7 @@ mod blocks;
 pub mod build;
 pub mod content;
 mod css_lint;
+mod dates;
 mod html;
 mod inline;
 mod markdown;

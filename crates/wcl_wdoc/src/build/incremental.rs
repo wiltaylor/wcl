@@ -102,7 +102,7 @@ pub(super) fn nav_manifest(
 
 /// A short stand-in for `text`, equal between two builds by one binary only
 /// when the text is.
-fn digest(text: &str) -> String {
+pub(super) fn digest(text: &str) -> String {
     use std::hash::{DefaultHasher, Hash as _, Hasher as _};
     let mut hasher = DefaultHasher::new();
     text.hash(&mut hasher);

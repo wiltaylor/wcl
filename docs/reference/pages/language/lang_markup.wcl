@@ -1,7 +1,7 @@
 // Markup.
 //
 // The language half of `html { … }` and `css { … }`: the literal, and the
-// two decorators that declare a vocabulary. wdoc's two vocabularies are in
+// two decorators that declare a vocabulary. wdoc's vocabularies are in
 // `wdoc_templates.wcl` and `wdoc_css.wcl`. Every file and every line of
 // output below was run.
 page lang_markup {
@@ -16,7 +16,7 @@ page lang_markup {
 
   p "Some data is a tree of named things with attributes: a web page, a stylesheet, a screen layout. You can write such a tree as records, but the punctuation hides the shape. A **markup literal** writes it the way it reads. The name in front of the brace says which vocabulary the elements come from, and the vocabulary is ordinary WCL that anybody can declare."
 
-  p "wdoc declares two: `html`, for [templates](wdoc_templates#writing-html), and `css`, for [stylesheets](wdoc_css#the-stylesheet-block). If you came here to use those, this chapter explains the syntax they share. The last section shows how to declare your own."
+  p "wdoc declares three: `html`, for [templates](wdoc_templates#writing-html), `css`, for [stylesheets](wdoc_css#the-stylesheet-block), and `xml`, for [feeds and sitemaps](wdoc_sites#files-beside-the-pages). If you came here to use those, this chapter explains the syntax they share. The last section shows how to declare your own."
 
   h2 "One file, every form"
 

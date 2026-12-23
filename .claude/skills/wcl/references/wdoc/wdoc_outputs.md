@@ -42,7 +42,7 @@ _site/
   index.html          # a copy of the site's start page
   intro.html
   ref.html
-  _wdoc/              # fonts, favicon, icon sprite, page manifest, player scripts
+  _wdoc/              # stylesheets, fonts, favicon, icon sprite, page manifest, player scripts
 ```
 
 `_wdoc/` holds everything the pages share, and every page references it by a plain relative

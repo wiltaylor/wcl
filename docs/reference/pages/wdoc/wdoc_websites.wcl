@@ -43,7 +43,7 @@ template acme {
 
   render = fn(c: TemplateCtx) -> list<Html>
     flatten([
-      wdoc_head_meta("viewport", "width=device-width, initial-scale=1"),
+      wdoc_head_meta("theme-color", "#ffffff"),
       [
         raw($<<HTML
           <header class="bar"><a href="index.html">${c.title}</a></header>
@@ -397,7 +397,7 @@ HTML
       | "`wdoc_head_stylesheet(href)`"    | "`<link rel=\"stylesheet\" href>`" |
       | "`wdoc_head_script(src)`"         | "a deferred `<script src>`" |
       | "`wdoc_head_font(href)`"          | "a web-font `<link rel=\"stylesheet\" href>`, identical to `wdoc_head_stylesheet`, named for intent at the call site" |
-      | "`wdoc_head_meta(name, content)`" | "`<meta name content>` for a description, a viewport, an `og:*` tag" |
+      | "`wdoc_head_meta(name, content)`" | "`<meta name content>` for a description, a `theme-color`, an `og:*` tag" |
       | "`wdoc_head_raw(html)`"           | "verbatim head HTML: a `<base>`, a preconnect, an inline `<style>`" |
   }
 
@@ -407,7 +407,7 @@ HTML
     source = <<'WCL'
 render = fn(c: TemplateCtx) -> list<Html>
   flatten([
-    wdoc_head_meta("viewport", "width=device-width, initial-scale=1"),
+    wdoc_head_meta("theme-color", "#ffffff"),
     wdoc_head_raw("<link rel=\"preconnect\" href=\"https://fonts.example\">"),
     [
       el("main", ["prose"], slot(c, :content)),
@@ -457,8 +457,8 @@ CONSOLE
   table {
     rows:
       | "Way"                    | "Written as"                            | "Where it ends up"                                | "Scope"                          | "Reach for it when" |
-      | "Structured style rules" | "`class \"bar\" { css = \"…\" }`"       | "the bundled `<style>` in `<head>`"               | "every page of the site"         | "the rule is yours and belongs with the document" |
-      | "A named `style` block"  | "`style \"x\" { … }` + `css_style(:x)`" | "a `<style>` in the `<body>`, where you place it" | "every page that layout renders" | "the CSS belongs to one layout or one part of it" |
+      | "Structured style rules" | "`class \"bar\" { css = \"…\" }`"       | "`_wdoc/site.css`, linked in `<head>`"            | "every page of the site"         | "the rule is yours and belongs with the document" |
+      | "A named `style` block"  | "`style \"x\" { … }` + `css_style(:x)`" | "a file of its own, linked in `<head>`"           | "every page that layout renders" | "the CSS belongs to one layout or one part of it" |
       | "Site head assets"       | "`stylesheets` / `scripts` / `fonts`"   | "`<head>`, before the layout's"                   | "every page of the site"         | "a file or URL that is the same everywhere" |
       | "Layout head assets"     | "`wdoc_head_*(…)`"                      | "`<head>`, after the site's"                      | "every page that layout renders" | "the layout, not the site, owns the asset" |
       | "The assets folder"      | "`assets = [\"dist\"]`"                 | "copied into the output tree, and nothing is linked"  | "the whole site build"           | "another tool already built the files" |
@@ -545,7 +545,7 @@ WCL
   }
 
   list {
-    li "**`wdoc_part_website_css()`.** The default header, hero, grid and footer styling, as a `<style>` placed in the body. Drop this line and every other part still works, unstyled."
+    li "**`wdoc_part_website_css()`.** The default header, hero, grid and footer styling, as a stylesheet of its own. Drop this line and every other part still works, unstyled."
     li "**`website_header(c)`.** The sticky `<header class=\"ws-header\">`: the site title as a link home, then the nav, then the controls."
     li "**The nav.** The site's main `nav`, via `wdoc_part_menu_tree(c)`. Nested items are dropdowns, and the entry for the current page carries the `current` class."
     li "**`website_header_controls(c)`.** The right-hand cluster: `wdoc_part_search_box` when the site sets `search = true`, and `wdoc_part_theme_toggle` when it sets `theme_toggle = true`. With neither flag set the layout emits no cluster, so the header keeps the shape it had before."

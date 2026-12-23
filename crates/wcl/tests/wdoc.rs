@@ -35,7 +35,7 @@ fn wcl_wdoc_build_renders_fundamental_blocks() {
     // `start = true`, so the root index is that page (not a chooser),
     // with cross-site links into the subdir sites.
     let index = std::fs::read_to_string(out.path().join("index.html")).expect("read index.html");
-    assert!(index.contains("<style>"), "{index}");
+    assert!(index.contains("href=\"_wdoc/wdoc.css?v="), "{index}");
     assert!(
         index.contains("wdoc showcase"),
         "root index should be the showcase demo:\n{index}"
@@ -66,6 +66,8 @@ fn wcl_wdoc_build_renders_fundamental_blocks() {
 // <nested>`, the invocation `just docs-build` and the deploy workflow use.
 // ---------------------------------------------------------------------------
 
+#[path = "../../wcl_wdoc/tests/support/page.rs"]
+mod page;
 #[path = "../../wcl_wdoc/tests/support/relocatable.rs"]
 mod relocatable;
 

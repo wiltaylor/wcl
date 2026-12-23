@@ -60,14 +60,14 @@ file "theme.wcl" {
 //
 // Raw HTML and stdlib parts compose freely: the header below is raw HTML
 // split around `wdoc_part_theme_toggle` (the standard light/dark button),
-// and `wdoc_head_*` helpers add `<head>` content (here, a viewport meta);
+// and `wdoc_head_*` helpers add `<head>` content (here, the colour of the browser's bar);
 // the site's `scripts` add the rest.
 template site_main {
   slot content: content
   slot footer: content?
   render = fn(c: TemplateCtx) -> list<Html>
     flatten([
-      wdoc_head_meta("viewport", "width=device-width, initial-scale=1"),
+      wdoc_head_meta("theme-color", "#ffffff"),
       [el("header", ["nav"], flatten([
         [raw($<<HTML
           <a class="brand" href="index.html">${c.title}</a>
