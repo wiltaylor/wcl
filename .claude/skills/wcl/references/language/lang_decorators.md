@@ -75,6 +75,13 @@ Types and values — see [`lang_types.md`](lang_types.md):
 | `@non_empty` | field, alias | A string or list must not be empty. A list of nothing but `none` counts as empty. |
 | `@unit(name, factor)` | type alias | One literal-unit suffix and its factor. Repeatable. |
 
+Markup — see [`lang_markup.md`](lang_markup.md):
+
+| Decorator | Applies to | Meaning |
+| --- | --- | --- |
+| `@markup(name, open?, raw_strings?, repeat?)` | union | The union is a markup vocabulary, so `name { … }` is an expression. |
+| `@element(vocabulary, names, void?)` | type | The type's fields are the attributes of those elements. Repeatable. |
+
 References and graphs — see [`lang_connections.md`](lang_connections.md):
 
 | Decorator | Applies to | Meaning |
@@ -100,7 +107,7 @@ Host-behaviour, covered below:
 | `@declares_kind(name?, params, body?)` | type | Instances of the type declare block kinds of their own. |
 | `@block_slot` | type | A `slot name: Type` names a nested-block hole, not a scalar parameter. |
 
-### These schemas occupy 23 type names
+### These schemas occupy 25 type names
 
 A real type declaration backs each built-in decorator, injected into the **root** namespace.
 Declare a type of your own under one of those names and it fails before evaluation:
@@ -123,7 +130,8 @@ wcl::parse
 
 The taken names are `AppliesTo`, `Block`, `BlockSlot`, `ByRefDecorator`, `Child`, `Children`,
 `Connections`, `Contextual`, `DeclaresKind`, `Decorator`, `DecoratorPosition`, `Default`,
-`DocDecorator`, `Document`, `DynamicDecorator`, `Inline`, `MaxDecorator`, `MinDecorator`,
+`DocDecorator`, `Document`, `DynamicDecorator`, `ElementDecorator`, `Inline`,
+`MarkupDecorator`, `MaxDecorator`, `MinDecorator`,
 `NonEmptyDecorator`, `RefDecorator`, `Schemaless`, `Table` and `Unit`.
 
 `Table` and `Document` are the two that bite in practice. Rename your type, or declare a
@@ -131,7 +139,7 @@ The taken names are `AppliesTo`, `Block`, `BlockSlot`, `ByRefDecorator`, `Child`
 
 ## `@unit` — literal-unit suffixes
 
-`@unit` is the only repeatable built-in. It goes on a type alias, and each occurrence names one
+`@unit` and `@element` are the repeatable built-ins. `@unit` goes on a type alias, and each occurrence names one
 suffix and its factor. A literal such as `5MiB` then resolves against the declared type of the
 field it is assigned to.
 

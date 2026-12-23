@@ -1,0 +1,274 @@
+// Markup.
+//
+// The language half of `html { … }` and `css { … }`: the literal, and the
+// two decorators that declare a vocabulary. wdoc's two vocabularies are in
+// `wdoc_templates.wcl` and `wdoc_css.wcl`. Every file and every line of
+// output below was run.
+page lang_markup {
+  title = "Markup"
+
+  chapter_header "Markup" {
+    kicker       = "The WCL language · reference"
+    reading_time = "9 min read"
+    updated      = "2026-12-23"
+    version      = "wcl 0.41.1-alpha"
+  }
+
+  p "Some data is a tree of named things with attributes: a web page, a stylesheet, a screen layout. You can write such a tree as records, but the punctuation hides the shape. A **markup literal** writes it the way it reads. The name in front of the brace says which vocabulary the elements come from, and the vocabulary is ordinary WCL that anybody can declare."
+
+  p "wdoc declares two: `html`, for [templates](wdoc_templates#writing-html), and `css`, for [stylesheets](wdoc_css#the-stylesheet-block). If you came here to use those, this chapter explains the syntax they share. The last section shows how to declare your own."
+
+  h2 "One file, every form"
+
+  p "Save this as `ui.wcl`. The first half declares a vocabulary named `ui` with four elements. The second half writes a screen in it."
+
+  code wcl {
+    filename = "ui.wcl"
+    source = <<'WCL'
+# ui.wcl — a small vocabulary, and a screen written with it.
+
+@markup("ui", open = ["data_"])
+union Ui {
+  Element { tag: utf8  attrs: list<list<utf8>>  children: list<Ui> }
+  Text    { value: utf8 }
+}
+
+symbol_set Tone { calm  loud  extra_loud }
+
+@unit("px", 1) @unit("pct", 1)
+type Length = f64
+
+@element("ui", ["panel", "row"])
+type UiBox { tone: Tone?  open: bool?  width: Length?  pad: list<Length>? }
+
+@element("ui", ["button"])
+type UiButton { action: utf8  tone: Tone? }
+
+@element("ui", ["rule"], void = true)
+type UiRule {}
+
+let toolbar = fn(actions: list<utf8>, dirty: bool) -> list<Ui> ui {
+  row {
+    pad = [4px, 8px]
+    for name in actions {
+      button name { action = $"doc.${name}" }
+    }
+    if dirty { "Unsaved" }
+  }
+}
+
+@document
+type Root { screen: list<Ui> }
+
+screen = ui {
+  panel {
+    tone = :extra_loud
+    open = true
+    width = 50pct
+    data-id = 7
+    ...toolbar(["save", "close"], true)
+    rule
+  }
+}
+WCL
+  }
+
+  code console {
+    source = <<'CONSOLE'
+$ wcl check --eval ui.wcl
+OK
+CONSOLE
+  }
+
+  p "A markup literal is an expression. Its value is a list of the vocabulary's nodes, here `list<Ui>`, so a function returns one, a field holds one, and `len` counts one. There is no separate template language and no string to escape."
+
+  h2 "What a body holds"
+
+  p "Each item in the braces is one of these:"
+
+  table {
+    rows:
+      | "Written"                         | "Means" |
+      | "`row { … }`, `rule`"             | "An element. The braces are optional" |
+      | "`button name { … }`"             | "An element with a label: one expression between the name and the brace. In `ui` and `html` it is the first child, as text" |
+      | "`tone = :calm`"                  | "An attribute of the element around it" |
+      | "`\"Unsaved\"`"                     | "Text" |
+      | "`\"x-card\" { … }`"                | "An element with a name the vocabulary does not declare. The name may be interpolated: `$\"level-${n}\" { … }`" |
+      | "`\"@click\" = \"go()\"`"             | "An attribute the vocabulary does not declare. Nothing checks it" |
+      | "`let total = len(rows)`"         | "A name for the items after it" |
+      | "`for row in rows { … }`"         | "The body once for each item of a list. `none` counts as an empty list" |
+      | "`if`, `else if`, `else`, `if let`" | "The body of the branch that is taken, or nothing" |
+      | "`...toolbar(names)`"             | "The nodes an expression evaluates to, placed here" |
+  }
+
+  p "An attribute and an element name may hold hyphens, as `data-id` does. The declaration writes them with an underscore, because a hyphen is not legal in a field name."
+
+  p "**An item ends at a new line or at a `;`.** This is what keeps an attribute with the element you meant:"
+
+  code wcl {
+    filename = "line.wcl"
+    source = <<'WCL'
+screen = ui { row "Name" tone = :calm }
+WCL
+  }
+
+  code console {
+    source = <<'CONSOLE'
+$ wcl check line.wcl
+wcl::parse
+
+  × expected a new line or ';' after this markup item, found identifier 'tone'
+   ╭─[line.wcl:1:26]
+ 1 │ screen = ui { row "Name" tone = :calm }
+   ·                          ──┬─
+   ·                            ╰── put attributes in the element's '{ }', and several values in a list '[a, b]'
+   ╰────
+
+CONSOLE
+  }
+
+  p "`row \"Name\" { tone = :calm }` is what the line wants to be."
+
+  h2 "Attribute values"
+
+  p "A value is any expression. What it becomes depends on its kind, and in the end it is text:"
+
+  table {
+    rows:
+      | "Value"            | "Becomes"                                   | "Example" |
+      | "A string"         | "Itself"                                    | "`\"a b\"` is `a b`" |
+      | "A symbol"         | "Its name, with `-` for each `_`"           | "`:extra_loud` is `extra-loud`" |
+      | "A number"         | "The number, and its unit. `pct` is written `%`" | "`50pct` is `50%`, and `2.0` is `2`" |
+      | "`true`"           | "The attribute with no value"               | "`open = true` is `open`" |
+      | "`false`, `none`"  | "Nothing: the attribute is left out"        | "`tone = if on { :loud }`" |
+      | "A list"           | "The items with a space between"            | "`[4px, 8px]` is `4px 8px`" |
+      | "A list of lists"  | "The groups with a comma between"           | "`[[1px, 2px], [3px]]` is `1px 2px, 3px`" |
+  }
+
+  p "A `none` in a list disappears, so a conditional item is `[\"card\", if on { \"active\" }]`."
+
+  p "**A bare word is a name, not text.** `action = save` looks for something called `save`. Write `action = \"save\"`."
+
+  h2 "Every name is checked"
+
+  p "The vocabulary says which elements exist, which attributes each one takes, and what each attribute holds. This file has four mistakes, and the last two are in a branch that never runs:"
+
+  code wcl {
+    filename = "slip.wcl"
+    source = <<'WCL'
+import "ui.wcl"
+
+@document
+type Slip { first: list<Ui>  second: list<Ui>  third: list<Ui> }
+
+first  = ui { buton "Save" { action = "save" } }
+second = ui { panel { width = 50 } }
+third  = ui { if false { button "Save" { tone = :lod } } }
+WCL
+  }
+
+  code console {
+    source = <<'CONSOLE'
+$ wcl check slip.wcl
+wcl::eval::schema_violation
+
+  × 'buton' is not a known element; did you mean 'button'?
+   ╭─[slip.wcl:6:15]
+ 5 │ 
+ 6 │ first  = ui { buton "Save" { action = "save" } }
+   ·               ──┬──
+   ·                 ╰── schema violation
+ 7 │ second = ui { panel { width = 50 } }
+   ╰────
+
+wcl::eval::schema_violation
+
+  × 'width' takes a unit on the number: one of px, pct, got 50
+   ╭─[slip.wcl:7:23]
+ 6 │ first  = ui { buton "Save" { action = "save" } }
+ 7 │ second = ui { panel { width = 50 } }
+   ·                       ─────┬────
+   ·                            ╰── schema violation
+ 8 │ third  = ui { if false { button "Save" { tone = :lod } } }
+   ╰────
+
+wcl::eval::schema_violation
+
+  × 'button' needs the attribute 'action'
+   ╭─[slip.wcl:8:26]
+ 7 │ second = ui { panel { width = 50 } }
+ 8 │ third  = ui { if false { button "Save" { tone = :lod } } }
+   ·                          ───┬──
+   ·                             ╰── schema violation
+   ╰────
+
+wcl::eval::schema_violation
+
+  × 'tone' takes one of :calm, :loud, :extra_loud, got :lod
+   ╭─[slip.wcl:8:42]
+ 7 │ second = ui { panel { width = 50 } }
+ 8 │ third  = ui { if false { button "Save" { tone = :lod } } }
+   ·                                          ─────┬─────
+   ·                                               ╰── schema violation
+   ╰────
+
+slip.wcl: 4 schema violations
+CONSOLE
+  }
+
+  p "Two things make that possible. `wcl check` reads every literal in the source, whether or not anything evaluates it, and it checks the names and each value that is a literal. A value that only evaluation can give, such as `width = w`, is checked when it is evaluated."
+
+  h2 "A brace that is not markup"
+
+  p "`name {` starts a markup literal only where nothing else wants the brace. The condition of an `if`, the value of a `match`, the list of a `for` and the label of an element all come before a brace of their own, and that brace wins:"
+
+  code wcl {
+    source = <<'WCL'
+a = if open { 1 } else { 2 }        # the branch of `if open`
+ui { row title { tone = :calm } }   # the body of `row`, whose label is `title`
+WCL
+  }
+
+  p "Inside brackets of any kind the rule starts again, so `if len(ui { rule }) == 1 { … }` works. The brace must also be on the same line as the name."
+
+  h2 "Declaring a vocabulary"
+
+  p "`@markup(\"name\")` goes on a union. The union's `Element` variant is what each element becomes, and it fills these fields by name:"
+
+  table {
+    rows:
+      | "Field"    | "Holds" |
+      | "`tag`"      | "The element's name. Required" |
+      | "`children`" | "The nodes inside it. Required" |
+      | "`attrs`"    | "The attributes, as `[name, value]` pairs in the order you wrote them" |
+      | "`label`"    | "The label. Leave the field out and a label becomes the first child" |
+      | "Any other"  | "The attribute of the same name, taken out of `attrs`. wdoc's `Html` keeps `id` and `class` this way" |
+  }
+
+  p "A `Text` variant with one field is what a string becomes. Leave it out and text is an error."
+
+  p "`@element(\"vocabulary\", [\"name\", …])` goes on a type whose fields are the attributes. One type may carry it several times. A field without a `?` is an attribute the element must have, and `extends` shares a set of attributes between types. `void = true` says that the elements take no content."
+
+  p "The arguments of `@markup` loosen the checks for a vocabulary that needs it:"
+
+  table {
+    rows:
+      | "Argument"            | "Effect" |
+      | "`open = [\"data_\"]`"  | "Any attribute that starts with `data-` is accepted" |
+      | "`raw_strings = true`" | "A string is accepted for every attribute, whatever type it declares" |
+      | "`repeat = true`"      | "One element may carry the same attribute twice" |
+  }
+
+  p "An element whose declared name is `\"*\"` describes the quoted names. The `css` vocabulary uses it: a selector is a quoted name, and `\"*\"` is the type that lists the CSS properties. Without that declaration, the attributes of a quoted element are not checked."
+
+  p "**You can add to a vocabulary you did not write.** An `@element(\"html\", [\"x_card\"])` type in your document gives wdoc's `html` one more element, checked like the rest. When your type names an element the library already has, yours replaces it."
+
+  h2 "Where to go next"
+
+  list {
+    li "[Templates and layouts](wdoc_templates). The `html` vocabulary at work."
+    li "[Styling rules](wdoc_css). The `css` vocabulary, selectors and theme colours."
+    li "[Types](lang_types). Unions, symbol sets and `extends`, which a vocabulary is built from."
+    li "[Decorators](lang_decorators). How `@markup` and `@element` sit among the rest."
+  }
+}

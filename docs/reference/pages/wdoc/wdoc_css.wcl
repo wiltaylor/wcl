@@ -17,9 +17,166 @@ page wdoc_css {
     version      = "wcl 0.33.2-alpha"
   }
 
-  p "[Themes](wdoc_styling) covers the colour and type layer: a `theme` sets thirty-one custom properties and the built-in rules paint with `var(--wdoc-…)`. This chapter covers the rules themselves. Six block kinds — `class`, `base`, `media`, `keyframes`, `font_face` and `style` — are CSS written as typed WCL rather than as a string, and between them they reach anything a stylesheet can."
+  p "[Themes](wdoc_styling) covers the colour and type layer: a `theme` sets thirty-one custom properties and the built-in rules paint with `var(--wdoc-…)`. This chapter covers the rules themselves. A `stylesheet` block holds CSS written as WCL, with every property and keyword checked. Six older kinds — `class`, `base`, `media`, `keyframes`, `font_face` and `style` — hold one rule each, with its declarations in a string."
 
   p "The one thing to carry over from the previous chapter is the emission order, because it is the whole override story. The build writes library rules first, the theme second, and your rules last, at the same specificity — so later wins and you never write `!important`. [The order rules are emitted in](#the-order-rules-are-emitted-in) shows it in real output."
+
+  h2 "The stylesheet block"
+
+  p "A `stylesheet` has one field, `rules`, and `css { … }` fills it. That is a [markup literal](lang_markup) in the CSS vocabulary: a quoted name is a selector, and an attribute is a declaration."
+
+  code wcl {
+    filename = "sheet.wcl"
+    source = <<'WCL'
+import <wdoc.wcl>
+
+stylesheet {
+  rules = css {
+    ".card, .tile" {
+      padding = [1rem, 1.5rem]
+      border = [1px, :solid, theme_var(:border)]
+      background = "color-mix(in srgb, var(--wdoc-bg) 90%, white)"
+      transition = [[:opacity, 150ms], [:transform, 0.3s]]
+      "--gap" = 2vw
+
+      "&:hover" { opacity = 0.9 }
+      "a" { color = :inherit }
+      media "(max-width: 40rem)" { padding = 0 }
+    }
+    for n in [1, 2] {
+      $".gap-${n}" { margin-top = $"${n}rem" }
+    }
+    keyframes "pulse" {
+      "from" { opacity = 0 }
+      "to" { opacity = 1 }
+    }
+    font_face {
+      font-family = "\"Inter\""
+      src = "url('inter.woff2') format('woff2')"
+      font-display = :swap
+    }
+  }
+}
+
+page index {
+  p "Hello." { class = ["card"] }
+  p "World." { class = ["tile", "gap-1", "gap-2"] }
+}
+WCL
+  }
+
+  code console {
+    source = <<'CONSOLE'
+$ wcl wdoc build sheet.wcl --out _site
+wrote 1 page
+CONSOLE
+  }
+
+  p "The rules arrive at the end of the page's `<style>`:"
+
+  code css {
+    source = <<'CSS'
+.card, .tile { padding: 1rem 1.5rem; border: 1px solid var(--wdoc-border); background: color-mix(in srgb, var(--wdoc-bg) 90%, white); transition: opacity 150ms, transform 0.3s; --gap: 2vw; }
+.card:hover, .tile:hover { opacity: 0.9; }
+.card a, .tile a { color: inherit; }
+@media (max-width: 40rem) { .card, .tile { padding: 0; } }
+.gap-1 { margin-top: 1rem; }
+.gap-2 { margin-top: 2rem; }
+@keyframes pulse { from { opacity: 0; } to { opacity: 1; } }
+@font-face { font-family: "Inter"; src: url('inter.woff2') format('woff2'); font-display: swap; }
+CSS
+  }
+
+  h3 "Writing a value"
+
+  table {
+    rows:
+      | "CSS"                       | "In `css { … }`"                       | "Why" |
+      | "`padding: 1rem`"             | "`padding = 1rem`"                       | "A number carries its unit. Only `0` goes without" |
+      | "`width: 50%`"                | "`width = 50pct`"                        | "`%` is the remainder operator in WCL" |
+      | "`display: inline-block`"     | "`display = :inline_block`"              | "A keyword is a symbol, with `_` for `-`" |
+      | "`margin: 0 auto`"            | "`margin = [0, :auto]`"                  | "Several values are a list" |
+      | "`transition: a 1s, b 2s`"    | "`transition = [[:a, 1s], [:b, 2s]]`"    | "A comma is a list of lists" |
+      | "`width: calc(100% - 2rem)`"  | "`width = \"calc(100% - 2rem)\"`"       | "A string goes in as you wrote it" |
+      | "`font-family: \"Inter\"`"    | "`font-family = \"\\\"Inter\\\"\"`"       | "So a CSS string needs quotes of its own" |
+      | "`color: var(--wdoc-border)`" | "`color = theme_var(:border)`"           | "The name is checked against the [theme's roles](wdoc_styling)" |
+  }
+
+  p "`theme_var_or(:border, \"#ccc\")` adds a fallback for a page that has no theme. A symbol for a colour is a CSS colour name such as `:red`; a hex colour is a string."
+
+  h3 "Selectors and groups"
+
+  p "Nesting follows CSS. A selector inside a rule is a descendant of it, and `&` stands for the rule itself, so `\"&:hover\"` attaches. A selector list expands on both sides, as `.card, .tile` does above."
+
+  p "`media`, `supports`, `container` and `layer` take the rest of their line as a label. They may go around rules, or inside one, where their declarations apply to the rule's own selector. `keyframes` takes a name, and `font_face` and `page` take only declarations."
+
+  h3 "What is checked"
+
+  code wcl {
+    filename = "slips.wcl"
+    source = <<'WCL'
+import <wdoc.wcl>
+
+stylesheet {
+  rules = css {
+    ".card" {
+      colour = :red
+      padding = 5
+      display = :inlineblock
+    }
+  }
+}
+
+page index { p "Hello." { class = ["card"] } }
+WCL
+  }
+
+  code console {
+    source = <<'CONSOLE'
+$ wcl check slips.wcl
+wcl::eval::schema_violation
+
+  × '.card' has no attribute 'colour'; did you mean 'color'?
+   ╭─[slips.wcl:6:7]
+ 5 │     ".card" {
+ 6 │       colour = :red
+   ·       ───┬──
+   ·          ╰── schema violation
+ 7 │       padding = 5
+   ╰────
+
+wcl::eval::schema_violation
+
+  × 'padding' takes a unit on the number: one of px, rem, em, ex, ch, lh, rlh,
+  │ vw, vh, vmin, vmax, vi, vb, dvw, dvh, svw, svh, lvw, lvh, cqw, cqh, cqi,
+  │ cqb, pct, cm, mm, in, pt, pc, or a member of CssSizeWord, got 5
+   ╭─[slips.wcl:7:7]
+ 6 │       colour = :red
+ 7 │       padding = 5
+   ·       ─────┬─────
+   ·            ╰── schema violation
+ 8 │       display = :inlineblock
+   ╰────
+
+wcl::eval::schema_violation
+
+  × 'display' takes a member of CssDisplay (did you mean ':inline_block'?),
+  │ got :inlineblock
+   ╭─[slips.wcl:8:7]
+ 7 │       padding = 5
+ 8 │       display = :inlineblock
+   ·       ───────────┬──────────
+   ·                  ╰── schema violation
+ 9 │     }
+   ╰────
+
+slips.wcl: 3 schema violations
+CONSOLE
+  }
+
+  p "A string is the way out, and it has a cost: `display = \"inlineblock\"` is not checked. A property wdoc does not know goes in quotes, as `\"--gap\"` does. The build still refuses a string that holds a `;`, a brace or a `//` comment, because that text would leave its own declaration."
+
+  p "A `stylesheet` may carry `sites`, like the kinds below, and you may write as many as you want. It keeps its place among them, so [the order](#the-order-rules-are-emitted-in) is the order of your source."
 
   h2 "Classes"
 
@@ -201,6 +358,8 @@ style card_extras {
 }
 WCL
   }
+
+  p "A bundle may also carry `rules = css { … }`, the same as a `stylesheet`. The built-in `webpage` layout is written that way."
 
   p "Nothing above reaches a page until a template writes `css_style(:card_extras)`, which places the bundle's rules as a `<style>` element at that point in the output. Declare that same `class \"kicker\"` at the top level instead and it is in every page of the site whether anything uses it or not."
 

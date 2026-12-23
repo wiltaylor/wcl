@@ -58,6 +58,7 @@ site reference {
       chapter "Schemas"                                        { page = lang_schemas }
       chapter "Decorators"                                     { page = lang_decorators }
       chapter "Connections"                                    { page = lang_connections }
+      chapter "Markup"                                         { page = lang_markup }
       chapter "How a document evaluates"                       { page = lang_evaluation }
       chapter "Builtins"                                       { page = lang_builtins }
       chapter "The CLI"                                        { page = lang_cli }
@@ -114,6 +115,7 @@ import "./pages/language/lang_namespaces.wcl"
 import "./pages/language/lang_schemas.wcl"
 import "./pages/language/lang_decorators.wcl"
 import "./pages/language/lang_connections.wcl"
+import "./pages/language/lang_markup.wcl"
 import "./pages/language/lang_evaluation.wcl"
 import "./pages/language/lang_builtins.wcl"
 import "./pages/language/lang_cli.wcl"

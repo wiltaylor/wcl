@@ -4,8 +4,19 @@ A template wraps a page's content in a surrounding layout. It is a WCL **functio
 `TemplateCtx` to a list of HTML fundamentals, and the result becomes the page `<body>`. The
 renderer still emits the `<head>` and the stylesheet.
 
-There is no template language, no front matter and no second syntax. A template is a block that
-holds a function.
+There is no template language and no front matter. A template is a block that holds a function,
+and `html { … }` writes the elements the function returns:
+
+```wcl
+template blog {
+  slot content: content
+  render = fn(c: TemplateCtx) -> list<Html> html {
+    header { h1 c.title }
+    nav { for p in c.pages { a p.name { href = p.href } } }
+    main { ...slot(c, :content) }
+  }
+}
+```
 
 ## Selecting a template
 
@@ -245,11 +256,10 @@ Website and presentation parts have their own references:
 ```wcl
 template blog {
   slot content: content
-  render = fn(c: TemplateCtx) -> list<Html>
-    flatten([
-      wdoc_webpage_layout(c),
-      [ el("footer", ["site-footer"], [raw("© 2026 — built with wdoc")]) ],
-    ])
+  render = fn(c: TemplateCtx) -> list<Html> html {
+    ...wdoc_webpage_layout(c)
+    footer "© 2026 — built with wdoc" { class = "site-footer" }
+  }
 }
 
 site myblog { default_template = :blog  title = "My blog" }
@@ -262,20 +272,41 @@ region:
 template app_home {
   slot content: content
   slot hero: content?
-  render = fn(c: TemplateCtx) -> list<Html>
-    flatten([
-      wdoc_part_webpage_css(),                  // keep the stdlib styling
-      [ el("header", ["hero"], slot(c, :hero)) ],  // a hero instead of wdoc_part_header
-      wdoc_part_navbar(c),                      // reuse the stdlib nav
-      wdoc_part_content(c),                     // the standard content <main>
-    ])
+  render = fn(c: TemplateCtx) -> list<Html> html {
+    ...wdoc_part_webpage_css()                       // keep the stdlib styling
+    header { class = "hero"; ...slot(c, :hero) }     // a hero instead of wdoc_part_header
+    ...wdoc_part_navbar(c)                           // reuse the stdlib nav
+    ...wdoc_part_content(c)                          // the standard content <main>
+  }
 }
 ```
 
+## Writing HTML with `html { … }`
+
+Where no part fits, write the elements. [`lang_markup.md`](../language/lang_markup.md) has the
+syntax. What is particular to `html`:
+
+- **Text is escaped.** A label (`h1 c.title`) and a bare string (`"text"`) are plain text. For
+  inline patterns write `p inl("**bold**")`. For ready-made markup write `...[raw(svg)]`.
+- **Place any `list<Html>` with `...`**: `...slot(c, :content)`, `...wdoc_part_navbar(c)`,
+  `...css_style(:mine)`.
+- **Elements**: every current HTML element, plus the SVG elements `svg`, `g`, `path`, `circle`,
+  `ellipse`, `line`, `polyline`, `polygon`, `rect`, `text`, `tspan`, `defs`, `use`, `symbol`
+  and more. Any other tag goes in quotes: `"my-widget" { … }`, unchecked.
+- **Attributes**: each element's own, plus the global ones (`id`, `class`, `style`, `title`,
+  `role`, `hidden`, `onclick`, …). `data-*` and `aria-*` always pass. A quoted name is never
+  checked.
+- **Required attributes**: `img` needs `src` and `alt`, `link` needs `rel`, `track`
+  needs `src`.
+- `class` is a string or a list: `class = ["card", if on { "current" }]`.
+- Void elements (`br`, `img`, `input`, …) take no content and get no end tag.
+
+An attribute the build does not know, or a wrong keyword, stops the build with a suggestion.
+
 ## The `el` constructor family
 
-Where no part fits, build the markup yourself. The `el` family is a set of shorthands for the
-HTML element vocabulary. Each one is exactly its long form with the field names dropped:
+`html { … }` gives a list. To build **one** `Html`, or an element whose tag is computed, call a
+constructor. Each one is exactly its long form with the field names dropped:
 
 ```wcl
 el("div", ["book-toc-row"], kids)
@@ -333,6 +364,7 @@ an id and attrs, a `Paragraph` with an id, a `Head`, a `Table`, a `Highlighted` 
 - **Your `template` replaces the library's of the same name**, in any import order. Two of your
   own with one name fail the build (`declared more than once`), and so does a template with no
   `render`.
+- `h1 "<b>x</b>"` in `html { … }` prints the tags as text. Use `...[raw("<b>x</b>")]`.
 - A raw heredoc's closing delimiter must sit **alone on its line**. `HTML ) ],` on one line is
   an unterminated heredoc.
 - Keep `content*` for a layout you mean to be a collection template. It converts a page
@@ -349,4 +381,5 @@ an id and attrs, a `Paragraph` with an id, a `Head`, a `Table`, a `Highlighted` 
 - [`wdoc_presentations.md`](wdoc_presentations.md) — the one built-in collection template.
 - [`wdoc_sites.md`](wdoc_sites.md) — the `toc`, `menu` and `sidebar_footer` blocks a template
   reads.
-- [`wdoc_styling.md`](wdoc_styling.md) — the `style` blocks `css_style(:name)` renders.
+- [`../language/lang_markup.md`](../language/lang_markup.md) — the `html { … }` syntax.
+- [`wdoc_styling.md`](wdoc_styling.md) — `css { … }`, and the `style` blocks `css_style(:name)` renders.

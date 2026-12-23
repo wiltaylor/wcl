@@ -15,7 +15,7 @@ page wdoc_templates {
 
   p "A page holds content. A **template** holds everything around it: the sidebar, the navbar, the footer, the previous and next links. wdoc ships four, and none of them is special. A template is a WCL function from a context record to a list of HTML fundamentals, and a site selects yours exactly the way it selects `book`."
 
-  p "This chapter covers the four built-ins, the `template` block and the `TemplateCtx` a template receives. It then covers the `page_metadata(c)` builtin a template navigates with, the `wdoc_part_*` functions the built-ins compose, and the `el` family you write the rest of the markup with."
+  p "This chapter covers the four built-ins, the `template` block and the `TemplateCtx` a template receives. It then covers the `page_metadata(c)` builtin a template navigates with, the `wdoc_part_*` functions the built-ins compose, and the `html { … }` literal you write the rest of the markup with."
 
   p "Every file and every command below was run before it was written down. Type them and compare."
 
@@ -124,14 +124,14 @@ CONSOLE
 template narrow {
   slot content: content
 
-  render = fn(c: TemplateCtx) -> list<Html> [
-    el("main", ["narrow"], slot(c, :content)),
-  ]
+  render = fn(c: TemplateCtx) -> list<Html> html {
+    main { class = "narrow"; ...slot(c, :content) }
+  }
 }
 WCL
   }
 
-  p "`render` is an ordinary function value. See [Functions](lang_functions). It takes the context described [below](#templatectx) and returns `list<Html>`, the HTML fundamental vocabulary. Those fundamentals become the page `<body>`. The `<head>` and the stylesheet are the renderer's, not the template's. A top-level `Head` fundamental is the exception, and it hoists its children into `<head>` instead. [Websites](wdoc_websites) covers that."
+  p "`render` is an ordinary function value. See [Functions](lang_functions). It takes the context described [below](#templatectx) and returns `list<Html>`, the HTML fundamental vocabulary. `html { … }` writes such a list as elements, and [Writing html](#writing-html) covers it in full. Those fundamentals become the page `<body>`. The `<head>` and the stylesheet are the renderer's, not the template's. A top-level `Head` fundamental is the exception, and it hoists its children into `<head>` instead. [Websites](wdoc_websites) covers that."
 
   h3 "The content slot"
 
@@ -144,9 +144,9 @@ WCL
   code wcl {
     source = <<'WCL'
 template bad {
-  render = fn(c: TemplateCtx) -> list<Html> [
-    el("main", ["narrow"], slot(c, :content)),
-  ]
+  render = fn(c: TemplateCtx) -> list<Html> html {
+    main { class = "narrow"; ...slot(c, :content) }
+  }
 }
 WCL
   }
@@ -286,27 +286,29 @@ CONSOLE
     source = <<'WCL'
 import <wdoc.wcl>
 
-let outline_row = fn(h: OnPageHeading) -> Html
-  ela("a", [format("lvl-{}", h.level)], [["href", format("#{}", h.id)]],
-    [txt(format("{} {}", h.number, h.title))])
-
-let neighbour = fn(e: TocEntry?, arrow: utf8) -> list<Html>
-  if e == none { [] }
-  else { [ ela("a", ["nb"], [["href", e.href]], [txt(format("{} {}", arrow, e.title))]) ] }
+let neighbour = fn(e: TocEntry?, arrow: utf8) -> list<Html> html {
+  if e != none {
+    a $"${arrow} ${e.title}" { class = "nb"; href = e.href }
+  }
+}
 
 template outlined {
   slot content: content
 
-  render = fn(c: TemplateCtx) -> list<Html> {
-    let m = page_metadata(c);
-    flatten([
-      [ el("nav", ["outline"], map(m.headings, outline_row)) ],
-      [ el("main", [], slot(c, :content)) ],
-      [ el("nav", ["pager"], flatten([
-          neighbour(m.previous, "←"),
-          neighbour(m.next, "→"),
-        ])) ],
-    ])
+  render = fn(c: TemplateCtx) -> list<Html> html {
+    let m = page_metadata(c)
+    nav {
+      class = "outline"
+      for h in m.headings {
+        a $"${h.number} ${h.title}" { class = $"lvl-${h.level}"; href = $"#${h.id}" }
+      }
+    }
+    main { ...slot(c, :content) }
+    nav {
+      class = "pager"
+      ...neighbour(m.previous, "←")
+      ...neighbour(m.next, "→")
+    }
   }
 }
 
@@ -407,7 +409,7 @@ HTML
 
   callout "Bind the record instead of chaining off the call" {
     kind = :warning
-    body  = "Member access needs a reference on its left, not a call. `wcl check` passes `len(page_metadata(c).reading_order)`, and the build then fails with `expected a reference, got call`. Bind the record first: `let m = page_metadata(c);` inside a `{ … }` block expression, as `outlined` does above. Then read `m.reading_order`. The rule governs every expression, not just this builtin. See [Expressions and operators](lang_expressions)."
+    body  = "Member access needs a reference on its left, not a call. `wcl check` passes `len(page_metadata(c).reading_order)`, and the build then fails with `expected a reference, got call`. Bind the record first: `let m = page_metadata(c)` in the `html { … }`, as `outlined` does above, or in a `{ … }` block expression, where the line ends with a `;`. Then read `m.reading_order`. The rule governs every expression, not just this builtin. See [Expressions and operators](lang_expressions)."
   }
 
   h2 "Template parts"
@@ -476,7 +478,7 @@ WCL
       | "You want"                                  | "Do this"                                             | "Costs you" |
       | "The built-in exactly, plus something"      | "Call the `wdoc_*_layout`, `flatten` your own on the end" | "Nothing" |
       | "The built-in minus a region, or reordered" | "Copy the layout's body, drop or move a part"         | "You now own the composition, not the parts" |
-      | "Your own chrome entirely"                  | "Compose the shared parts you still want, write the rest with `el`" | "You own the layout" |
+      | "Your own chrome entirely"                  | "Compose the shared parts you still want, write the rest with `html { … }`" | "You own the layout" |
   }
 
   p "The middle one is the common case, and it is a three-line function. Here is the `book` layout with the right-hand rail dropped:"
@@ -538,9 +540,89 @@ HTML
 
   p "Only the `book` template reads `c.footer`. Declaring `sidebar_footer` on a `webpage` or `website` site is not an error. It renders nothing, unless your own template places `wdoc_part_sidebar_footer(c)`."
 
+  h2 "Writing html"
+
+  p "Below the parts is the markup itself. `html { … }` is a [markup literal](lang_markup) in the vocabulary wdoc declares. Each HTML element is a name you can write, and its value is the `list<Html>` a template or a part returns:"
+
+  code wcl {
+    source = <<'WCL'
+let card = fn(post: Post, current: bool) -> list<Html> html {
+  article {
+    class = ["card", if current { "current" }]
+    h2 { a post.title { href = post.href } }
+    p inl(post.summary)
+    if len(post.tags) > 0 {
+      ul { for tag in post.tags { li tag { class = "tag" } } }
+    }
+  }
+}
+WCL
+  }
+
+  p "[Markup](lang_markup) covers the syntax: attributes, labels, `for`, `if`, `let` and the `...` that places a list. Four facts belong to HTML:"
+
+  list {
+    li "**A string or a label is text, and it is escaped.** `h1 c.title` prints a `<` in the title as a `<`. For the inline patterns, use `inl`: `p inl(\"**Bold** text\")`. For markup you already hold as a string, use `...[raw(svg)]`."
+    li "**`...` places anything that is a `list<Html>`.** That is a slot (`...slot(c, :content)`), a part (`...wdoc_part_navbar(c)`), or a function of your own (`...card(p, false)`)."
+    li "**The build knows the elements and the attributes.** `clas = \"x\"` and `im { … }` stop the build with a suggestion, an `img` without an `alt` is an error, and `type = :serach` on an `input` gets the answer `did you mean ':search'?`."
+    li "**Three doors stay open.** An attribute that starts with `data-` or `aria-` is always accepted. A quoted attribute, `\"hx-get\" = \"/more\"`, is not checked. A quoted element, `\"my-widget\" { … }`, is a custom element."
+  }
+
+  p "Here is what a slip looks like:"
+
+  code wcl {
+    filename = "tpl.wcl"
+    source = <<'WCL'
+import <wdoc.wcl>
+
+template narrow {
+  slot content: content
+  render = fn(c: TemplateCtx) -> list<Html> html {
+    main { clas = "narrow"; ...slot(c, :content) }
+    im { src = "x.png" }
+  }
+}
+
+site { default_template = :narrow }
+
+page index { p "x" }
+WCL
+  }
+
+  code console {
+    source = <<'CONSOLE'
+$ wcl wdoc build tpl.wcl --out _site
+wcl::eval::schema_violation
+
+  × 'main' has no attribute 'clas'; did you mean 'class'?
+   ╭─[tpl.wcl:6:12]
+ 5 │   render = fn(c: TemplateCtx) -> list<Html> html {
+ 6 │     main { clas = "narrow"; ...slot(c, :content) }
+   ·            ──┬─
+   ·              ╰── schema violation
+ 7 │     im { src = "x.png" }
+   ╰────
+
+wcl::eval::schema_violation
+
+  × 'im' is not a known element; did you mean 'em'?
+   ╭─[tpl.wcl:7:5]
+ 6 │     main { clas = "narrow"; ...slot(c, :content) }
+ 7 │     im { src = "x.png" }
+   ·     ─┬
+   ·      ╰── schema violation
+ 8 │   }
+   ╰────
+
+2 schema violations
+CONSOLE
+  }
+
+  p "The renderer checks the finished element too. The value of a URL attribute (`href`, `src`, `action` and the rest) must pass the same scheme check as a link, whichever way you wrote the element."
+
   h2 "The el constructor family"
 
-  p "Below the parts is the markup itself. A template builds `Html` values, and the long form is a record literal:"
+  p "`html { … }` builds `Html` values, and you can also build one directly. That is the right tool where a function computes the tag, or where you want one `Html` and not a list. The long form is a record literal:"
 
   code wcl {
     source = <<'WCL'
@@ -630,7 +712,7 @@ TEXT
 
   h2 "A worked layout"
 
-  p "Everything above in one file: the `book` layout with the rail dropped and a footer added. The composition is a copy of the stdlib one, three parts kept and one gone, and the footer is built with the `el` family."
+  p "Everything above in one file: the `book` layout with the rail dropped and a footer added. The composition is a copy of the stdlib one, three parts kept and one gone, and the footer is written with `html { … }`."
 
   code wcl {
     filename = "handbook.wcl"
@@ -641,19 +723,19 @@ import <wdoc.wcl>
 template handbook {
   slot content: content
 
-  render = fn(c: TemplateCtx) -> list<Html> {
-    let m = page_metadata(c);
-    flatten([
-      wdoc_part_book_css(),
-      wdoc_part_sidebar_with_metadata(c, m),
-      wdoc_part_book_content_with_metadata(c, m),
-      [ el("footer", ["handbook-footer"], [
-          para([], [format("{} — {} chapters", c.title, len(m.reading_order))]),
-          ela("a", ["edit"],
-            [["href", format("https://example.com/edit/{}.wcl", c.page_name)]],
-            [inl("Edit **this page**")]),
-        ]) ],
-    ])
+  render = fn(c: TemplateCtx) -> list<Html> html {
+    let m = page_metadata(c)
+    ...wdoc_part_book_css()
+    ...wdoc_part_sidebar_with_metadata(c, m)
+    ...wdoc_part_book_content_with_metadata(c, m)
+    footer {
+      class = "handbook-footer"
+      p $"${c.title} — ${len(m.reading_order)} chapters"
+      a inl("Edit **this page**") {
+        class = "edit"
+        href = $"https://example.com/edit/${c.page_name}.wcl"
+      }
+    }
   }
 }
 
@@ -718,7 +800,7 @@ CONSOLE
   code html {
     source = <<'HTML'
 <footer class="handbook-footer">
-  <p><span>Team handbook — 3 chapters</span></p>
+  <p>Team handbook — 3 chapters</p>
   <a class="edit" href="https://example.com/edit/review.wcl">Edit <span class="bold">this page</span></a>
 </footer>
 HTML

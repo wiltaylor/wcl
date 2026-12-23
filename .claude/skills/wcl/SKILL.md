@@ -53,6 +53,7 @@ document through `wcl check`, `wcl get` and `wcl wdoc build`.
 - [`lang_schemas.md`](references/language/lang_schemas.md) — the schema decorators that declare a document shape, and how document schemas compose per namespace.
 - [`lang_decorators.md`](references/language/lang_decorators.md) — what a decorator is, the authored and host-declared vocabularies, `@declares_kind`, reading decorators back.
 - [`lang_connections.md`](references/language/lang_connections.md) — `connection` declarations, connection statements, `@connections`, reference integrity.
+- [`lang_markup.md`](references/language/lang_markup.md) — markup literals (`html { … }`, `css { … }`): items, attribute values, checking, and `@markup` / `@element` for a vocabulary of your own.
 - [`lang_evaluation.md`](references/language/lang_evaluation.md) — the evaluate-and-edit split, lazy fields, cycle detection, the 200-level depth limit, JSON serialization, the error model.
 - [`lang_builtins.md`](references/language/lang_builtins.md) — every builtin by category, with its signature, parameters, return value and an example.
 - [`lang_cli.md`](references/language/lang_cli.md) — every `wcl` subcommand, its flags and its exit codes.
@@ -62,10 +63,10 @@ document through `wcl check`, `wcl get` and `wcl wdoc build`.
 Documents and presentation:
 
 - [`wdoc_sites.md`](references/wdoc/wdoc_sites.md) — the entry document, the `site` block, `page` blocks, `toc` and `menu`, the output tree.
-- [`wdoc_templates.md`](references/wdoc/wdoc_templates.md) — the three template kinds, the template context, the template parts, the `el` constructor family.
+- [`wdoc_templates.md`](references/wdoc/wdoc_templates.md) — the three template kinds, the template context, the template parts, writing HTML with `html { … }`, the `el` constructor family.
 - [`wdoc_websites.md`](references/wdoc/wdoc_websites.md) — the website template, named slots and the slot contract, head assets, the assets folder.
 - [`wdoc_presentations.md`](references/wdoc/wdoc_presentations.md) — `deck`, `section`, `slide`, `fragment` and `notes`, and how a deck builds on each target.
-- [`wdoc_styling.md`](references/wdoc/wdoc_styling.md) — `theme`, `palette` and `metrics`, theme inheritance with `extends`, the built-in themes, typography, the style rule vocabulary, scoped palettes.
+- [`wdoc_styling.md`](references/wdoc/wdoc_styling.md) — `theme`, `palette` and `metrics`, theme inheritance with `extends`, the built-in themes, typography, the `stylesheet` block and its typed `css { … }`, the older rule blocks, scoped palettes.
 - [`wdoc_visibility.md`](references/wdoc/wdoc_visibility.md) — `@only` and `@except`, the sites, templates and backends axes, and waiving a native block on an uncovered target.
 - [`wdoc_outputs.md`](references/wdoc/wdoc_outputs.md) — the build, serve, PDF and Markdown targets, and what each backend can and cannot render.
 
@@ -104,6 +105,7 @@ Extending:
 - A question about what a page renders as → `WDOC`.
 - "Which builtin does X?" → `lang_builtins.md`.
 - "Which flag does X?" → `lang_cli.md`.
+- Writing a template or a stylesheet → `lang_markup.md` for the syntax, then `wdoc_templates.md` or `wdoc_styling.md`.
 - A block that draws → the diagram group, not `wdoc_formatting.md`.
 - Declaring a **new** block kind of your own → `wdoc_extending.md`, then `lang_schemas.md`.
 

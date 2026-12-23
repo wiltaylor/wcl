@@ -189,7 +189,7 @@ WCL
     li "**`@default(expr)` supplies an omitted value**, exactly as it does on an ordinary schema field."
   }
 
-  p "A decorator may appear at most once on one node. `@inline(0) @inline(1) a: utf8` is refused, not merged. Declare it `@decorator(\"tag\", repeatable = true)` when repetition is the point. Exactly one built-in takes that opt-in: `@unit`, so one numeric alias can carry `KiB`, `MiB` and `GiB` at once."
+  p "A decorator may appear at most once on one node. `@inline(0) @inline(1) a: utf8` is refused, not merged. Declare it `@decorator(\"tag\", repeatable = true)` when repetition is the point. Two built-ins take that opt-in. `@unit` does, so one numeric alias can carry `KiB`, `MiB` and `GiB` at once. `@element` does, so one type can describe elements with content and elements without."
 
   h3 "Six ways to get it wrong"
 
@@ -289,7 +289,7 @@ WCL
       | "Yours"        | "A `@decorator(\"…\")` type in your document" | "You, by reflection" | "`@stability` above" |
   }
 
-  p "The built-in vocabulary is twenty-two decorators. Every one is listed below with the chapter that covers it, because most of them are somebody else's chapter. This one owns only the rows marked _here_."
+  p "The built-in vocabulary is twenty-four decorators. Every one is listed below with the chapter that covers it, because most of them are somebody else's chapter. This one owns only the rows marked _here_."
 
   table {
     rows:
@@ -305,6 +305,8 @@ WCL
       | "`@min(v)` / `@max(v)`"        | "Numeric bounds on this field's value"                          | "[Types](lang_types)" |
       | "`@non_empty`"                 | "This string or list may not be empty"                          | "[Types](lang_types)" |
       | "`@unit(name, factor)`"        | "A unit suffix on a numeric alias (repeatable)"                 | "[Values and primitives](lang_values)" |
+      | "`@markup(\"name\")`"          | "This union is a markup vocabulary"                             | "[Markup](lang_markup)" |
+      | "`@element(\"v\", [\"name\"])`" | "This type's fields are the attributes of those elements (repeatable)" | "[Markup](lang_markup)" |
       | "`@connections(S)`"            | "This field gathers `->` statements as `S` records"             | "[Connections](lang_connections), [here](#connections)" |
       | "`@schemaless`"                | "Do not validate this node"                                     | "[Schemas](lang_schemas)" |
       | "`@dynamic`"                   | "This connection's endpoints need not name literal blocks"      | "[Connections](lang_connections)" |
@@ -319,7 +321,7 @@ WCL
 
   callout "The comparison that matters: describe or change" {
     kind = :info
-    body  = "Split the twenty-two by what the language does with one. Most of them **describe a shape**: `@block`, `@child`, `@children`, `@inline`, `@default`, `@table`, `@document`, `@ref`, `@min`, `@max`, `@non_empty`, `@unit`. The language reads every one, and what it reads is a fact about the declaration it sits on. Five of them **change how the language handles the node**: `@schemaless` turns validation off, `@by_ref` changes what reification produces, `@contextual` changes where a block may sit and where its children come from, `@block_slot` changes what a `slot` derives to, and `@declares_kind` makes an instance declare kinds. Writing one of those is not annotating a declaration. It is changing how every instance of it is placed, checked or reified. And exactly one built-in is **read by nobody**: `@doc`. The language declares it and never looks at it, so documentation metadata has one agreed spelling. A library vocabulary takes that shape too. wdoc declares `@only`, `@except` and `@wdoc.file`, and wdoc, not the language, reads them."
+    body  = "Split the twenty-four by what the language does with one. Most of them **describe a shape**: `@block`, `@child`, `@children`, `@inline`, `@default`, `@table`, `@document`, `@ref`, `@min`, `@max`, `@non_empty`, `@unit`, `@markup`, `@element`. The language reads every one, and what it reads is a fact about the declaration it sits on. Five of them **change how the language handles the node**: `@schemaless` turns validation off, `@by_ref` changes what reification produces, `@contextual` changes where a block may sit and where its children come from, `@block_slot` changes what a `slot` derives to, and `@declares_kind` makes an instance declare kinds. Writing one of those is not annotating a declaration. It is changing how every instance of it is placed, checked or reified. And exactly one built-in is **read by nobody**: `@doc`. The language declares it and never looks at it, so documentation metadata has one agreed spelling. A library vocabulary takes that shape too. wdoc declares `@only`, `@except` and `@wdoc.file`, and wdoc, not the language, reads them."
   }
 
   p "Four of the five changers get a section below. `@schemaless` is the fifth, and it belongs to [Schemas](lang_schemas) beside the checks it switches off. `@doc` and `@connections` get one each as well. The first is the decorator you will write most. The second is the one whose field is populated by statements rather than by a value."

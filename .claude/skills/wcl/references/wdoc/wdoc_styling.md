@@ -221,7 +221,51 @@ Custom properties inherit, and a closer ancestor wins. Wrapping content in an el
 carries one of those classes paints it in that palette whatever the reader's global choice is.
 This is how the `demo` block shows the same content under both palettes side by side.
 
+## Stylesheets with `css { … }`
+
+A `stylesheet` block holds typed CSS. [`lang_markup.md`](../language/lang_markup.md) has the
+syntax. A quoted name is a selector, and an attribute is a declaration:
+
+```wcl
+stylesheet {
+  rules = css {
+    ".card, .tile" {
+      padding = [1rem, 1.5rem]
+      border = [1px, :solid, theme_var(:border)]
+      "&:hover" { opacity = 0.9 }              // .card:hover, .tile:hover
+      "a" { color = :inherit }                 // .card a, .tile a
+      media "(max-width: 40rem)" { padding = 0 }
+    }
+    keyframes "pulse" { "from" { opacity = 0 }; "to" { opacity = 1 } }
+    font_face { font-family = "\"Inter\""; src = "url('inter.woff2')" }
+  }
+}
+```
+
+| CSS | Write |
+| --- | --- |
+| `1rem`, `150ms`, `45deg`, `2fr` | the same; every non-zero length, time and angle needs its unit |
+| `50%` | `50pct` |
+| `inline-block` | `:inline_block` |
+| `0 auto` | `[0, :auto]` |
+| `a 1s, b 2s` | `[[:a, 1s], [:b, 2s]]` |
+| `calc(…)`, `#fff`, `rgba(…)`, any function | a string, taken as written and not checked |
+| `"Inter"` with quotes in the CSS | `"\"Inter\""` |
+| `var(--wdoc-bg-alt)` | `theme_var(:bg_alt)`; with a fallback `theme_var_or(:bg_alt, "#fff")` |
+| `--gap: 1rem` | `"--gap" = 1rem` — a quoted property is not checked |
+
+- At-rules: `media`, `supports`, `container`, `layer` (label = the condition; around rules or
+  inside one), `keyframes "name"`, `font_face`, `page`.
+- A property may repeat in one rule, for a fallback. The order is kept.
+- `sites = [:docs]` scopes the block, as for the kinds below.
+- `style name { rules = css { … } }` is a bundle placed with `css_style(:name)`.
+- Errors that stop the build: an unknown property or keyword, a number without its unit, a
+  group with declarations and no selector around it, a string that holds `;`, a brace or `//`.
+
 ## Classes and structured rules
+
+These older blocks hold one rule each, with its declarations in a string. Prefer `stylesheet`
+for new CSS. `class` is still the one with `dark` / `light` and the SVG paint fields.
 
 A `class <name> { … }` block declares one CSS class. Apply it by listing the name in a block's
 `class` field:
@@ -414,6 +458,7 @@ carrying the class into an element.
 
 ## See also
 
+- [`../language/lang_markup.md`](../language/lang_markup.md) — the `css { … }` syntax.
 - [`wdoc_sites.md`](wdoc_sites.md) — the `theme`, `accent`, `theme_toggle` and `assets` fields
   on `site`.
 - [`wdoc_templates.md`](wdoc_templates.md) — `css_style(:name)` and the built-in layouts.
