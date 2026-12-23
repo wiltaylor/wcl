@@ -20,7 +20,7 @@ mod literals;
 mod pattern;
 mod types;
 
-use crate::ast::{Expr, Item, Source, SymbolEntry, Trivia, TypeField, UnionVariant};
+use crate::ast::{Comment, Expr, Item, Source, SymbolEntry, Trivia, TypeField, UnionVariant};
 use crate::value::EscapeString;
 
 /// Knobs that customize [`to_source_with`]. [`Default`] matches the
@@ -209,8 +209,8 @@ impl Printer {
     }
 
     /// Emit one trivia run as it should appear above an Item. Each
-    /// `LineComment` becomes one `# body\n` line at the current
-    /// indent. Each `BlankLine` is exactly one blank `\n`.
+    /// `LineComment` becomes one line at the current indent, under the
+    /// marker its author wrote. Each `BlankLine` is exactly one blank `\n`.
     fn print_leading_trivia(&mut self, trivia: &[Trivia]) {
         let mut consecutive_blanks: usize = 0;
         for t in trivia {
@@ -229,11 +229,10 @@ impl Printer {
                         self.newline();
                     }
                 }
-                Trivia::LineComment(body) => {
+                Trivia::LineComment(comment) => {
                     consecutive_blanks = 0;
                     self.write_indent();
-                    self.buf.push_str("# ");
-                    self.buf.push_str(body);
+                    self.push(&comment.to_string());
                     self.newline();
                 }
             }
@@ -241,12 +240,12 @@ impl Printer {
     }
 
     /// Emit a same-line trailing comment after a node's content, before
-    /// its terminating newline: two spaces, `# `, then the body. No-op
+    /// its terminating newline: two spaces, then the comment. No-op
     /// when there is no trailing comment.
-    fn print_trailing_comment(&mut self, comment: &Option<String>) {
-        if let Some(body) = comment {
-            self.push("  # ");
-            self.push(body);
+    fn print_trailing_comment(&mut self, comment: &Option<Comment>) {
+        if let Some(comment) = comment {
+            self.push("  ");
+            self.push(&comment.to_string());
         }
     }
 

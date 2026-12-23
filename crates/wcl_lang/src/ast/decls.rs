@@ -5,7 +5,7 @@
 //! say where those names come from. None of them are document data
 //! themselves — that is [`items`](super::items).
 
-use super::{Decorator, Expr, Span, Trivia, TypeRef};
+use super::{Comment, Decorator, Expr, Span, Trivia, TypeRef};
 
 /// A `namespace a.b.c` declaration, scoping the names that follow it.
 #[derive(Debug, Clone, PartialEq)]
@@ -17,7 +17,7 @@ pub struct NamespaceDecl {
     /// Comments/blank lines printed above this declaration.
     pub leading_trivia: Vec<Trivia>,
     /// A same-line comment printed after this declaration.
-    pub trailing_comment: Option<String>,
+    pub trailing_comment: Option<Comment>,
 }
 
 /// A `use a.b.c` declaration, bringing names into the current scope.
@@ -32,7 +32,7 @@ pub struct UseDecl {
     /// Comments/blank lines printed above this declaration.
     pub leading_trivia: Vec<Trivia>,
     /// A same-line comment printed after this declaration.
-    pub trailing_comment: Option<String>,
+    pub trailing_comment: Option<Comment>,
 }
 
 /// What a [`UseDecl`] brings into scope.
@@ -81,7 +81,7 @@ pub struct TypeDecl {
     /// Comments/blank lines printed above this declaration.
     pub leading_trivia: Vec<Trivia>,
     /// A same-line comment printed after the closing `}`.
-    pub trailing_comment: Option<String>,
+    pub trailing_comment: Option<Comment>,
     /// Comments/blank lines after the last field, before `}`.
     pub trailing_trivia: Vec<Trivia>,
 }
@@ -104,7 +104,7 @@ pub struct InterfaceDecl {
     /// Comments/blank lines printed above this declaration.
     pub leading_trivia: Vec<Trivia>,
     /// A same-line comment printed after the closing `}`.
-    pub trailing_comment: Option<String>,
+    pub trailing_comment: Option<Comment>,
     /// Comments/blank lines after the last field, before `}`.
     pub trailing_trivia: Vec<Trivia>,
 }
@@ -127,7 +127,7 @@ pub struct TypeField {
     /// Comments/blank lines printed above this field.
     pub leading_trivia: Vec<Trivia>,
     /// A same-line comment printed after this field.
-    pub trailing_comment: Option<String>,
+    pub trailing_comment: Option<Comment>,
     /// Inline default expression, set when the field is declared as
     /// `name = expr` (no explicit type). The type in `ty` is then
     /// inferred from the expression. `None` for the classical
@@ -154,7 +154,7 @@ pub struct UnionDecl {
     /// Comments/blank lines printed above this declaration.
     pub leading_trivia: Vec<Trivia>,
     /// A same-line comment printed after the closing `}`.
-    pub trailing_comment: Option<String>,
+    pub trailing_comment: Option<Comment>,
     /// Comments/blank lines after the last variant, before `}`.
     pub trailing_trivia: Vec<Trivia>,
 }
@@ -173,7 +173,7 @@ pub struct UnionVariant {
     /// Comments/blank lines printed above this variant.
     pub leading_trivia: Vec<Trivia>,
     /// A same-line comment printed after this variant.
-    pub trailing_comment: Option<String>,
+    pub trailing_comment: Option<Comment>,
 }
 
 /// The payload shape a union variant *declares*. Mirrors [`VariantArgs`](super::VariantArgs),
@@ -222,7 +222,7 @@ pub struct SymbolSetDecl {
     /// Comments/blank lines printed above this declaration.
     pub leading_trivia: Vec<Trivia>,
     /// A same-line comment printed after the closing `}`.
-    pub trailing_comment: Option<String>,
+    pub trailing_comment: Option<Comment>,
     /// Comments/blank lines after the last symbol, before `}`.
     pub trailing_trivia: Vec<Trivia>,
 }
@@ -239,7 +239,7 @@ pub struct SymbolEntry {
     /// Comments/blank lines printed above this symbol.
     pub leading_trivia: Vec<Trivia>,
     /// A same-line comment printed after this symbol.
-    pub trailing_comment: Option<String>,
+    pub trailing_comment: Option<Comment>,
 }
 
 /// An `import` declaration, pulling another document's items into this
@@ -259,7 +259,7 @@ pub struct ImportDecl {
     /// Comments/blank lines printed above this import.
     pub leading_trivia: Vec<Trivia>,
     /// A same-line comment printed after this import.
-    pub trailing_comment: Option<String>,
+    pub trailing_comment: Option<Comment>,
 }
 
 /// A `connection Name: Source -> Destination` declaration, defining what
@@ -287,5 +287,5 @@ pub struct ConnectionDecl {
     /// Comments/blank lines printed above this declaration.
     pub leading_trivia: Vec<Trivia>,
     /// A same-line comment printed after this declaration.
-    pub trailing_comment: Option<String>,
+    pub trailing_comment: Option<Comment>,
 }

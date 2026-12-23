@@ -293,3 +293,38 @@ fn op_and_kind_names() {
     assert_eq!(FieldKind::Removed.as_str(), "removed");
     assert_eq!(FieldKind::Changed.as_str(), "changed");
 }
+
+#[test]
+fn a_field_only_one_side_evaluates_is_a_warning_not_a_change() {
+    let good = "@schemaless x = 1\n@schemaless y = 2\n";
+    let bad = "@schemaless x = 1\n@schemaless y = 1 / 0\n";
+    for (old, new, side) in [(bad, good, Side::Old), (good, bad, Side::New)] {
+        let d = diff(old, new);
+        assert!(d.is_empty(), "{:?}", d.changes);
+        assert_eq!(d.warnings.len(), 1);
+        assert_eq!(d.warnings[0].side, side);
+        assert_eq!(d.warnings[0].skipped, Skipped::Field("y".into()));
+    }
+}
+
+#[test]
+fn a_skipped_field_does_not_hide_a_real_change() {
+    let d = diff(
+        "@schemaless x = 1\n@schemaless y = 1 / 0\n",
+        "@schemaless x = 5\n@schemaless y = 2\n",
+    );
+    assert_eq!(d.changes.len(), 1);
+    assert_eq!(d.changes[0].entity, DOCUMENT_ENTITY);
+    assert_eq!(d.changes[0].fields.len(), 1);
+    assert_eq!(d.changes[0].fields[0].path, "x");
+}
+
+#[test]
+fn an_entity_only_one_side_evaluates_is_not_added() {
+    let d = diff(
+        "@schemaless s a { v = 1 / 0 }\n",
+        "@schemaless s a { v = 1 }\n",
+    );
+    assert!(d.is_empty(), "{:?}", d.changes);
+    assert_eq!(d.warnings.len(), 1);
+}

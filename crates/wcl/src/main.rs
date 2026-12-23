@@ -339,6 +339,7 @@ enum Command {
     /// on request.
     Wdoc {
         #[command(subcommand)]
+        /// The wdoc subcommand to run.
         cmd: WdocCommand,
     },
     /// Compare two WCL documents and print the changed entities / fields.
@@ -363,8 +364,9 @@ enum Command {
         new: String,
         /// Exit 5 when the documents differ and 0 when they do not, like
         /// `git diff --exit-code` but with a code no failure uses (git's 1
-        /// is `wcl`'s parse failure). Without the flag a successful diff
-        /// exits 0 either way.
+        /// is `wcl`'s parse failure). Exits 3 when no difference was found
+        /// but a value failed to evaluate, so the comparison is incomplete.
+        /// Without the flag a successful diff exits 0 either way.
         #[arg(long = "exit-code")]
         exit_code: bool,
     },
@@ -800,9 +802,9 @@ fn run_wdoc(cmd: WdocCommand) -> u8 {
 }
 
 /// Plain-stdin REPL with multiline continuation. Reads one line at a
-/// time and keeps buffering until the running input has balanced
-/// `{` / `(` / `[` brackets and is not inside an unterminated string,
-/// then evaluates the assembled expression. Parse errors and eval
+/// time and keeps buffering while the parser finds the input unfinished
+/// (an open bracket, string or heredoc, a missing operand), then
+/// evaluates the assembled expression. Parse errors and eval
 /// errors are tagged distinctly. EOF (Ctrl-D) or `:quit` / `:q`
 /// exits cleanly. No history, no readline — piping input from a
 /// script works as well as interactive use; piped sessions exit
@@ -815,7 +817,13 @@ fn run_repl(file: Option<&Path>) -> u8 {
             Ok(d) => d,
             Err(e) => return report_parse_error(e),
         },
-        None => match Document::open("", "<repl>") {
+        None => match Document::open_at_with_loader(
+            "",
+            "<repl>",
+            std::env::current_dir().ok(),
+            &cli_environment(),
+            cli_loader(),
+        ) {
             Ok(d) => d,
             Err(e) => {
                 errln!("{:?}", miette::Report::new(e));
@@ -829,7 +837,8 @@ fn run_repl(file: Option<&Path>) -> u8 {
     let interactive = atty_stdin();
     let mut had_parse_err = false;
     let mut had_eval_err = false;
-    loop {
+    let mut at_eof = false;
+    while !at_eof {
         let continuation = !buf.is_empty();
         if interactive {
             out!("{}", if continuation { "... " } else { "wcl> " });
@@ -837,7 +846,9 @@ fn run_repl(file: Option<&Path>) -> u8 {
         }
         line.clear();
         match stdin.lock().read_line(&mut line) {
-            Ok(0) => break, // EOF
+            // EOF. Input still waiting for more is reported, not dropped.
+            Ok(0) if continuation => at_eof = true,
+            Ok(0) => break,
             Ok(_) => {}
             Err(e) => {
                 errln!("read error: {e}");
@@ -854,11 +865,19 @@ fn run_repl(file: Option<&Path>) -> u8 {
             }
         }
         buf.push_str(&line);
-        if !repl_input_complete(&buf) {
+        if repl_input_blank(&buf) {
+            buf.clear();
             continue;
         }
-        let to_eval = std::mem::take(&mut buf);
-        match parse_expr(to_eval.trim(), "<repl>") {
+        let parsed = parse_expr(buf.trim(), "<repl>");
+        if !at_eof
+            && let Err(e) = &parsed
+            && repl_input_incomplete(buf.trim(), e)
+        {
+            continue;
+        }
+        buf.clear();
+        match parsed {
             Ok(expr) => match doc.eval_expr(&expr) {
                 Ok(value) => outln!("{value}"),
                 Err(e) => {
@@ -886,48 +905,22 @@ fn run_repl(file: Option<&Path>) -> u8 {
     }
 }
 
-/// `true` when `src` has balanced brackets and isn't sitting inside
-/// an unterminated string literal. Used by the REPL to decide whether
-/// to keep reading more lines. Counts characters outside strings to
-/// avoid being confused by braces inside string literals.
-fn repl_input_complete(src: &str) -> bool {
-    let mut depth_curly = 0i32;
-    let mut depth_paren = 0i32;
-    let mut depth_brack = 0i32;
-    let mut in_string = false;
-    let mut chars = src.chars().peekable();
-    while let Some(c) = chars.next() {
-        if in_string {
-            match c {
-                '\\' => {
-                    chars.next();
-                } // skip the escaped char
-                '"' => in_string = false,
-                _ => {}
-            }
-            continue;
-        }
-        match c {
-            '"' => in_string = true,
-            '{' => depth_curly += 1,
-            '}' => depth_curly -= 1,
-            '(' => depth_paren += 1,
-            ')' => depth_paren -= 1,
-            '[' => depth_brack += 1,
-            ']' => depth_brack -= 1,
-            '/' if chars.peek() == Some(&'/') => {
-                // `//` line comment — skip to end-of-line so a brace
-                // inside a comment doesn't keep the REPL reading.
-                for c in chars.by_ref() {
-                    if c == '\n' {
-                        break;
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-    !in_string && depth_curly <= 0 && depth_paren <= 0 && depth_brack <= 0
+/// `true` when `src` holds only blank lines and line comments, so there
+/// is nothing to evaluate.
+fn repl_input_blank(src: &str) -> bool {
+    src.lines()
+        .map(str::trim)
+        .all(|line| line.is_empty() || line.starts_with('#') || line.starts_with("//"))
+}
+
+/// Whether a failed REPL parse of `src` failed only because the input
+/// stops too early, so another line could complete it: the parser reached
+/// the end, or a string, heredoc or `${…}` slot is still open. Asking the
+/// parser keeps comments, strings and heredocs read by the one lexer.
+fn repl_input_incomplete(src: &str, err: &ParseError) -> bool {
+    err.syntax_errors().next().is_some_and(|e| {
+        e.span.offset() >= src.trim_end().len() || e.message.starts_with("unterminated")
+    })
 }
 
 /// Lightweight TTY check that avoids pulling in the `atty` crate.
@@ -942,6 +935,7 @@ fn is_stdin(file: &Path) -> bool {
     file == Path::new("-")
 }
 
+/// All of stdin as UTF-8 text.
 fn read_stdin() -> Result<String, String> {
     use std::io::Read as _;
     let mut src = String::new();
@@ -975,6 +969,7 @@ fn diagnostic_json(diag: &dyn miette::Diagnostic) -> serde_json::Value {
     serde_json::Value::Object(obj)
 }
 
+/// The `wcl check --json` report as text.
 fn check_report_json(
     name: &str,
     errors: Vec<serde_json::Value>,
@@ -990,6 +985,8 @@ fn check_report_json(
     .expect("string-keyed JSON object always serializes")
 }
 
+/// Check `file` and report, returning the exit code. The body of
+/// `wcl check`.
 fn run_check(file: &Path, json: bool, eval: bool) -> u8 {
     let name = if is_stdin(file) {
         "<stdin>".to_string()

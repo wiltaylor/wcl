@@ -415,8 +415,8 @@ impl Printer {
             print_elem(self, i);
             self.push(",");
             if let Some(c) = elem_trivia.get(i).and_then(|t| t.trailing.as_ref()) {
-                self.push("  # ");
-                self.push(c);
+                self.push("  ");
+                self.push(&c.to_string());
             }
             self.newline();
         }

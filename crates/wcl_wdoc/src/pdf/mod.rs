@@ -191,8 +191,11 @@ pub fn pdf(
     if all_pages.is_empty() {
         return Err(PdfError::BadDoc("no `page` blocks to render".into()));
     }
-    let specs = crate::build::collect_site_specs(&site_blocks, &all_pages)
-        .map_err(|_| PdfError::BadDoc("could not group pages into sites".into()))?;
+    let specs =
+        crate::build::collect_site_specs(&site_blocks, &all_pages).map_err(|e| match e {
+            crate::build::BuildError::BadPage(m) => PdfError::BadDoc(m),
+            _ => PdfError::BadDoc("could not group pages into sites".into()),
+        })?;
 
     // Which sites to render: a `--site` filter, else every declared site.
     let build_set: Vec<&crate::build::SiteSpec> = match site_filter {

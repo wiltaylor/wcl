@@ -6,8 +6,8 @@
 //! [`decls`](super::decls), and the [`Source`] that collects them.
 
 use super::{
-    ConnectionDecl, Decorator, Expr, ImportDecl, InterfaceDecl, NamespaceDecl, Span, SymbolSetDecl,
-    Trivia, TypeDecl, TypeRef, UnionDecl, UseDecl,
+    Comment, ConnectionDecl, Decorator, Expr, ImportDecl, InterfaceDecl, NamespaceDecl, Span,
+    SymbolSetDecl, Trivia, TypeDecl, TypeRef, UnionDecl, UseDecl,
 };
 
 /// A `name = expr` item: one piece of document data.
@@ -27,7 +27,7 @@ pub struct Field {
     /// Comments/blank lines printed above this field.
     pub leading_trivia: Vec<Trivia>,
     /// A same-line comment printed after this field.
-    pub trailing_comment: Option<String>,
+    pub trailing_comment: Option<Comment>,
 }
 
 /// A `let name = expr` item declared at the file (global) scope or
@@ -56,7 +56,7 @@ pub struct LetItem {
     /// Comments/blank lines printed above this item.
     pub leading_trivia: Vec<Trivia>,
     /// A same-line comment printed after this `let` item.
-    pub trailing_comment: Option<String>,
+    pub trailing_comment: Option<Comment>,
 }
 
 /// A block instance — `kind "label" { items… }`. Blocks are how a
@@ -92,7 +92,7 @@ pub struct Block {
     pub leading_trivia: Vec<Trivia>,
     /// A same-line comment printed after the block's `}` (or after the
     /// kind/labels line for the empty-body shorthand).
-    pub trailing_comment: Option<String>,
+    pub trailing_comment: Option<Comment>,
     /// Comments/blank lines after the last item, before `}`.
     pub trailing_trivia: Vec<Trivia>,
 }
@@ -133,7 +133,7 @@ pub struct TableItem {
     /// Comments/blank lines printed above the table.
     pub leading_trivia: Vec<Trivia>,
     /// A same-line comment printed after the table.
-    pub trailing_comment: Option<String>,
+    pub trailing_comment: Option<Comment>,
 }
 
 /// A connection statement — `lhs -> rhs`, optionally tagged with a kind,
@@ -157,7 +157,7 @@ pub struct ConnectionStmt {
     /// Comments/blank lines printed above this statement.
     pub leading_trivia: Vec<Trivia>,
     /// A same-line comment printed after this statement.
-    pub trailing_comment: Option<String>,
+    pub trailing_comment: Option<Comment>,
 }
 
 /// One top-level (or in-block) declaration. A [`Source`] is a list of
@@ -219,7 +219,7 @@ impl Item {
     /// variant. Used by the parser to re-attach a comment that the lexer
     /// diverted as the next token's `same_line_comment` onto the item
     /// that ended the line.
-    pub(crate) fn set_trailing_comment(&mut self, comment: String) {
+    pub(crate) fn set_trailing_comment(&mut self, comment: Comment) {
         match self {
             Item::Field(x) => x.trailing_comment = Some(comment),
             Item::Let(x) => x.trailing_comment = Some(comment),

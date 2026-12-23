@@ -1,3 +1,5 @@
+//! `wcl init`: templates, answers and the destination it writes.
+
 use assert_cmd::Command;
 use predicates::prelude::*;
 use tempfile::TempDir;
@@ -261,4 +263,19 @@ fn init_unknown_template_errors() {
         .assert()
         .code(4)
         .stderr(predicate::str::contains("unknown template"));
+}
+
+#[test]
+fn a_define_naming_no_property_is_a_usage_error() {
+    let tmp = TempDir::new().expect("mkdir tempdir");
+    let dest = tmp.path().join("proj");
+    wcl()
+        .args(["init", "minimal"])
+        .arg(&dest)
+        .args(["-D", "nmae=x", "--defaults"])
+        .assert()
+        .code(64)
+        .stderr(predicate::str::contains("nmae"))
+        .stderr(predicate::str::contains("it declares: name"));
+    assert!(!dest.exists());
 }

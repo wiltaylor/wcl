@@ -1,15 +1,14 @@
 ---
 source: crates/wcl_lang/tests/snapshots.rs
-assertion_line: 36
 expression: printed
 ---
-# Connections between blocks.
-# 
-# `connection` declares a relationship schema: a name, source/destination
-# types, and the symbol_set its `kind` is drawn from. Statements of the
-# form `lhs -> rhs [:kind]` are deconstructed into the parent's
-# `@connections(SchemaName)` field as records with `source`,
-# `destination`, and `kind` slots.
+// Connections between blocks.
+//
+// `connection` declares a relationship schema: a name, source/destination
+// types, and the symbol_set its `kind` is drawn from. Statements of the
+// form `lhs -> rhs [:kind]` are deconstructed into the parent's
+// `@connections(SchemaName)` field as records with `source`,
+// `destination`, and `kind` slots.
 
 symbol_set EdgeKind {
   uses

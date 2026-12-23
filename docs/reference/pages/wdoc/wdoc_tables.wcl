@@ -67,7 +67,7 @@ page release {
       | "Area"     | "Change"                    | "Breaking" |
       | "`parse`"  | "Reports the byte offset."  | "no"       |
       | "`check`"  | "**Rejects** unknown units."| "yes"      |
-      | "`fmt`"    | "Rewrites `//` to `#`."     | "no"       |
+      | "`fmt`"    | "Keeps each comment marker."| "no"       |
   }
 }
 WCL
@@ -105,7 +105,7 @@ CONSOLE
 | --- | --- | --- |
 | `parse` | Reports the byte offset. | no |
 | `check` | **Rejects** unknown units. | yes |
-| `fmt` | Rewrites `//` to `#`. | no |
+| `fmt` | Keeps each comment marker. | no |
 MD
   }
 

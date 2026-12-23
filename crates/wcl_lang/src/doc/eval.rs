@@ -1123,6 +1123,14 @@ impl Document {
         if args.len() != f.params().len() {
             return Err(EvalError::call_arity(f.params().len(), args.len(), span));
         }
+        if let Some(max) = self.env.max_calls()
+            && self
+                .calls
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+                >= max
+        {
+            return Err(EvalError::call_limit_exceeded(max, span));
+        }
         // A call is one frame on the thread's evaluation stack, sharing
         // its depth cap with the fields and lets calls force in turn, so
         // recursion through a `fn` can't blow the Rust stack.

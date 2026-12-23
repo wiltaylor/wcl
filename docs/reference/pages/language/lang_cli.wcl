@@ -556,7 +556,7 @@ type C {
 CONSOLE
   }
 
-  p "One choice it does rewrite is the comment marker: `//` becomes `#`. Both forms parse. The canonical form is `#`."
+  p "The comment marker is yours. A `//` comment stays `//` and a `#` comment stays `#`, even side by side in one file."
 
   p "A file with a syntax error is never formatted. `wcl fmt` prints every syntax error in it on stderr, prints nothing on stdout, leaves an `--in-place` file as it was, and exits 1."
 
@@ -602,7 +602,7 @@ CONSOLE
       | "Argument"      | "Meaning" |
       | "`<old>`"       | "The base document: a path, or a `<rev>:<path>` git specifier." |
       | "`<new>`"       | "The new document: a path, or a `<rev>:<path>` git specifier." |
-      | "`--exit-code`" | "Exit 5 when the documents differ, 0 when they do not. Without it, a diff that ran exits 0 either way." |
+      | "`--exit-code`" | "Exit 5 when the documents differ, 0 when they do not, and 3 when no difference was found but a value failed to evaluate. Without it, a diff that ran exits 0 either way." |
   }
 
   p "`wcl diff` is not `diff(1)`. It compares the **evaluated** documents, with imports resolved, so it reports changes in the data rather than in the text. Each top-level block is an entity keyed `kind:label`. `diff` reports a nested field edit by path, and recurses into lists by index."
@@ -687,7 +687,7 @@ CONSOLE
       | "Argument"        | "Meaning" |
       | "`<template>`"    | "A built-in name, a user template name, or a path to a template `.wcl` file (or a folder holding `template.wcl`). Optional with `--list`." |
       | "`[dest]`"        | "Destination directory. Defaults to the answered `name` property, then to the template name." |
-      | "`-D key=value`"  | "Answer one property inline. Repeatable. Highest precedence." |
+      | "`-D key=value`"  | "Answer one property inline. Repeatable. Highest precedence. A key the template does not declare is a usage error (exit 64)." |
       | "`--defaults`"    | "Never prompt: use each property's default, and fail on a property that has none." |
       | "`--force`"       | "Write into the destination even if it exists and is not empty." |
       | "`--list`"        | "List the templates and exit." |
@@ -777,7 +777,7 @@ wcl> :quit
 CONSOLE
   }
 
-  p "`:quit` or `:q` exits, and so does EOF (Ctrl-D). There is no history and no line editing. The repl reads lines, and that is exactly what makes it scriptable. A multi-line expression continues automatically while brackets are unbalanced, and the prompt changes to `... `."
+  p "`:quit` or `:q` exits, and so does EOF (Ctrl-D). There is no history and no line editing. The repl reads lines, and that is exactly what makes it scriptable. Input that stops too early continues on the next line, and the prompt changes to `... `. That covers an open bracket, string or heredoc, and an operator still waiting for its right-hand side. Input still unfinished at EOF is a parse error."
 
   p "The exit code depends on whether a human was watching. An **interactive** session always exits 0: you saw the error and recovered from it. A **piped** session reports the worst thing that happened. It exits 3 if any evaluation failed, else 1 if any parse failed, so a script can detect the failure:"
 

@@ -589,7 +589,7 @@ impl<'a> Parser<'a> {
         &mut self,
         eof_message: &str,
         mut parse_member: impl FnMut(&mut Self) -> Result<T, ParseError>,
-        set_trailing: impl Fn(&mut T, String),
+        set_trailing: impl Fn(&mut T, crate::ast::Comment),
     ) -> Result<(Vec<T>, Span, Vec<crate::ast::Trivia>), ParseError> {
         let mut items = Vec::new();
         loop {

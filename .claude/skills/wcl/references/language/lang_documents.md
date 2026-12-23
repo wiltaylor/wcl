@@ -48,10 +48,10 @@ service "web" {
 }
 ```
 
-Comments and blank-line grouping survive `wcl fmt` and the `wcl set` edit path. One thing does
-not survive: **`wcl fmt` rewrites every comment with a `#` prefix.** The prefix style is not
-preserved, so a formatted file has no `//` comments left. Two or more blank lines between
-items collapse to one.
+Comments and blank-line grouping survive `wcl fmt` and the `wcl set` edit path. Each comment
+keeps its own marker, `//` or `#`. Two or more blank lines between items collapse to one.
+
+A UTF-8 byte-order mark at the start of a file is skipped. `wcl fmt` does not write it back.
 
 To attach prose that a tool can read back, use the `@doc` decorator — see
 `lang_decorators.md`. A comment is not documentation.

@@ -324,6 +324,8 @@ WCL
 
   p "Those four are the only schemes a link may carry. A `javascript:`, `data:`, `file:` or `ftp:` target, or any other scheme, is dropped: the text still renders, as an `<a>` with no `href`, and the build prints a `warning:` naming the target and still exits 0. The check reads the target the way a browser would, so `JaVaScRiPt:`, a leading space, a tab inside the word, or a `&#115;` character reference does not slip past it. A diagram shape's `link` field follows the same rule."
 
+  p "A target may hold one level of balanced parentheses, so `[Rust](https://en.wikipedia.org/wiki/Rust_(programming_language))` links to the whole address. Percent-encode a parenthesis that has no partner: `%28` for `(` and `%29` for `)`."
+
   p "The bare-URL form drops the scheme from the link text: `https://example.com/docs` renders as `example.com/docs`. It also stops before sentence-final punctuation, so a URL at the end of a sentence keeps its full stop as prose."
 
   p "An unresolved target fails the build. This page links to a page named `nowhere`, and the site has none:"

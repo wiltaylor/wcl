@@ -164,3 +164,16 @@ fn table_trailing_comment_lands_after_last_row() {
         "comment must not sit on the header:\n{out}"
     );
 }
+
+#[test]
+fn each_comment_keeps_its_own_marker() {
+    let src =
+        "// slashes\n# hash\na = 1  // same line\nb = [\n  1,  // one\n  2,  # two\n]\n// end\n";
+    assert_eq!(fmt_stable(src, "// slashes"), src);
+}
+
+#[test]
+fn an_empty_comment_has_no_trailing_space() {
+    let src = "//\n#\na = 1\n";
+    assert_eq!(fmt_stable(src, "//"), src);
+}

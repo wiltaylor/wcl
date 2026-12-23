@@ -235,6 +235,8 @@ themselves, so the stacked reading says the same thing as the side-by-side one.
 - `class` is a **list**: `class = ["lead"]`, not `class = "lead"`.
 - A link's URL is a bare **page name**, not a path or a filename. `[docs](docs.html)` is wrong;
   `[docs](docs)` is right. A link to an unknown page fails the build.
+- A link target may hold one level of balanced parentheses: `[Rust](https://x.org/Rust_(lang))`.
+  Percent-encode an unpaired one (`%28`, `%29`).
 - A link target's scheme is allowlisted: `http`, `https`, `mailto`, `tel`, plus relative paths
   and `#fragments`. Any other scheme (`javascript:`, `data:`, `file:`, `ftp:`) renders the text
   as an `<a>` with no `href`, prints `warning: link '…' uses the disallowed URL scheme …`, and

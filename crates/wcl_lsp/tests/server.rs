@@ -1478,3 +1478,21 @@ async fn semantic_tokens_classify_a_document() {
         );
     }
 }
+
+#[tokio::test]
+async fn a_missing_configured_root_falls_back_to_main_wcl() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let main = dir.path().join("main.wcl");
+    std::fs::write(&main, "@document\ntype A {}\n").unwrap();
+    for root in ["", "nope.wcl"] {
+        let svc = service();
+        let backend = svc.inner();
+        let mut params = init_params_for(dir.path());
+        params.initialization_options = Some(serde_json::json!({ "root": root }));
+        backend.initialize(params).await.expect("initialize");
+        assert_eq!(
+            std::fs::canonicalize(backend.root_path().expect("root")).unwrap(),
+            std::fs::canonicalize(&main).unwrap()
+        );
+    }
+}

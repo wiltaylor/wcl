@@ -1,6 +1,6 @@
 // Documents, pages and sites.
 //
-// Written against `crates/wcl_wdoc/src/{build.rs,render/html.rs}` and
+// Written against `crates/wcl_wdoc/src/{build/,html/page.rs}` and
 // `crates/wcl_wdoc/lib/{core.wcl,templates.wcl}`. Every file, command and
 // directory listing below was run against the `wcl` CLI before it was
 // written down; nothing is paraphrased from the older concept units
@@ -149,7 +149,7 @@ site "default": duplicate page "intro"
 CONSOLE
   }
 
-  p "Two _different_ sites may each have a page named `index`, because each site writes into its own directory."
+  p "Two _different_ sites may each have a page named `index`, because each site writes into its own directory. The site's name becomes that directory, so it follows the same rule as a route: a quoted `site` name that holds a space, a slash or `..` fails the build."
 
   p "Links between pages are ordinary markdown-style links in prose, and the target is a page name rather than a path. Add `#anchor` to land on a heading. The anchor is the heading text lowercased, with every run of other characters collapsed to a single hyphen. So `\"The two-minute rollback\"` becomes `the-two-minute-rollback`. Write `site_name:page_name` to cross into another site of the same document. [Text and formatting](wdoc_formatting) covers the inline patterns in full."
 

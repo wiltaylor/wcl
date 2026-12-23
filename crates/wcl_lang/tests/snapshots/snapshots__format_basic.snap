@@ -1,12 +1,11 @@
 ---
 source: crates/wcl_lang/tests/snapshots.rs
-assertion_line: 28
 expression: printed
 ---
-# A small WCL example used by tests and CLI demos.
-# 
-# `@document` declares the schema for the document root: which
-# top-level fields are allowed and which child blocks can appear.
+// A small WCL example used by tests and CLI demos.
+//
+// `@document` declares the schema for the document root: which
+// top-level fields are allowed and which child blocks can appear.
 
 @document
 type Config {

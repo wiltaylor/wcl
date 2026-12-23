@@ -5,7 +5,7 @@
 //! here rather than in either of them, so the two cannot disagree about
 //! precedence.
 
-use super::{ElemTrivia, Pattern, Span, Trivia, TypeRef};
+use super::{Comment, ElemTrivia, Pattern, Span, Trivia, TypeRef};
 
 /// An expression: everything that can appear on the right of an `=`.
 ///
@@ -285,7 +285,7 @@ pub struct MatchArm {
     /// Comments/blank lines printed above this arm.
     pub leading_trivia: Vec<Trivia>,
     /// A same-line comment printed after this arm.
-    pub trailing_comment: Option<String>,
+    pub trailing_comment: Option<Comment>,
 }
 
 /// The payload of a union variant *constructor* — the expression form.
@@ -345,7 +345,7 @@ pub struct Parameter {
     /// Comments/blank lines printed above this parameter.
     pub leading_trivia: Vec<Trivia>,
     /// A same-line comment printed after this parameter.
-    pub trailing_comment: Option<String>,
+    pub trailing_comment: Option<Comment>,
 }
 
 impl Parameter {
@@ -375,7 +375,7 @@ pub struct LetBinding {
     /// Comments/blank lines printed above this `let` binding.
     pub leading_trivia: Vec<Trivia>,
     /// A same-line comment printed after this `let` binding.
-    pub trailing_comment: Option<String>,
+    pub trailing_comment: Option<Comment>,
 }
 
 /// A binary operator. Precedence lives in [`BinOp::binding_power`].
@@ -506,5 +506,5 @@ pub struct NamedArg {
     /// Comments/blank lines printed above this field (record literals).
     pub leading_trivia: Vec<Trivia>,
     /// A same-line comment printed after this field.
-    pub trailing_comment: Option<String>,
+    pub trailing_comment: Option<Comment>,
 }

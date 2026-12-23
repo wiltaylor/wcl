@@ -17,14 +17,64 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Trivia {
-    /// A line comment, payload-only (the leading `#` or `//` and the
-    /// trailing newline are stripped). The printer re-adds the `#`
-    /// prefix; original prefix style is not preserved.
-    LineComment(String),
+    /// A line comment on a line of its own.
+    LineComment(Comment),
     /// One blank line break between items. Multiple consecutive blank
     /// lines collapse to a single marker — canonical output emits at
     /// most one blank line between any two items.
     BlankLine,
+}
+
+/// Which marker a line comment is written with. Both read the same; the
+/// printer keeps the author's choice.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum CommentMarker {
+    /// `# text`
+    #[default]
+    Hash,
+    /// `// text`
+    Slashes,
+}
+
+impl CommentMarker {
+    /// The marker as source text: `#` or `//`.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            CommentMarker::Hash => "#",
+            CommentMarker::Slashes => "//",
+        }
+    }
+}
+
+/// One line comment: its marker and its text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Comment {
+    /// The marker the author wrote.
+    pub marker: CommentMarker,
+    /// The text after the marker, trimmed. Holds no newline.
+    pub text: String,
+}
+
+impl Comment {
+    /// A comment holding `text`, written with `marker`.
+    pub fn new(marker: CommentMarker, text: impl Into<String>) -> Self {
+        Self {
+            marker,
+            text: text.into(),
+        }
+    }
+}
+
+/// Displays as source text, `// text`. An empty comment is the marker
+/// alone, with no trailing space.
+impl std::fmt::Display for Comment {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.marker.as_str())?;
+        if !self.text.is_empty() {
+            write!(f, " {}", self.text)?;
+        }
+        Ok(())
+    }
 }
 
 /// Comment trivia for one element of a comma-separated expression
@@ -39,7 +89,7 @@ pub struct ElemTrivia {
     /// Comments and blank lines printed above the element.
     pub leading: Vec<Trivia>,
     /// A same-line comment printed after the element.
-    pub trailing: Option<String>,
+    pub trailing: Option<Comment>,
 }
 
 impl ElemTrivia {

@@ -14865,3 +14865,81 @@ site book { default_template = :book  theme = :orphan }
         "unknown extends spliced the default in:\n{html}"
     );
 }
+
+#[test]
+fn incremental_falls_back_when_a_shared_declaration_changes() {
+    let tmp = TempDir::new().expect("mkdir tempdir");
+    let main = write_incremental_book(tmp.path());
+    let a = tmp.path().join("a.wcl");
+    let a_src = |lets: &str| {
+        format!("{lets}page a {{\n  sites = [:docs]\n  h1 \"Page A\"\n  p \"A\"\n}}\n")
+    };
+    std::fs::write(&a, a_src("let shared = \"OLD\"\n")).expect("write a.wcl");
+    std::fs::write(
+        tmp.path().join("b.wcl"),
+        "page b {\n  sites = [:docs]\n  h1 \"Page B\"\n  p $\"b says ${shared}\"\n}\n",
+    )
+    .expect("write b.wcl");
+    let out = TempDir::new().expect("mkdir out");
+    build_ok(&main, out.path());
+
+    std::fs::write(&a, a_src("let shared = \"NEW\"\n")).expect("rewrite a.wcl");
+    match rebuild(&main, out.path(), std::slice::from_ref(&a)) {
+        RebuildOutcome::Full { .. } => {}
+        RebuildOutcome::Targeted { pages } => panic!("expected full, got targeted: {pages:?}"),
+    }
+    let b = std::fs::read_to_string(out.path().join("b.html")).expect("read b.html");
+    assert!(b.contains("b says NEW"), "{b}");
+
+    // An unchanged `let` does not cost the page beside it its fast path.
+    let edited = a_src("let shared = \"NEW\"\n").replace("p \"A\"", "p \"A2\"");
+    std::fs::write(&a, edited).expect("rewrite a.wcl");
+    match rebuild(&main, out.path(), &[a]) {
+        RebuildOutcome::Targeted { pages } => assert_eq!(pages, vec!["a".to_string()]),
+        RebuildOutcome::Full { pages } => panic!("expected targeted, got full ({pages} pages)"),
+    }
+}
+
+#[test]
+fn a_site_name_cannot_leave_the_output_directory() {
+    let tmp = TempDir::new().expect("mkdir tempdir");
+    let main = tmp.path().join("main.wcl");
+    write_fixture(
+        &main,
+        "site \"../evil\" { default_template = :webpage }\nsite ok { default_template = :webpage }\npage index { sites = [:ok] h1 \"x\" }\n",
+    );
+    let out = tmp.path().join("deep").join("out");
+    let html = build(&main, &out, None)
+        .expect_err("html refuses")
+        .to_string();
+    let md = wcl_wdoc::markdown(&main, &out, None)
+        .expect_err("markdown refuses")
+        .to_string();
+    let pdf = wcl_wdoc::pdf(&main, &out, None, wcl_wdoc::PageSize::A4)
+        .expect_err("pdf refuses")
+        .to_string();
+    for message in [html, md, pdf] {
+        assert!(message.contains("site name \"../evil\""), "{message}");
+    }
+    assert!(!tmp.path().join("deep").join("evil").exists());
+}
+
+#[test]
+fn a_link_target_keeps_balanced_parentheses() {
+    let tmp = TempDir::new().expect("mkdir tempdir");
+    let main = tmp.path().join("main.wcl");
+    write_fixture(
+        &main,
+        "page index {\n  p \"([w](https://x.dev/Foo_(bar)), [v](https://x.dev/a) (b), [u](https://x.dev/q(r) end\"\n}\n",
+    );
+    let out = TempDir::new().expect("mkdir out");
+    build_ok(&main, out.path());
+    let html = std::fs::read_to_string(out.path().join("index.html")).expect("read");
+    for href in [
+        "https://x.dev/Foo_(bar)",
+        "https://x.dev/a",
+        "https://x.dev/q(r",
+    ] {
+        assert!(html.contains(&format!("href=\"{href}\"")), "{href}: {html}");
+    }
+}

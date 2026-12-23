@@ -29,9 +29,6 @@ use notify::{Event, EventKind, RecursiveMode, Watcher};
 use tempfile::TempDir;
 use tokio::sync::mpsc::UnboundedReceiver;
 
-/// How long the watch loop waits for the event stream to go quiet
-/// before rebuilding — one editor save fires several notify events,
-/// which should coalesce into a single build.
 /// Write one line of the server's console log to stdout. See [`log_line`].
 macro_rules! log_out {
     ($($arg:tt)*) => {
@@ -72,6 +69,9 @@ fn build_options() -> BuildOptions {
     }
 }
 
+/// How long the watch loop waits for the event stream to go quiet before
+/// noting the changed files — one editor save fires several notify
+/// events, which should coalesce into a single note.
 const QUIET_WINDOW: Duration = Duration::from_millis(150);
 
 /// How long a live-reload long-poll request parks before answering
@@ -188,6 +188,7 @@ struct RebuildReq {
 
 /// What a rebuild did, returned to the `/__wdoc_rebuild` caller.
 struct RebuildReport {
+    /// Whether the build succeeded.
     ok: bool,
     /// Human summary (page count, or the first line of the error).
     summary: String,
@@ -549,6 +550,7 @@ async fn drain_quiet(rx: &mut UnboundedReceiver<Event>, changed: &mut Vec<PathBu
     }
 }
 
+/// Whether `event` changed a source file.
 fn is_relevant(event: &Event) -> bool {
     matches!(
         event.kind,
@@ -620,6 +622,7 @@ async fn handle_rebuild(State(state): State<Arc<ServeState>>) -> Response {
     }
 }
 
+/// A JSON response with `status`.
 fn json_response(status: StatusCode, value: &serde_json::Value) -> Response {
     (
         status,
@@ -629,6 +632,7 @@ fn json_response(status: StatusCode, value: &serde_json::Value) -> Response {
         .into_response()
 }
 
+/// A JSON error response: `{ "error": msg }`.
 fn json_error(status: StatusCode, msg: &str) -> Response {
     json_response(status, &serde_json::json!({ "error": msg }))
 }
@@ -813,6 +817,7 @@ fn content_type(path: &Path) -> &'static str {
     }
 }
 
+/// Log each request's method, path and status.
 async fn log_requests(req: axum::http::Request<Body>, next: Next) -> Response {
     let method = req.method().clone();
     let path = req.uri().path().to_string();

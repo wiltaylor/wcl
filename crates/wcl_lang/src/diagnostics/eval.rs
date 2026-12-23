@@ -242,6 +242,26 @@ pub enum EvalError {
         span: SourceSpan,
     },
 
+    #[error("function call limit exceeded (max {max} calls)")]
+    #[diagnostic(
+        code(wcl::eval::call_limit_exceeded),
+        help("the host limits how many function calls one document may make")
+    )]
+    /// The document made more `fn` calls than the host allows. See
+    /// [`Environment::set_max_calls`](crate::Environment::set_max_calls).
+    CallLimitExceeded {
+        /// The limit that was exceeded.
+        max: u64,
+        #[doc(hidden)]
+        #[source_code]
+        /// The file the error was raised in, when known. Read it
+        /// through [`EvalError::origin`].
+        origin: Option<Arc<DiagnosticSource>>,
+        #[label("this call is past the limit")]
+        /// Source span the diagnostic points at.
+        span: SourceSpan,
+    },
+
     #[error("evaluation depth limit exceeded (max {max})")]
     #[diagnostic(
         code(wcl::eval::depth_exceeded),
@@ -832,6 +852,7 @@ impl EvalError {
             | Self::ArgumentType { origin, .. }
             | Self::ReturnType { origin, .. }
             | Self::CallDepthExceeded { origin, .. }
+            | Self::CallLimitExceeded { origin, .. }
             | Self::EvalDepthExceeded { origin, .. }
             | Self::MatchNoArm { origin, .. }
             | Self::GuardNotBool { origin, .. }
@@ -868,6 +889,7 @@ impl EvalError {
             | Self::ArgumentType { origin, .. }
             | Self::ReturnType { origin, .. }
             | Self::CallDepthExceeded { origin, .. }
+            | Self::CallLimitExceeded { origin, .. }
             | Self::EvalDepthExceeded { origin, .. }
             | Self::MatchNoArm { origin, .. }
             | Self::GuardNotBool { origin, .. }
@@ -1015,6 +1037,15 @@ impl EvalError {
     /// Build an [`EvalError::CallDepthExceeded`].
     pub(crate) fn call_depth_exceeded(max: usize, span: crate::ast::Span) -> Self {
         Self::CallDepthExceeded {
+            max,
+            origin: None,
+            span: span_to_miette(span),
+        }
+    }
+
+    /// Build an [`EvalError::CallLimitExceeded`].
+    pub(crate) fn call_limit_exceeded(max: u64, span: crate::ast::Span) -> Self {
+        Self::CallLimitExceeded {
             max,
             origin: None,
             span: span_to_miette(span),

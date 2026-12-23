@@ -62,7 +62,7 @@ site docs {
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| label | `identifier?` | The site name. Required once the document declares more than one site. It names the output subdirectory, and it is what `page.sites` references. |
+| label | `identifier?` | The site name. Required once the document declares more than one site. It names the output subdirectory, so only `A-Za-z0-9_-` are legal in it, even when quoted. It is also what `page.sites` references. |
 | `root` | `bool?` | `true` renders this site at `/`; the others go under `/<name>/`. At most one site may set it. |
 | `default_template` | `symbol?` | `:webpage`, `:book`, `:presentation`, `:website`, or the name of your own `template`. |
 | `title` | `utf8?` | Shown in the header or the sidebar, and in the browser tab as `<page title> — <site title>`. |

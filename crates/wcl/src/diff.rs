@@ -17,7 +17,9 @@ use wcl_lang::diff::{Change, ChangeOp, diff_documents};
 use wcl_lang::{Document, ParseError, Value};
 
 use crate::out::{errln, out};
-use crate::{EXIT_DIFFERS, EXIT_IO, EXIT_OK, gitspec, open_document, report_parse_error};
+use crate::{
+    EXIT_DIFFERS, EXIT_EVAL, EXIT_IO, EXIT_OK, gitspec, open_document, report_parse_error,
+};
 
 // ---------------------------------------------------------------------------
 // WCL rendering (the only output)
@@ -211,7 +213,8 @@ fn open_spec(arg: &str) -> Result<(Document, Option<tempfile::TempDir>), OpenErr
 /// on stderr as a warning and left out. A parse/git failure on either side
 /// renders the diagnostic and yields a non-zero exit code. With
 /// `exit_code`, a non-empty diff exits [`EXIT_DIFFERS`] instead of
-/// [`EXIT_OK`].
+/// [`EXIT_OK`], and an empty one that left something out exits
+/// [`EXIT_EVAL`]: the documents may differ in what could not be compared.
 pub(crate) fn run(old: &str, new: &str, exit_code: bool) -> u8 {
     // `_old`/`_new` hold the temp dirs alive until the diff is computed.
     let (old_doc, _old) = match open_spec(old) {
@@ -233,6 +236,8 @@ pub(crate) fn run(old: &str, new: &str, exit_code: bool) -> u8 {
     out!("{rendered}");
     if exit_code && !diff.is_empty() {
         EXIT_DIFFERS
+    } else if exit_code && !diff.warnings.is_empty() {
+        EXIT_EVAL
     } else {
         EXIT_OK
     }

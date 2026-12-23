@@ -141,6 +141,9 @@ pub struct Document {
     /// [`disk_loader`]; the LSP supplies an [`overlay_loader`]
     /// pre-loaded with open buffers.
     loader: FileLoader,
+    /// User-`fn` calls made so far, counted only when the environment sets
+    /// a limit ([`Environment::set_max_calls`]).
+    calls: std::sync::atomic::AtomicU64,
     /// Optional profile collector. Populated only when the document is
     /// opened through one of the `*_profiled` constructors; otherwise
     /// every profile hook is a no-op `Option::is_some` check.
@@ -698,6 +701,16 @@ impl Document {
             iter_blocks(src.items, src.cells, doc, src.file_ns, Scope::root())
                 .map(move |b| (path, b))
         })
+    }
+
+    /// Every top-level item as written, unevaluated, paired with the path
+    /// of the file it was declared in: `None` for the root document,
+    /// `Some(path)` for an eagerly-imported file. Lets a host compare what
+    /// two versions of a document declare without evaluating either.
+    pub fn items_with_source(&self) -> impl Iterator<Item = (Option<&Path>, &ast::Item)> + '_ {
+        self.all_sources()
+            .into_iter()
+            .flat_map(|src| src.items.iter().map(move |item| (src.path, item)))
     }
 
     /// Returns the file-level namespace path. Empty when the file declared none.

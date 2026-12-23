@@ -130,12 +130,12 @@ $ wcl get catalogue.wcl sig
 CONSOLE
   }
 
-  p "The count is 103 rather than 101, and the first name is one you did not write, because the environment a builtin lives in belongs to the **host**, not to the language. The `wcl` CLI is a wdoc-aware host: it registers wdoc's two builtins into every document it opens, whether or not the document imports wdoc. The bare language registers a hundred and one. `wcl repl` shows both counts. A REPL started with a file opens that file the way the CLI opens any document. A REPL started without a file evaluates against an empty document, in the plain language environment:"
+  p "The count is 103 rather than 101, and the first name is one you did not write, because the environment a builtin lives in belongs to the **host**, not to the language. The `wcl` CLI is a wdoc-aware host: it registers wdoc's two builtins into every document it opens, whether or not the document imports wdoc. The bare language registers a hundred and one. `wcl repl` uses the same host environment, with or without a file:"
 
   code console {
     source = <<'CONSOLE'
 $ echo 'len(builtin_names())' | wcl repl
-101
+103
 $ echo 'len(builtin_names())' | wcl repl release.wcl
 103
 CONSOLE

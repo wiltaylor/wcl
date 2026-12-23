@@ -6,9 +6,9 @@
 //   len   :: utf8 -> i64
 //   add   :: (i64, i64) -> i64
 //
-// Running this through the bare `wcl` CLI will report "unknown built-in"
-// errors — the CLI doesn't ship a stdlib. Real hosts register what they
-// need.
+// Running this through the bare `wcl` CLI reports "unknown built-in" for
+// `upper` and `add`: the standard library has no such names (it spells the
+// first one `to_upper`). A host registers what else it needs.
 
 @document
 type Demo {

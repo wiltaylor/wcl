@@ -241,6 +241,8 @@ CONSOLE
 
   p "That laziness is the same one [How a document evaluates](lang_evaluation) describes for fields, and it is why item order never matters. There is a ceiling. Evaluation nests at most 200 deep, and a call counts as one level alongside every field and `let` it forces on the way down. A call past the ceiling stops with `call depth limit exceeded (max 200)`. A `fn` with no base case therefore fails with an error instead of crashing."
 
+  p "The ceiling limits depth, not work. Nested calls to `map` over long lists stay shallow and can still run for a very long time. A Rust host that opens documents it does not trust can also cap the number of calls with `Environment::set_max_calls`. A document that goes past the cap stops with `wcl::eval::call_limit_exceeded`. There is no cap by default, and the `wcl` CLI sets none."
+
   h2 "Function types"
 
   p "`fn(T1, T2, …) -> R` is a **type**, and it describes a callable. Note how it differs from the literal. A type names the parameter types only, because a parameter's name is no part of a caller's contract."

@@ -18,7 +18,7 @@
 //! - [`strings`] — quoted and heredoc bodies, escapes and `${…}` parts,
 //!   plus the prefix that decides which of those apply.
 
-use crate::ast::{Span, Trivia};
+use crate::ast::{Comment, CommentMarker, Span, Trivia};
 
 mod finalize;
 mod numbers;
@@ -84,11 +84,16 @@ struct ValueEnd {
 }
 
 impl<'a> Lexer<'a> {
-    /// Start lexing `src` from the beginning.
+    /// Start lexing `src` from the beginning, past a UTF-8 byte-order
+    /// mark if it opens with one. Spans stay offsets into all of `src`.
     pub fn new(src: &'a str) -> Self {
         Self {
             src: src.as_bytes(),
-            pos: 0,
+            pos: if src.starts_with('\u{feff}') {
+                '\u{feff}'.len_utf8()
+            } else {
+                0
+            },
             had_prev_token: false,
             prev_open_delim: false,
             prev_value_end: None,
@@ -359,11 +364,11 @@ impl<'a> Lexer<'a> {
     /// without the trailing newline. Multiple consecutive blank-line
     /// breaks collapse to a single [`Trivia::BlankLine`] — canonical
     /// output emits at most one blank between Items.
-    fn collect_trivia(&mut self) -> (Vec<Trivia>, bool, Option<String>) {
+    fn collect_trivia(&mut self) -> (Vec<Trivia>, bool, Option<Comment>) {
         let mut out = Vec::new();
         let mut newlines_in_run = 0usize;
         let mut saw_newline = false;
-        let mut same_line: Option<String> = None;
+        let mut same_line: Option<Comment> = None;
         loop {
             match self.peek() {
                 Some(b' ' | b'\t' | b'\r') => {
@@ -382,7 +387,7 @@ impl<'a> Lexer<'a> {
                     }
                 }
                 Some(b'#') => {
-                    let text = self.consume_line_comment(1);
+                    let text = self.consume_line_comment(CommentMarker::Hash);
                     // A comment on the same line as the previous token (no
                     // newline yet in this run, and a previous token exists)
                     // is a trailing comment: divert it instead of pushing
@@ -402,7 +407,7 @@ impl<'a> Lexer<'a> {
                     saw_newline = true;
                 }
                 Some(b'/') if self.peek_at(1) == Some(b'/') => {
-                    let text = self.consume_line_comment(2);
+                    let text = self.consume_line_comment(CommentMarker::Slashes);
                     if self.had_prev_token
                         && !self.prev_open_delim
                         && !saw_newline
@@ -421,25 +426,19 @@ impl<'a> Lexer<'a> {
         (out, saw_newline, same_line)
     }
 
-    /// Consume `marker_len` prefix bytes (1 for `#`, 2 for `//`), then
-    /// everything up to and including the next `\n` (or EOF). Returns
-    /// the comment payload between the prefix and the newline,
-    /// stripped of trailing whitespace.
-    fn consume_line_comment(&mut self, marker_len: usize) -> String {
-        self.pos += marker_len;
+    /// Consume a comment opened by `marker`, up to and including the next
+    /// `\n` (or EOF), and return it with its text trimmed.
+    fn consume_line_comment(&mut self, marker: CommentMarker) -> Comment {
+        self.pos += marker.as_str().len();
         let text_start = self.pos;
-        while let Some(c) = self.peek() {
+        while self.peek().is_some_and(|c| c != b'\n') {
             self.pos += 1;
-            if c == b'\n' {
-                let body = &self.src[text_start..self.pos - 1];
-                return std::str::from_utf8(body).unwrap_or("").trim().to_string();
-            }
         }
-        // EOF inside a comment — payload runs to end of source.
-        std::str::from_utf8(&self.src[text_start..self.pos])
-            .unwrap_or("")
-            .trim()
-            .to_string()
+        let body = std::str::from_utf8(&self.src[text_start..self.pos]).unwrap_or("");
+        if self.peek().is_some() {
+            self.pos += 1;
+        }
+        Comment::new(marker, body.trim())
     }
 
     /// Handle the `$`-prefix opener: `$"…"`, `$<<TAG`,

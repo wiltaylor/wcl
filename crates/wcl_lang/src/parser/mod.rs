@@ -212,7 +212,9 @@ impl<'a> Parser<'a> {
     /// the next token (a `#` comment that followed the previous token on
     /// the same line). Consumes it from the peeked token so it cannot
     /// also surface as leading trivia. Returns `None` when there isn't one.
-    pub(super) fn take_same_line_comment(&mut self) -> Result<Option<String>, ParseError> {
+    pub(super) fn take_same_line_comment(
+        &mut self,
+    ) -> Result<Option<crate::ast::Comment>, ParseError> {
         self.peek()?;
         Ok(self
             .peeked

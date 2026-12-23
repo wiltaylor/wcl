@@ -239,7 +239,7 @@ pub struct Token {
     /// keeping inline comments inline through a round-trip. Populated
     /// only when a previous token exists, so a comment at the very start
     /// of the file stays leading.
-    pub same_line_comment: Option<String>,
+    pub same_line_comment: Option<crate::ast::Comment>,
     /// Whether at least one newline (or line comment, which terminates a
     /// line) was skipped between the previous token and this one. The
     /// parser uses this so that a block's label loop can end at a line

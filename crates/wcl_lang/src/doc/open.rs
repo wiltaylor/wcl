@@ -112,6 +112,7 @@ impl Document {
             env: env.clone(),
             eager_imports,
             loader,
+            calls: std::sync::atomic::AtomicU64::new(0),
             profile: None,
             ref_registry: std::sync::OnceLock::new(),
             schema_index: std::sync::OnceLock::new(),

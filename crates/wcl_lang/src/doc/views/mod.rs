@@ -61,7 +61,7 @@ pub(crate) fn doc_comment_from_trivia(trivia: &[ast::Trivia]) -> Option<String> 
     let mut lines: Vec<&str> = Vec::new();
     for t in trivia.iter().rev() {
         match t {
-            ast::Trivia::LineComment(s) => lines.push(s.trim()),
+            ast::Trivia::LineComment(c) => lines.push(c.text.trim()),
             ast::Trivia::BlankLine => break,
         }
     }

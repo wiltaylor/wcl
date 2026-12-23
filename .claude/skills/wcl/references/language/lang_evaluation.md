@@ -175,6 +175,11 @@ thread (the LSP's 2 MiB workers), an unoptimised build, or a `fn` whose body is 
 expression recursing close to the cap. Evaluation never overflows the stack; it reports the
 depth error.
 
+Depth is limited, total work is not: nested `map` calls over long lists can run for a very long
+time. A Rust host can cap calls with `Environment::set_max_calls(n)`; past the cap the document
+fails with `wcl::eval::call_limit_exceeded`. There is no cap by default, and the CLI has no flag
+for one.
+
 ## Scope and lookup
 
 A bare identifier inside a block resolves by walking the enclosing block frames innermost to

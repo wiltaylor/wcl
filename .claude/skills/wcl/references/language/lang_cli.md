@@ -355,7 +355,7 @@ $ wcl fmt <file> [--in-place] [--indent N] [--no-trailing-comma]
 
 Indentation, brace style, number radix, string-delimiter choice and spacing are normalized.
 Comments survive, blank-line groupings survive up to one blank line, and item order is never
-touched. The one authored choice it rewrites is the comment marker: `//` becomes `#`.
+touched. Each comment keeps the marker it was written with, `//` or `#`.
 
 A file with any syntax error is not formatted: `fmt` prints every syntax error on stderr,
 nothing on stdout, leaves an `--in-place` file untouched, and exits 1.
@@ -407,7 +407,7 @@ $ wcl diff <old> <new> [--exit-code]
 | --- | --- |
 | `<old>` | The base document — a path, or a `<rev>:<path>` git specifier. |
 | `<new>` | The new document — a path, or a `<rev>:<path>` git specifier. |
-| `--exit-code` | Exit **5** when the documents differ, 0 when not. Without it, a diff that ran exits 0 either way. |
+| `--exit-code` | Exit **5** when the documents differ, 0 when not, **3** when none was found but a value failed to evaluate. Without it, a diff that ran exits 0 either way. |
 
 `--exit-code` is `git diff --exit-code` with a different number: 1 is already "a side did not
 parse", so "differs" is 5. Errors keep their own codes (1, 3, 4, 64) under the flag.
@@ -490,7 +490,7 @@ $ wcl init [--list]
 | --- | --- |
 | `<template>` | A built-in name, a user template name, or a path to a template `.wcl` file (or a folder holding `template.wcl`). Optional with `--list`. |
 | `[dest]` | Destination directory. Defaults to the answered `name` property, then the template name. |
-| `-D key=value` | Answer one property inline. Repeatable. Highest precedence. |
+| `-D key=value` | Answer one property inline. Repeatable. Highest precedence. An undeclared key exits 64. |
 | `--defaults` | Never prompt: use each property's default, and fail on one that has none. |
 | `--force` | Write into the destination even if it exists and is not empty. |
 | `--list` | List the templates and exit. |

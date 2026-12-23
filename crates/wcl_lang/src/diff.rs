@@ -10,8 +10,8 @@
 //! index (`tags[2]`).
 //!
 //! A block or field that fails to evaluate is left out of the comparison
-//! rather than failing it, and is listed in [`Diff::warnings`] so the
-//! gap is never silent.
+//! rather than failing it, whichever side failed, and is listed in
+//! [`Diff::warnings`] so the gap is never silent.
 //!
 //! The result is plain data. `wcl diff` renders it as a re-parseable WCL
 //! document; other hosts can render it however they like.
@@ -21,7 +21,7 @@
 //! list comparison is by index, so reordering a list reads as per-index
 //! churn rather than a move.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fmt;
 use std::sync::Arc;
 
@@ -214,8 +214,59 @@ pub fn diff_documents(old: &Document, new: &Document) -> Diff {
     keys.sort_unstable();
     keys.dedup();
 
+    // An item one side could not evaluate has no value to compare, so its
+    // presence on the other side is a gap (a warning), not a difference.
+    let skipped_entities: HashSet<&str> = warnings
+        .iter()
+        .filter_map(|w| match &w.skipped {
+            Skipped::Entity(key) => Some(key.as_str()),
+            Skipped::Field(_) => None,
+        })
+        .collect();
+    let skipped_fields: HashSet<&str> = warnings
+        .iter()
+        .filter_map(|w| match &w.skipped {
+            Skipped::Field(name) => Some(name.as_str()),
+            Skipped::Entity(_) => None,
+        })
+        .collect();
+    let without_skipped = |v: &Value| match v {
+        Value::Record { ty, fields } => Value::Record {
+            ty: ty.clone(),
+            fields: Arc::new(
+                fields
+                    .iter()
+                    .filter(|(name, _)| !skipped_fields.contains(name.as_str()))
+                    .map(|(name, v)| (name.clone(), v.clone()))
+                    .collect(),
+            ),
+        },
+        other => other.clone(),
+    };
+
     let mut changes = Vec::new();
     for key in keys {
+        if skipped_entities.contains(key.as_str()) {
+            continue;
+        }
+        if key == DOCUMENT_ENTITY && !skipped_fields.is_empty() {
+            let empty = || Value::Record {
+                ty: Vec::new(),
+                fields: Arc::default(),
+            };
+            let old_val = old_entities.get(key).map_or_else(empty, without_skipped);
+            let new_val = new_entities.get(key).map_or_else(empty, without_skipped);
+            let fields = diff_values(&old_val, &new_val);
+            if !fields.is_empty() {
+                changes.push(Change {
+                    op: ChangeOp::Modified,
+                    entity: key.clone(),
+                    entity_value: None,
+                    fields,
+                });
+            }
+            continue;
+        }
         match (old_entities.get(key), new_entities.get(key)) {
             (None, Some(v)) => changes.push(Change {
                 op: ChangeOp::Added,
@@ -283,9 +334,13 @@ fn collect_entities(
     warnings: &mut Vec<DiffWarning>,
 ) -> BTreeMap<String, Value> {
     let mut out: BTreeMap<String, Value> = BTreeMap::new();
+    // Every key handed out, evaluated or not, so a block that fails keeps
+    // its `#n` place and the blocks after it keep theirs.
+    let mut taken: HashSet<String> = HashSet::new();
 
     for block in doc.blocks() {
-        let key = entity_key(&block, &out);
+        let key = entity_key(&block, &taken);
+        taken.insert(key.clone());
         match block.to_record_value() {
             Ok(v) => {
                 out.insert(key, v);
@@ -328,19 +383,19 @@ fn collect_entities(
 /// Stable identity for a block entity: `kind:firstlabel`, or bare `kind`
 /// when it has no label. Collisions (repeated unlabeled kinds, duplicate
 /// ids) are disambiguated with a `#n` suffix so no entity is lost.
-fn entity_key(block: &Block<'_>, taken: &BTreeMap<String, Value>) -> String {
+fn entity_key(block: &Block<'_>, taken: &HashSet<String>) -> String {
     let base = match block.labels().ok().and_then(|ls| ls.into_iter().next()) {
         Some(Value::Identifier(s) | Value::Utf8(s) | Value::Ascii(s)) => {
             format!("{}:{}", block.kind(), s)
         }
         _ => block.kind().to_string(),
     };
-    if !taken.contains_key(&base) {
+    if !taken.contains(&base) {
         return base;
     }
     (2..)
         .map(|n| format!("{base}#{n}"))
-        .find(|k| !taken.contains_key(k))
+        .find(|k| !taken.contains(k))
         .expect("infinite suffix sequence yields a free key")
 }
 

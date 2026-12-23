@@ -31,7 +31,11 @@ inline_pattern code {
 }
 
 inline_pattern link {
-  pattern = "\\[([^\\]]+)\\]\\(([^)]+)\\)"
+  // The target may hold balanced parentheses, one level deep, so
+  // `[bar](https://en.wikipedia.org/wiki/Foo_(bar))` keeps its last `)`.
+  // An unbalanced target falls to the second branch and ends at the
+  // first `)`.
+  pattern = "\\[([^\\]]+)\\]\\(((?:[^()]|\\([^()]*\\))+|[^)]+)\\)"
   // Links carry a `link` class so they can be themed with a `class`
   // block (e.g. for light/dark colours), like any other region.
   to_span = fn(g: list<utf8>) -> list<InlineSpan>

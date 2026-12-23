@@ -223,7 +223,7 @@ service "web" {
 WCL
   }
 
-  p "Comments are part of the tree, not stripped noise. `wcl fmt` and the `wcl set` edit path both keep them. They also keep the blank lines that group your items, up to one blank line between any two. What `wcl fmt` does not keep is the choice of marker: it rewrites `//` to `#`."
+  p "Comments are part of the tree, not stripped noise. `wcl fmt` and the `wcl set` edit path both keep them. They also keep the blank lines that group your items, up to one blank line between any two. Each comment keeps the marker you wrote it with."
 
   code console {
     source = <<'CONSOLE'
@@ -237,12 +237,12 @@ type Service {
 }
 
 $ wcl fmt two-forms.wcl
-# The edge service.
+// The edge service.
 # Two comment forms, one meaning.
 @block("service")
 type Service {
   @inline(0) name: utf8
-  port: u32  # the listening port
+  port: u32  // the listening port
 }
 CONSOLE
   }

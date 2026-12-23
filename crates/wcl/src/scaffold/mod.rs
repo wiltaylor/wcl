@@ -128,15 +128,21 @@ fn user_templates() -> Vec<(String, PathBuf)> {
 
 /// A failure during scaffolding, tagged with the matching CLI exit code.
 enum InitError {
-    /// The command line was malformed (a `-D` without `=`).
+    /// The command line was wrong (a `-D` without `=`, or one naming no
+    /// property).
     Usage(String),
+    /// The filesystem refused, or the template asked for something invalid.
     Io(String),
+    /// The template does not parse.
     Parse(ParseError),
+    /// A template value failed to evaluate.
     Eval(EvalError),
+    /// The template violates the scaffold schema.
     Schema(Vec<EvalError>),
 }
 
 impl InitError {
+    /// Print the failure on stderr and return its exit code.
     fn report(self) -> u8 {
         match self {
             InitError::Usage(msg) => {
@@ -172,15 +178,20 @@ impl InitError {
 
 /// A property (question) declared by the template.
 struct Prop {
+    /// The name `answer("…")` and `-D` use.
     name: String,
+    /// The question to ask, when not the name.
     prompt: Option<String>,
+    /// The answer when the user gives none.
     default: Option<String>,
 }
 
 /// The files and folders a template generates. Each file is its
 /// destination-relative `path` plus the evaluated `content`.
 struct Tree {
+    /// Each file's destination-relative path and its content.
     files: Vec<(String, String)>,
+    /// Destination-relative directories to create.
     folders: Vec<String>,
 }
 
@@ -188,8 +199,11 @@ struct Tree {
 /// imports resolve against (`None` for an embedded built-in) and an
 /// identifier used to name the destination when none is given.
 struct TemplateSrc {
+    /// The template's text.
     source: String,
+    /// The directory its imports resolve against.
     base_dir: Option<PathBuf>,
+    /// Names the destination when the command line does not.
     ident: String,
 }
 
@@ -210,6 +224,17 @@ fn run(
 
     // Resolve answers (CLI > prompt/default).
     let cli = parse_defines(defines)?;
+    if let Some(unknown) = cli.keys().find(|k| !props.iter().any(|p| p.name == **k)) {
+        let known: Vec<&str> = props.iter().map(|p| p.name.as_str()).collect();
+        return Err(InitError::Usage(format!(
+            "`-D {unknown}`: the template declares no such property (it declares: {})",
+            if known.is_empty() {
+                "none".to_string()
+            } else {
+                known.join(", ")
+            }
+        )));
+    }
     let interactive = !defaults && crate::atty_stdin();
     let mut answers = BTreeMap::new();
     for p in &props {
@@ -357,6 +382,7 @@ fn answer_env(answers: Arc<BTreeMap<String, String>>) -> Environment {
     env
 }
 
+/// Open `tpl` under `env` with the scaffold schema importable.
 fn open_template(tpl: &TemplateSrc, env: Environment) -> Result<Document, InitError> {
     let loader = stdlib::schema_registry().loader(disk_loader());
     Document::open_at_with_loader(
@@ -369,6 +395,7 @@ fn open_template(tpl: &TemplateSrc, env: Environment) -> Result<Document, InitEr
     .map_err(InitError::Parse)
 }
 
+/// The template's `property` blocks, in source order.
 fn read_properties(doc: &Document) -> Result<Vec<Prop>, InitError> {
     let mut props = Vec::new();
     for b in doc.blocks() {
@@ -460,6 +487,7 @@ fn value_string(v: &Value) -> Option<String> {
     }
 }
 
+/// Parse each `-D key=value`. The last value for a key wins.
 fn parse_defines(defines: &[String]) -> Result<BTreeMap<String, String>, InitError> {
     let mut map = BTreeMap::new();
     for d in defines {

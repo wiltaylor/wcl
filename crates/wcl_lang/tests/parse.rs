@@ -2327,7 +2327,10 @@ fn parse_for_edit_captures_leading_trivia() {
         second.leading_trivia,
         vec![
             ast::Trivia::BlankLine,
-            ast::Trivia::LineComment("explains second".into()),
+            ast::Trivia::LineComment(ast::Comment::new(
+                ast::CommentMarker::Hash,
+                "explains second"
+            )),
         ],
     );
 }
@@ -2535,4 +2538,12 @@ fn all_symbols_spans_the_import_graph_with_source_paths() {
         path.is_some_and(|p| p.ends_with("shared.wcl")),
         "imported symbol names its file, got {path:?}"
     );
+}
+
+#[test]
+fn a_byte_order_mark_is_skipped() {
+    let ast = parse_for_edit("\u{feff}@schemaless a = 1\n", "test").expect("parse");
+    assert_eq!(ast.items.len(), 1);
+    // Only at the very start: elsewhere it is still a stray character.
+    assert!(parse_for_edit("@schemaless a = \u{feff}1\n", "test").is_err());
 }

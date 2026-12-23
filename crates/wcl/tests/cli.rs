@@ -1,3 +1,5 @@
+//! The `wcl` binary's subcommands, driven end to end: output and exit codes.
+
 use std::path::PathBuf;
 
 use assert_cmd::Command;
@@ -2404,4 +2406,47 @@ fn an_error_in_an_imported_function_renders_against_its_file() {
             .stderr(predicate::str::contains("lib.wcl:3:"))
             .stderr(predicate::str::contains("error raised here"));
     }
+}
+
+#[test]
+fn diff_exit_code_reports_an_incomplete_comparison() {
+    let tmp = TempDir::new().expect("mkdir tempdir");
+    let old = tmp.path().join("old.wcl");
+    let new = tmp.path().join("new.wcl");
+    std::fs::write(&old, "@schemaless y = 1 / 0\n").expect("write old");
+    std::fs::write(&new, "@schemaless y = 2\n").expect("write new");
+    wcl()
+        .args(["diff", "--exit-code"])
+        .arg(&old)
+        .arg(&new)
+        .assert()
+        .code(3)
+        .stdout(predicate::str::contains("# no changes"));
+    wcl().arg("diff").arg(&old).arg(&new).assert().success();
+}
+
+fn repl(input: &str) -> assert_cmd::assert::Assert {
+    wcl().arg("repl").write_stdin(input).assert()
+}
+
+#[test]
+fn repl_reports_input_left_unfinished_at_eof() {
+    repl("(1 + 2\n")
+        .code(1)
+        .stderr(predicate::str::contains("parse error:"));
+}
+
+#[test]
+fn repl_ignores_quotes_and_brackets_in_comments() {
+    repl("1 + 1 // say \"hi (\n2 + 2 # and [\n// only \" a comment\n3 + 3\n")
+        .success()
+        .stdout("2\n4\n6\n");
+}
+
+#[test]
+fn repl_reads_a_heredoc() {
+    repl("<<E\nab (\nE\n1 + 1\n")
+        .success()
+        .stdout(predicate::str::contains("ab ("))
+        .stdout(predicate::str::ends_with("2\n"));
 }

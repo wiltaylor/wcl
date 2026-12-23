@@ -52,5 +52,5 @@ pub use items::{Block, ConnectionStmt, Field, Item, LetItem, Row, SlotDecl, Sour
 pub use pattern::{Pattern, VariantPatArgs};
 pub use span::Span;
 pub(crate) use synthetic::{synthetic_decorator, synthetic_field, synthetic_span};
-pub use trivia::{ElemTrivia, Trivia};
+pub use trivia::{Comment, CommentMarker, ElemTrivia, Trivia};
 pub use types::{BuiltinType, TensorDim, TypeRef};

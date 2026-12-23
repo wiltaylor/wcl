@@ -1116,6 +1116,16 @@ pub(crate) fn collect_site_specs<'a>(
     }
 
     let names: Vec<Option<String>> = site_blocks.iter().map(site_name).collect();
+    // A site's name becomes an output directory (`<out>/<name>/`) or file
+    // (`<name>.pdf`), so one holding a path would write outside `--out`.
+    for name in names.iter().flatten() {
+        if !is_slug_safe(name) {
+            return Err(BuildError::BadPage(format!(
+                "site name \"{name}\" is not slug-safe — it names an output \
+                 directory, so it must be non-empty and contain only [A-Za-z0-9_-]"
+            )));
+        }
+    }
     if site_blocks.len() > 1 {
         if names.iter().any(Option::is_none) {
             return Err(BuildError::BadPage(
@@ -1637,7 +1647,7 @@ fn build_site(
     // prior full build's manifest and bail to a full rebuild. A full build
     // drops the manifest first and writes it only once every page is out,
     // so one that fails part-way leaves nothing for a later match.
-    let manifest = nav_manifest(&pages);
+    let manifest = nav_manifest(doc, &pages);
     if target.is_some() {
         if !nav_manifest_matches(out_dir, &manifest) {
             return Ok(SiteBuild {
@@ -2452,12 +2462,34 @@ const NAV_MANIFEST: &str = "pages.json";
 /// first-heading title, in page order. Every page's template reads them —
 /// the auto contents, the page list, prev/next — so a change to any of
 /// them reaches pages whose own source did not change.
-fn nav_manifest(pages: &[(String, String, String)]) -> String {
+///
+/// The `shared` entry covers everything else a page can read from outside
+/// its own source; see [`shared_fingerprint`].
+fn nav_manifest(doc: &Document, pages: &[(String, String, String)]) -> String {
     let entries: Vec<serde_json::Value> = pages
         .iter()
         .map(|(name, _, title)| serde_json::json!([name, title]))
         .collect();
-    serde_json::Value::Array(entries).to_string()
+    serde_json::json!({ "pages": entries, "shared": shared_fingerprint(doc) }).to_string()
+}
+
+/// A digest of every top-level declaration the author wrote that is not a
+/// `page`: each `let`, `fn`, type, field, import and data block. Any page
+/// may read one, so a rebuild that finds the digest changed cannot stop at
+/// the pages declared in the edited file. The embedded stdlib is left out,
+/// since it cannot change between two builds by one binary.
+fn shared_fingerprint(doc: &Document) -> String {
+    use std::hash::{DefaultHasher, Hash as _, Hasher as _};
+    let mut hasher = DefaultHasher::new();
+    for (origin, item) in doc.items_with_source() {
+        if is_library_source(origin)
+            || matches!(item, wcl_lang::ast::Item::Block(b) if b.kind == "page")
+        {
+            continue;
+        }
+        wcl_lang::format::to_source_item(item).hash(&mut hasher);
+    }
+    format!("{:016x}", hasher.finish())
 }
 
 /// Path of the site's navigation manifest under `site_out`.
@@ -2470,8 +2502,8 @@ fn nav_manifest_path(site_out: &Path) -> PathBuf {
 /// Whether the manifest the prior full build left in `site_out` records
 /// exactly `manifest`. The incremental path re-renders only the edited
 /// pages, so it falls back to a full rebuild when a page was added,
-/// removed, reordered or retitled — any of which would leave every other
-/// page's navigation stale. A missing manifest (no prior full build, or
+/// removed, reordered or retitled, or a shared declaration changed — any of
+/// which would leave other pages stale. A missing manifest (no prior full build, or
 /// one that failed part-way) never matches.
 fn nav_manifest_matches(site_out: &Path, manifest: &str) -> bool {
     fs::read_to_string(nav_manifest_path(site_out)).is_ok_and(|on_disk| on_disk == manifest)
@@ -3210,7 +3242,7 @@ fn collect_pages_into<'a>(blocks: impl Iterator<Item = Block<'a>>, out: &mut Vec
     }
 }
 
-/// Whether a page route forms a clean filename / link target.
+/// Whether a page route or site name forms a clean filename / link target.
 fn is_slug_safe(name: &str) -> bool {
     !name.is_empty()
         && name

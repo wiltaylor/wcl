@@ -139,6 +139,9 @@ struct State {
     /// (with their unsaved buffers overlaid) so cross-file imports
     /// resolve.
     root_path: RwLock<Option<PathBuf>>,
+    /// `initializationOptions.root` as the client sent it, when it names
+    /// no file. Reported once the client is ready for messages.
+    missing_root: OnceLock<String>,
     /// The workspace folder as the client named it at `initialize`.
     /// Paths under it go back to the client in that spelling, not the
     /// canonical one the import graph uses.
@@ -151,8 +154,8 @@ struct State {
     buffers: Mutex<Option<Cached<Buffers>>>,
     /// The evaluated root document.
     root: Mutex<Option<Cached<RootResult>>>,
-    /// Every URI the last publish sent diagnostics for, so a file whose
-    /// errors are gone — or that left the import graph — is cleared.
+    /// Every URI the client may still show diagnostics for, so a file
+    /// whose errors are gone — or that left the import graph — is cleared.
     published: Mutex<HashSet<Uri>>,
 }
 
@@ -182,6 +185,7 @@ impl Backend {
                 host: Arc::new(host),
                 docs: DashMap::new(),
                 root_path: RwLock::new(None),
+                missing_root: OnceLock::new(),
                 workspace_dir: OnceLock::new(),
                 encoding: OnceLock::new(),
                 generation: AtomicU64::new(0),
@@ -240,7 +244,14 @@ impl Backend {
                 return;
             }
             for (uri, version, diagnostics) in batch {
+                let cleared = diagnostics.is_empty().then(|| uri.clone());
                 client.publish_diagnostics(uri, diagnostics, version).await;
+                // Forget a cleared file only once the client has heard: a
+                // newer change can abort this pass at any await, and the
+                // next one must still clear what this one did not reach.
+                if let Some(uri) = cleared {
+                    lock(&state.published).remove(&uri);
+                }
             }
         });
         if let Some(previous) = lock(&self.diagnostics).replace(task) {
@@ -262,29 +273,32 @@ impl Backend {
             })
     }
 
+    /// The non-empty `initializationOptions.root`, resolved against the
+    /// first workspace folder. The file may not exist.
+    fn configured_root(params: &InitializeParams) -> Option<PathBuf> {
+        let root = params
+            .initialization_options
+            .as_ref()?
+            .get("root")?
+            .as_str()
+            .filter(|root| !root.is_empty())?;
+        Some(match Backend::workspace_dir(params) {
+            Some(dir) => dir.join(root),
+            None => PathBuf::from(root),
+        })
+    }
+
     /// Resolve the root document path from `initialize` parameters.
     /// Falls back to `<first-workspace-folder>/main.wcl` when no
     /// `initializationOptions.root` is supplied. Returns `None` if
     /// neither path yields an existing file on disk.
     fn resolve_root(params: &InitializeParams) -> Option<PathBuf> {
-        let workspace_dir = Backend::workspace_dir(params);
-        if let Some(opts) = params.initialization_options.as_ref()
-            && let Some(root) = opts.get("root").and_then(|v| v.as_str())
+        if let Some(root) = Backend::configured_root(params)
+            && root.is_file()
         {
-            let candidate = std::path::PathBuf::from(root);
-            let resolved = if candidate.is_absolute() {
-                candidate
-            } else {
-                workspace_dir
-                    .as_ref()
-                    .map(|d| d.join(&candidate))
-                    .unwrap_or(candidate)
-            };
-            if resolved.is_file() {
-                return crate::ctx::canonical_existing(&resolved).ok();
-            }
+            return crate::ctx::canonical_existing(&root).ok();
         }
-        if let Some(dir) = workspace_dir {
+        if let Some(dir) = Backend::workspace_dir(params) {
             let main = dir.join("main.wcl");
             if main.is_file() {
                 return crate::ctx::canonical_existing(&main).ok();
@@ -486,7 +500,7 @@ impl State {
             .iter()
             .map(|(uri, _, _)| uri.clone())
             .chain(by_uri.keys().cloned())
-            .chain(published.drain())
+            .chain(published.iter().cloned())
             .collect();
         let mut batch = Vec::with_capacity(targets.len());
         for uri in targets {
@@ -525,6 +539,11 @@ impl LanguageServer for Backend {
             && self.state.workspace_dir.set(dir).is_err()
         {
             tracing::warn!("initialize received twice; keeping the first workspace folder");
+        }
+        if let Some(root) = Backend::configured_root(&params)
+            && !root.is_file()
+        {
+            let _ = self.state.missing_root.set(root.display().to_string());
         }
         if let Some(p) = Backend::resolve_root(&params) {
             match self.state.root_path.write() {
@@ -594,6 +613,10 @@ impl LanguageServer for Backend {
     }
 
     async fn initialized(&self, _: InitializedParams) {
+        if let Some(root) = self.state.missing_root.get() {
+            let msg = format!("wcl-lsp: the configured root document '{root}' does not exist");
+            self.client.show_message(MessageType::WARNING, msg).await;
+        }
         let msg = match self.root_path() {
             Some(p) => format!("wcl-lsp ready (root: {})", p.display()),
             None => "wcl-lsp ready (no root document; per-file mode)".to_string(),
@@ -668,6 +691,12 @@ impl LanguageServer for Backend {
             // A parse failure is already surfaced by the diagnostics.
             let ast = parse_for_edit(&source, uri.as_str()).ok()?;
             let formatted = wcl_format::to_source(&ast);
+            // The guard `wcl fmt` has: output that does not parse is a
+            // formatter bug, and must not replace the user's text.
+            if let Err(e) = parse_for_edit(&formatted, uri.as_str()) {
+                tracing::error!("formatter output does not parse; keeping the buffer: {e}");
+                return None;
+            }
             if formatted == source {
                 return Some(Vec::new());
             }

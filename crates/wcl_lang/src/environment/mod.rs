@@ -67,6 +67,8 @@ pub struct Environment {
     /// Extra param block kinds for `@declares_kind` derivation, as
     /// `(params kind, alias kind)` pairs.
     param_kind_aliases: Vec<(String, String)>,
+    /// Most user-`fn` calls one document may make. `None` is no limit.
+    max_calls: Option<u64>,
 }
 
 impl std::fmt::Debug for Environment {
@@ -77,6 +79,7 @@ impl std::fmt::Debug for Environment {
             .field("builtins", &self.builtins.keys().collect::<Vec<_>>())
             .field("expander", &self.expander.is_some())
             .field("param_kind_aliases", &self.param_kind_aliases)
+            .field("max_calls", &self.max_calls)
             .finish()
     }
 }
@@ -101,6 +104,7 @@ impl Environment {
             builtins: HashMap::new(),
             expander: None,
             param_kind_aliases: Vec::new(),
+            max_calls: None,
         }
     }
 
@@ -145,6 +149,35 @@ impl Environment {
         self.param_kind_aliases
             .push((params_kind.into(), alias.into()));
         self
+    }
+
+    /// Limit how many user-`fn` calls a document may make over its
+    /// lifetime, `map` and `fold` callbacks included. Past `limit`, a call
+    /// fails with [`EvalError::CallLimitExceeded`](crate::EvalError).
+    ///
+    /// The evaluator already bounds recursion depth and the size of one
+    /// builtin's output, but nested `map`s within those bounds can still
+    /// run for hours. A host that opens documents it does not trust sets
+    /// this. There is no limit by default.
+    ///
+    /// ```
+    /// use wcl_lang::{Document, Environment, EvalError};
+    ///
+    /// let mut env = Environment::new();
+    /// env.set_max_calls(100);
+    /// let src = "@schemaless n = len(map(range(0, 1000), fn(i: i64) -> i64 i))";
+    /// let doc = Document::open_with(src, "untrusted.wcl", &env).unwrap();
+    /// let err = doc.get("n").unwrap().value().unwrap_err();
+    /// assert!(matches!(err, EvalError::CallLimitExceeded { max: 100, .. }));
+    /// ```
+    pub fn set_max_calls(&mut self, limit: u64) -> &mut Self {
+        self.max_calls = Some(limit);
+        self
+    }
+
+    /// The limit [`set_max_calls`](Self::set_max_calls) set, if any.
+    pub(crate) fn max_calls(&self) -> Option<u64> {
+        self.max_calls
     }
 
     /// Whether `kind` is a registered alias for the `params_kind` param

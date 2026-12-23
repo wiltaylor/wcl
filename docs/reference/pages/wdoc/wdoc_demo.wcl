@@ -169,7 +169,7 @@ CONSOLE
 
   list {
     li "**Comments survive.** A `#` or `//` comment inside a child is part of the tree, and it is printed. Use one to annotate the example."
-    li "**The formatter normalises.** `//` comes out as `#`, the formatter redoes your alignment, reflows a one-line block onto several, and respells any value it spells differently. The listing under [Diagram previews](#diagram-previews) is the proof: each `process` takes one line in this page's source and prints on three."
+    li "**The formatter normalises.** The formatter redoes your alignment, reflows a one-line block onto several, and respells any value it spells differently. The listing under [Diagram previews](#diagram-previews) is the proof: each `process` takes one line in this page's source and prints on three."
     li "**Only blocks are printed.** The demo's own `title`, `diagram` and `id` fields are the demo's, not the example's, and never appear in the listing."
   }
 
@@ -191,16 +191,16 @@ demo {
 WCL
   }
 
-  p "The listing that reaches the page holds both `list` blocks, both comments rewritten to `#`, the trailing comment re-aligned, and no sign of the `title`. The blank line you left between the two blocks does not survive:"
+  p "The listing that reaches the page holds both `list` blocks, both comments, the trailing one re-aligned, and no sign of the `title`. The blank line you left between the two blocks does not survive:"
 
   code wcl {
     source = <<'WCL'
 list {
-  # the default is a bullet list
+  // the default is a bullet list
   li "Plain item"
 }
 list {
-  style = :numbered  # opt in to numbering
+  style = :numbered  // opt in to numbering
   li "First step"
 }
 WCL
