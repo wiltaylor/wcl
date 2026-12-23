@@ -119,7 +119,10 @@ impl Emitter<'_> {
                 ..
             } => {
                 let entry = self.patterns.images().register(source);
-                out.push(image_ref(alt.as_deref().unwrap_or_default(), &entry.url));
+                out.push(image_ref(
+                    alt.as_deref().unwrap_or_default(),
+                    &self.patterns.markdown_url(&entry.url),
+                ));
                 if let Some(caption) = caption {
                     self.push_para(caption, out);
                 }
@@ -134,7 +137,9 @@ impl Emitter<'_> {
                 // a link, a local one is copied out and linked.
                 let url = match crate::blocks::video::online_url(source) {
                     Some(url) => url,
-                    None => self.patterns.videos().register(source, "video"),
+                    None => self
+                        .patterns
+                        .markdown_url(&self.patterns.videos().register(source, "video")),
                 };
                 let label = title
                     .clone()
@@ -147,7 +152,11 @@ impl Emitter<'_> {
                 // silently, exactly as the `file` block does.
                 let entry = self.patterns.files().register(path, "");
                 if let Some(label) = label {
-                    out.push(format!("[{}]({})", escape_link_text(label), entry.url));
+                    out.push(format!(
+                        "[{}]({})",
+                        escape_link_text(label),
+                        self.patterns.markdown_url(&entry.url)
+                    ));
                 }
             }
             // The Markdown target keeps math textual rather than
@@ -209,7 +218,7 @@ impl Emitter<'_> {
                                 Some(target) => format!(
                                     "[{}]({})",
                                     escape_link_text(&label),
-                                    self.patterns.resolve_href(target)
+                                    self.patterns.markdown_href(target)
                                 ),
                                 None => escape_link_text(&label),
                             };

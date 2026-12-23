@@ -781,7 +781,7 @@ fn resolve_path(out: &Path, rel: &str) -> PathBuf {
         return out.join("index.html");
     }
     let candidate = out.join(rel);
-    if candidate.is_dir() {
+    if candidate.is_dir() && (rel.ends_with('/') || !out.join(format!("{rel}.html")).exists()) {
         return candidate.join("index.html");
     }
     if candidate.extension().is_some() {

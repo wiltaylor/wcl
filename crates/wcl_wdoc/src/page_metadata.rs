@@ -95,7 +95,7 @@ pub(crate) fn register(env: &mut Environment) {
 /// Assemble the metadata record one page sees: its contents, its
 /// position in the reading order, and its headings.
 fn metadata_value(site: &SiteIndex, page_name: &str, content: &[Value]) -> Value {
-    let href = format!("{page_name}.html");
+    let href = crate::routes::page_href(page_name);
     let current_index = site.positions.get(&href).copied();
     let entry_at_offset = |offset: isize| {
         current_index

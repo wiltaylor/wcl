@@ -97,7 +97,7 @@ page setup {
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| label | `identifier` | The page name. Becomes `<name>.html` or `<name>.md`. |
+| label | `identifier` | The page name. Becomes `<name>.html` or `<name>.md`. Names of `A-Za-z0-9_-` separated by `/`; quote it when it has a `/` or a `-`: `page "blog/first"` writes `blog/first.html`. The first name must not be `_wdoc`. |
 | `id` | `identifier?` | An explicit HTML id on the page. |
 | `title` | `utf8?` | The browser tab title. Falls back to the page name. |
 | `template` | `symbol?` | Overrides the site's `default_template` for this page. |
@@ -138,15 +138,23 @@ Page names are unique **per site**, so two sites may each hold a page named `ind
 
 ### The start page
 
-`start = true` marks the site's landing page. The build copies it to `index.html`, and the page
-stays reachable at its own `<name>.html`. At most one page per site may set it. With no `start`
+`start = true` marks the site's landing page. The build also writes it to `index.html`, in
+place of a page named `index`, and it stays reachable at its own `<name>.html`. At most one page per site may set it. With no `start`
 page, a page named `index` is the landing page. A single-site build with neither writes **no**
 `index.html`; only a sub-site of a multi-site build falls back to a redirect to its first page
 (below).
 
+### URLs count from the site's folder
+
+A relative URL (`p.href`, `img/logo.png`, `_wdoc/x.js`, a `url(…)` in CSS) counts from the
+site's **output folder** on every page. The build adds the `../` for a page in a folder. A URL
+that starts with `./` or `../` counts from the page itself and is left alone, and so is a URL
+inside a `<script>` body.
+
 ### Cross-page links
 
-Write a Markdown-style link in any prose. The URL is a bare **page name**, not a path:
+Write a Markdown-style link in any prose. The URL is the **page name**, whichever page the link is
+on, never a relative path (`[x](blog/first)`):
 
 ```wcl
 p "See [the setup page](setup), or jump to [the blog](blog:index)."

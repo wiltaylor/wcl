@@ -127,18 +127,22 @@ CONSOLE
 
   p "The page's label is not decoration. It is the route. A page named `deploying` becomes `deploying.html` in an HTML build and `deploying.md` in a Markdown one, and `[the plan](deploying)` anywhere in the site resolves to it."
 
-  p "Because the name becomes a filename, it is constrained. A route must be non-empty and built only from `A-Za-z0-9_-`. A bare identifier label always passes, so you rarely meet the rule. A quoted label lets you break it:"
+  p "Because the name becomes a filename, it is constrained. A route is one or more names built only from `A-Za-z0-9_-`, separated by `/`. A bare identifier label always passes, so you rarely meet the rule. A quoted label lets you break it:"
 
   code console {
     source = <<'CONSOLE'
 $ wcl wdoc build a.wcl --out _o
-page route "getting started" is not slug-safe — a generated page name must be
-non-empty and contain only [A-Za-z0-9_-]; build one with e.g.
-`to_lower(replace(s, " ", "-"))`
+page name "getting started" is not a clean path — it must be one or more names
+of [A-Za-z0-9_-] separated by `/`, and the first must not be `_wdoc`; build a
+generated one with e.g. `to_lower(replace(s, " ", "-"))`
 CONSOLE
   }
 
   p "Write `page \"getting-started\"` instead and it builds to `getting-started.html`. The quotes are needed there only because a hyphen is not legal in a bare identifier. See [Blocks and labels](lang_documents#blocks-and-labels)."
+
+  p "A `/` in the name puts the page in a folder. `page \"blog/first\"` builds to `blog/first.html`, and the link to it is `[the first post](blog/first)`, the same from every page. The build works out the `../` for each page. So a link, an icon or a stylesheet needs no change when you move a page into a folder."
+
+  p "The same rule holds for a URL you write yourself in a template or in raw HTML. A relative URL such as `img/logo.png` counts from the site's output folder, whichever page it lands on. A URL that starts with `./` or `../` counts from the page itself, and the build leaves it alone."
 
   p "Routes are unique **per site**. Two pages of one site sharing a name would silently overwrite each other's file, so the build refuses:"
 
@@ -167,7 +171,7 @@ CONSOLE
     li "Otherwise a page literally named `index` already wrote `index.html`."
   }
 
-  p "The first wins outright: a site with both a `start` page and a page named `index` serves the `start` page at `/`, because the copy runs after the pages are written. The `index` page is still there under its own name, and nothing warns you. Pick one mechanism per site."
+  p "The first wins outright: a site with both a `start` page and a page named `index` serves the `start` page at `/`. The build does not write the `index` page at all, and nothing warns you. Pick one mechanism per site."
 
   p "With neither, a single-site build produces no `index.html` at all. The pages are there, the directory has no landing page, and a server will show you its own listing. That is worth checking before you deploy. A multi-site build fills the gap instead: any site of that build with no landing page gets a small generated `index.html` that redirects to its first page, so `/` and every `/<site>/` go somewhere."
 
@@ -497,9 +501,9 @@ CONSOLE
   p "Reading it top to bottom: `brand/` is the copied `assets` folder, `handbook/` is the sub-site, and `home.html` / `product.html` / `index.html` are the root site rendering flat beside it. `index.html` is the copy of `home.html` that `start = true` produced. Four rules explain that shape, and they hold for every build:"
 
   list {
-    li "**One `.html` per page**, named after the page's route, in its site's directory."
+    li "**One `.html` per page**, named after the page's route, in its site's directory. A route with a `/` in it adds the folders it names."
     li "**The root site renders flat** at `--out`. Every other site renders under `<out>/<name>/`. A single-site document, and a `--site` build, are the flat case."
-    li "**`index.html` is a copy**, not a redirect, when a `start` page produced it. The page stays reachable at its own name as well."
+    li "**`index.html` is a full page**, not a redirect, when a `start` page produced it. The page stays reachable at its own name as well."
     li "**Each site owns a `_wdoc/` directory** holding what its own pages reference: the favicon, the book typography, the shared icon sprite, the search index, and the small player scripts an interactive block pulls in. The last three are paid for only on use. There are no player scripts in the listing above because no page used one, and no icon sprite because no page drew an icon. It also holds `pages.json`, the site's page list, which a later rebuild compares against to decide whether navigation changed ([Output targets](wdoc_outputs))."
   }
 

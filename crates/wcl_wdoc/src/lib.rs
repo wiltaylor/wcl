@@ -56,6 +56,7 @@ mod native;
 mod page_metadata;
 pub mod pdf;
 mod render;
+mod routes;
 #[cfg(feature = "serve")]
 pub mod serve;
 mod svg;

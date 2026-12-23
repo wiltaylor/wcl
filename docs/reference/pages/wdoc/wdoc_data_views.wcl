@@ -514,7 +514,7 @@ WCL
 
   callout "A generated route is a slug" {
     kind = :note
-    body  = "The page's interpolated label becomes its route, so it must be non-empty, hold only `A-Za-z0-9_-`, and be unique within its site. A colliding or space-bearing route fails the build. Build one from prose with `to_lower(replace(name, \" \", \"-\"))`. Links to a generated page resolve normally, because the pages exist before the link checker runs. A link whose target is computed from the same data works."
+    body  = "The page's interpolated label becomes its route, so it must be one or more names of `A-Za-z0-9_-` separated by `/`, and be unique within its site. A colliding or space-bearing route fails the build. Build one from prose with `to_lower(replace(name, \" \", \"-\"))`. Links to a generated page resolve normally, because the pages exist before the link checker runs. A link whose target is computed from the same data works."
   }
 
   p "A repeater also composes with itself and with components in any order. A repeater inside a component body, a component instance inside a repeater body, a repeater inside a repeater: all ordinary. Diagram shapes are where that composition pays off most. See [Connections and routing](wdoc_diagram_connections) for a graph whose nodes and edges both come from one list."

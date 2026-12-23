@@ -156,8 +156,7 @@ fn link_target(href: &str, dests: &HashMap<String, usize>) -> Option<Target> {
             href.to_string(),
         ))));
     }
-    let path = href.split('#').next().unwrap_or(href);
-    let name = path.strip_suffix(".html")?;
+    let name = crate::routes::href_page(href)?;
     let &page_index = dests.get(name)?;
     Some(Target::Destination(
         XyzDestination::new(page_index, Point::from_xy(0.0, 0.0)).into(),

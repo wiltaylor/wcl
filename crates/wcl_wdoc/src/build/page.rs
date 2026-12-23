@@ -6,7 +6,7 @@ use std::path::Path;
 
 use wcl_lang::{Block, Document, Value};
 
-use super::assets::write_asset;
+use super::assets::{create_parent, write_asset};
 use super::check::BuildError;
 use super::sites::{SiteSpec, collect_duplicate_id};
 use super::slots::{declared_slots, expand_page_repeaters, site_declared_slot_names};
@@ -17,6 +17,7 @@ use crate::html::{
 };
 use crate::inline::InlinePatterns;
 use crate::render::{field_bool, field_symbol, field_utf8, label_string};
+use crate::routes::{depth, page_href, relativize_html};
 
 /// Which interactive players a site uses, so each page loads only the
 /// `<script>` tags it needs. Computed once per site in [`build_site`].
@@ -120,6 +121,8 @@ pub(super) struct PageRenderCtx<'a> {
     pub(super) inline_patterns: &'a InlinePatterns,
     /// Template applied to pages that name none.
     pub(super) default_template: Option<&'a str>,
+    /// The page marked `start = true`, if any.
+    pub(super) start: Option<&'a str>,
     /// The site title, shown in the chrome.
     pub(super) site_title: Option<&'a str>,
     /// Whether to render the light/dark toggle.
@@ -205,7 +208,7 @@ pub(super) fn build_collection_page(
     }
     let head = format!("{}{}", ctx.head_extra, rendered.head);
     let html = render_page(&title, ctx.css, &rendered.body, Some(ctx.favicon), &head);
-    write_html_page(&ctx.out_dir.join("index.html"), &html, ctx.scan)?;
+    write_html_page(ctx.out_dir, "index", &html, ctx.scan)?;
     Ok(1)
 }
 
@@ -252,7 +255,7 @@ pub(super) fn page_heading_title(page: &Block<'_>) -> Option<String> {
         .filter(|title| !title.is_empty())
 }
 
-/// Render one ordinary page to `<name>.html`. Returns the page's
+/// Render one ordinary page to its own file. Returns the page's
 /// search-index entry when the site has `search = true`.
 pub(super) fn build_normal_page(
     ctx: &PageRenderCtx<'_>,
@@ -380,11 +383,16 @@ pub(super) fn build_normal_page(
         &head,
     );
 
-    write_html_page(
-        &ctx.out_dir.join(format!("{page_name}.html")),
-        &html,
-        ctx.scan,
-    )?;
+    // Landing page: the page marked `start` is also this site's `index.html`,
+    // so `/` (or `/<site>/`) serves it without needing a page literally named
+    // `index` — and in place of one. It stays reachable under its own name.
+    let is_start = ctx.start == Some(page_name.as_str());
+    if page_name != "index" || ctx.start.is_none() || is_start {
+        write_html_page(ctx.out_dir, &page_name, &html, ctx.scan)?;
+    }
+    if is_start && page_name != "index" {
+        write_html_page(ctx.out_dir, "index", &html, ctx.scan)?;
+    }
     if !ctx.search {
         return Ok(None);
     }
@@ -394,7 +402,7 @@ pub(super) fn build_normal_page(
     let text = crate::html::plain_text(&content);
     let title = rendered.page_heading.unwrap_or_else(|| page_name.clone());
     Ok(Some(SearchEntry {
-        href: format!("{page_name}.html"),
+        href: page_href(&page_name),
         title,
         text,
     }))
@@ -426,7 +434,18 @@ impl SearchEntry {
 /// Every HTML file a build produces goes through here, so the class lint
 /// sees exactly what shipped — the one place the "scan the output" half of
 /// [`crate::css_lint`] is fed.
-pub(super) fn write_html_page(path: &Path, html: &str, scan: &ClassScan) -> Result<(), BuildError> {
+///
+/// `name` is the page's name: its URLs count from the site's folder, and are
+/// made relative to the page's own folder here.
+pub(super) fn write_html_page(
+    out_dir: &Path,
+    name: &str,
+    html: &str,
+    scan: &ClassScan,
+) -> Result<(), BuildError> {
+    let path = &out_dir.join(page_href(name));
+    let html = &*relativize_html(html, depth(name));
+    create_parent(path)?;
     scan.record_markup(path, html);
     fs::write(path, html).map_err(|e| BuildError::Io(e, format!("write {}", path.display())))
 }

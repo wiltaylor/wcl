@@ -867,7 +867,7 @@ impl Flow<'_, '_> {
                     y: baseline - title.ascent,
                     w: self.content_w - indent,
                     h: lh,
-                    href: format!("{name}.html"),
+                    href: crate::routes::page_href(name),
                 });
             }
             self.cy += lh + ENTRY_SPACE;

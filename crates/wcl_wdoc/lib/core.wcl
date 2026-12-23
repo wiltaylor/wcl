@@ -199,7 +199,7 @@ symbol_set IconPos { center top_left top_right bottom_left bottom_right left rig
 
 @block("page")
 type Page {
-  @doc("The page name (the inline label); becomes the output filename (`<name>.html` / `.md`).")
+  @doc("The page name (the inline label); becomes the output path (`<name>.html` / `.md`). A `/` puts the page in a folder: `page \"blog/first\"`.")
   @inline(0) name: identifier
   @doc("Optional explicit HTML id.")
   id: identifier?

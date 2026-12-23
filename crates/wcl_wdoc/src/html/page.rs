@@ -12,6 +12,7 @@ use crate::blocks::highlight;
 use crate::blocks::icons::IconRegistry;
 use crate::inline::InlinePatterns;
 use crate::render::*;
+use crate::routes::page_href;
 use crate::svg::*;
 
 use super::*;
@@ -174,12 +175,7 @@ pub(crate) fn toc_to_value(nodes: &[TocNode]) -> Value {
         "TocEntry",
         "title",
         &|n: &TocNode| n.title.clone(),
-        &|n: &TocNode| {
-            n.page
-                .as_ref()
-                .map(|p| format!("{p}.html"))
-                .unwrap_or_default()
-        },
+        &|n: &TocNode| n.page.as_ref().map(|p| page_href(p)).unwrap_or_default(),
         &|n: &TocNode| n.children.as_slice(),
     )
 }
@@ -285,7 +281,7 @@ pub(crate) fn menu_to_value(nodes: &[MenuNode]) -> Value {
         "label",
         &|n: &MenuNode| n.label.clone(),
         &|n: &MenuNode| match (&n.page, &n.href) {
-            (Some(p), _) => format!("{p}.html"),
+            (Some(p), _) => page_href(p),
             (None, Some(h)) => h.clone(),
             (None, None) => String::new(),
         },
@@ -301,7 +297,7 @@ pub(crate) fn footer_to_value(nodes: &[FooterButtonNode], patterns: &InlinePatte
             .iter()
             .map(|button| {
                 let href = match (&button.page, &button.href) {
-                    (Some(page), _) => format!("{page}.html"),
+                    (Some(page), _) => page_href(page),
                     (None, Some(href)) => href.clone(),
                     (None, None) => String::new(),
                 };
@@ -821,7 +817,7 @@ fn page_handle_value<'a>(
 
     let mut fields = BTreeMap::new();
     fields.insert("name".to_string(), Value::Utf8(name.to_string()));
-    fields.insert("href".to_string(), Value::Utf8(format!("{name}.html")));
+    fields.insert("href".to_string(), Value::Utf8(page_href(name)));
     fields.insert(
         "title".to_string(),
         Value::Utf8(field_utf8(page, "title").unwrap_or_else(|| name.to_string())),

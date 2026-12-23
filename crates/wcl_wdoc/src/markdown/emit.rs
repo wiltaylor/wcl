@@ -363,7 +363,7 @@ impl Emitter<'_> {
         fs::write(&path, ensure_svg_namespace(svg))
             .map_err(|e| BuildError::Io(e, format!("write {}", path.display())))?;
         // The SVG lands in `<root>/_wdoc/`, referenced root-relatively.
-        Ok(format!("{ASSET_DIR}/{file}"))
+        Ok(self.patterns.markdown_url(&format!("{ASSET_DIR}/{file}")))
     }
 
     /// Alt text for a generated SVG: the block's `title`, else its `id`, else
@@ -453,7 +453,7 @@ impl Emitter<'_> {
         let source = label_string(block)?;
         let entry = self.patterns.images().register(&source);
         let alt = field_utf8(block, "alt").unwrap_or_default();
-        Some(image_ref(&alt, &entry.url))
+        Some(image_ref(&alt, &self.patterns.markdown_url(&entry.url)))
     }
 
     /// A `file` block: register the source (copied into its `dir` after the
@@ -464,7 +464,11 @@ impl Emitter<'_> {
         let dir = field_utf8(block, "dir").unwrap_or_default();
         let entry = self.patterns.files().register(&source, &dir);
         let text = field_utf8(block, "as")?;
-        Some(format!("[{}]({})", escape_link_text(&text), entry.url))
+        Some(format!(
+            "[{}]({})",
+            escape_link_text(&text),
+            self.patterns.markdown_url(&entry.url)
+        ))
     }
 }
 
@@ -592,6 +596,9 @@ fn sanitize(name: &str) -> String {
         .map(|c| {
             if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
                 c
+            } else if c == '/' {
+                // No page name holds a `.`, so `a/b` cannot meet `a-b`.
+                '.'
             } else {
                 '-'
             }

@@ -152,8 +152,8 @@ site docbook {
 }
 ```
 
-A generated page's **route is its interpolated label**, so it must be non-empty, contain only
-`A-Za-z0-9_-`, and be unique within the site. Build a slug from prose with
+A generated page's **route is its interpolated label**, so it must be one or more
+names of `A-Za-z0-9_-` separated by `/`, and be unique within the site. Build a slug from prose with
 `to_lower(replace(s, " ", "-"))`.
 
 Components and repeaters compose in both directions: a repeater may sit in a component body

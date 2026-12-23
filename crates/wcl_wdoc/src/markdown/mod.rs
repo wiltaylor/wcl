@@ -28,10 +28,11 @@ use crate::blocks::diagram::tileset::TilesetRegistry;
 use crate::blocks::icons::IconRegistry;
 use crate::blocks::image::ImageRegistry;
 use crate::build::{
-    BuildError, BuildReport, SiteSpec, collect_pages, collect_site_specs, page_name,
+    BuildError, BuildReport, SiteSpec, collect_pages, collect_site_specs, create_parent, page_name,
     root_site_name, schema_registry, site_start_page,
 };
 use crate::inline::InlinePatterns;
+use crate::routes;
 
 /// Render `file` to a folder of Markdown pages (plus SVG assets) under
 /// `out_dir`. Returns the number of pages written and the pass's warnings.
@@ -134,18 +135,6 @@ pub fn markdown(
             )?;
             count += pages;
             warnings.extend(site_warnings);
-
-            // Landing-page parity with the HTML build: copy the `start` page (or
-            // none) to `index.md` so `<site>/` has an entry point.
-            if let Some(start) = site_start_page(spec)?
-                && start != "index"
-            {
-                let src = site_out.join(format!("{start}.md"));
-                let dst = site_out.join("index.md");
-                fs::copy(&src, &dst).map_err(|e| {
-                    BuildError::Io(e, format!("copy {} to index.md", src.display()))
-                })?;
-            }
         }
         if multi && root_site.is_none() {
             write_chooser_index(out_dir, &build_set)?;
@@ -231,14 +220,28 @@ fn markdown_site(
         .and_then(|b| crate::render::field_symbol(b, "default_template"));
     patterns.set_site_context(spec.name.clone(), default_template);
 
+    let start = site_start_page(spec)?;
     let mut count = 0;
     for page in &spec.pages {
         let Some(pn) = page_name(page) else {
             return Err(BuildError::BadPage("page has no name label".into()));
         };
-        let md = emit::emit_page(doc, page, &pn, &patterns, base_dir, out_dir)?;
-        let path = out_dir.join(format!("{pn}.md"));
-        fs::write(&path, md).map_err(|e| BuildError::Io(e, format!("write {}", path.display())))?;
+        let write = |route: &str| -> Result<(), BuildError> {
+            patterns.set_markdown_depth(routes::depth(route));
+            let md = emit::emit_page(doc, page, &pn, &patterns, base_dir, out_dir)?;
+            let path = out_dir.join(routes::page_markdown(route));
+            create_parent(&path)?;
+            fs::write(&path, md).map_err(|e| BuildError::Io(e, format!("write {}", path.display())))
+        };
+        // Landing-page parity with the HTML build: the `start` page is also
+        // the site's `index.md`, in place of a page of that name.
+        let is_start = start.as_deref() == Some(pn.as_str());
+        if pn != "index" || start.is_none() || is_start {
+            write(&pn)?;
+        }
+        if is_start && pn != "index" {
+            write("index")?;
+        }
         count += 1;
     }
 

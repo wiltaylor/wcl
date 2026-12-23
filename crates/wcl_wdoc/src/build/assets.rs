@@ -59,6 +59,15 @@ pub(crate) fn asset_destination(out_dir: &Path, relative: &Path) -> std::io::Res
     Ok(dest)
 }
 
+/// Create the folder `path` sits in.
+pub(crate) fn create_parent(path: &Path) -> Result<(), BuildError> {
+    let Some(dir) = path.parent() else {
+        return Ok(());
+    };
+    fs::create_dir_all(dir)
+        .map_err(|e| BuildError::Io(e, format!("create_dir_all {}", dir.display())))
+}
+
 /// Write one bundled asset `bytes` to `<out>/_wdoc/<name>`, creating the
 /// `_wdoc/` directory if needed. The single create-dir + write + error-map
 /// path every bundled-asset writer shares (players, fonts, favicon, sprite).

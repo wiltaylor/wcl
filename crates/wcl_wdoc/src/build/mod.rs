@@ -10,7 +10,7 @@ mod page;
 mod sites;
 mod slots;
 
-pub(crate) use assets::asset_destination;
+pub(crate) use assets::{asset_destination, create_parent};
 pub use check::{BuildError, SchemaViolations};
 pub(crate) use check::{render_plain_diagnostic, schema_failure};
 pub(crate) use sites::{
@@ -32,6 +32,7 @@ use crate::html::{
 };
 use crate::inline::InlinePatterns;
 use crate::render::{Warnings, escape_html, field_bool, field_symbol, field_utf8, field_utf8_list};
+use crate::routes::{other_site_href, page_href};
 use assets::{
     WDOC_SEARCH_JS, copy_dir_all, write_asset, write_book_font_assets, write_default_favicon,
     write_icon_sprite, write_terminal_assets,
@@ -448,6 +449,23 @@ fn build_inner(
     // output root instead of a subdirectory).
     let root_site = root_site_name(&specs)?;
 
+    // The root site's folders and the other sites' folders share one parent.
+    if let Some(root) = specs
+        .iter()
+        .find(|s| s.name == root_site && s.name.is_some())
+    {
+        for page in root.pages.iter().filter_map(page_name) {
+            if let Some((folder, _)) = page.split_once('/')
+                && specs.iter().any(|s| s.name.as_deref() == Some(folder))
+            {
+                return Err(BuildError::BadPage(format!(
+                    "page \"{page}\" of the root site is written into the folder of \
+                     the site \"{folder}\"; rename one of them"
+                )));
+            }
+        }
+    }
+
     let build_set: Vec<&SiteSpec> = match site_filter {
         Some(want) => {
             let chosen: Vec<&SiteSpec> = specs
@@ -550,18 +568,6 @@ fn build_inner(
                         // a presentation deck) — give up and full-rebuild.
                         return Ok(None);
                     }
-                    // Re-copy the landing `index.html` when the start page was
-                    // among those re-rendered.
-                    if let Some(start) = site_start_page(spec)?
-                        && start != "index"
-                        && site_targets.contains(&start)
-                    {
-                        let src = site_out.join(format!("{start}.html"));
-                        let dst = site_out.join("index.html");
-                        fs::copy(&src, &dst).map_err(|e| {
-                            BuildError::Io(e, format!("copy {} to index.html", src.display()))
-                        })?;
-                    }
                     rendered.extend(built.rendered);
                 }
                 Ok(Some(rendered))
@@ -623,19 +629,6 @@ fn build_inner(
             )?;
             count += built.count;
             warnings.extend(built.warnings);
-            // Landing page: a page marked `start` is copied to this site's
-            // `index.html`, so `/` (or `/<site>/`) serves it without needing
-            // a page literally named `index`. The page also stays reachable
-            // at its own `<name>.html`.
-            if let Some(start) = site_start_page(spec)?
-                && start != "index"
-            {
-                let src = site_out.join(format!("{start}.html"));
-                let dst = site_out.join("index.html");
-                fs::copy(&src, &dst).map_err(|e| {
-                    BuildError::Io(e, format!("copy {} to index.html", src.display()))
-                })?;
-            }
             // Fall back to a redirect index for a multi-site sub-site that has
             // neither a `start` nor an `index` page (no-op if one now exists).
             if multi {
@@ -709,7 +702,7 @@ fn site_layout(
     let (home_href, home_title) = if at_root || !multi {
         (String::new(), String::new())
     } else {
-        ("../index.html".to_string(), root_title.to_string())
+        (other_site_href(1, "index.html"), root_title.to_string())
     };
     (site_out, current_prefix, home_href, home_title)
 }
@@ -826,6 +819,7 @@ fn build_site(
         .as_ref()
         .and_then(|b| field_symbol(b, "default_template"));
     validate_slot_contracts(doc, spec)?;
+    let start = site_start_page(spec)?;
     let site_title = spec.block.as_ref().and_then(|b| field_utf8(b, "title"));
     let theme_toggle = spec
         .block
@@ -864,7 +858,7 @@ fn build_site(
         .filter_map(|p| {
             page_name(p).map(|n| {
                 let title = page_heading_title(p).unwrap_or_else(|| n.clone());
-                (n.clone(), format!("{n}.html"), title)
+                (n.clone(), page_href(&n), title)
             })
         })
         .collect();
@@ -1028,6 +1022,7 @@ fn build_site(
         head_extra: &head_extra,
         inline_patterns: &inline_patterns,
         default_template: default_template.as_deref(),
+        start: start.as_deref(),
         site_title: site_title.as_deref(),
         theme_toggle,
         toc: &toc_value,
@@ -1177,11 +1172,12 @@ fn ensure_site_index(out_dir: &Path, spec: &SiteSpec<'_>) -> Result<(), BuildErr
     let Some(first) = spec.pages.iter().find_map(page_name) else {
         return Ok(());
     };
+    let first = page_href(&first);
     let html = format!(
         "<!DOCTYPE html><html><head><meta charset=\"utf-8\">\
-         <meta http-equiv=\"refresh\" content=\"0; url={first}.html\">\
+         <meta http-equiv=\"refresh\" content=\"0; url={first}\">\
          <title>Redirecting…</title></head>\
-         <body><a href=\"{first}.html\">Continue</a></body></html>"
+         <body><a href=\"{first}\">Continue</a></body></html>"
     );
     fs::write(&index, html).map_err(|e| BuildError::Io(e, format!("write {}", index.display())))?;
     Ok(())
@@ -1215,7 +1211,7 @@ fn write_chooser_index(
     write_default_favicon(out_dir)?;
     let favicon = format!("{}/favicon.svg", crate::blocks::terminal::ASSET_DIR);
     let html = render_page("index", css, &body, Some(&favicon), "");
-    write_html_page(&out_dir.join("index.html"), &html, scan)
+    write_html_page(out_dir, "index", &html, scan)
 }
 
 /// Build the verbatim `<head>` HTML for a site's `stylesheets` / `fonts`

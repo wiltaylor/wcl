@@ -1,12 +1,15 @@
 // wdoc site search. Attaches to every `.wdoc-search` box (rendered by a
 // template when the site sets `search = true`), lazily fetches the
-// build-time index at `_wdoc/search-index.json` (a sibling of every
-// page, so a relative path works when the site is served), and renders
+// build-time index beside this script (found through the script's own URL,
+// so it works from a page in any folder), and renders
 // ranked page links as you type.
 (function () {
   'use strict';
 
-  var INDEX_URL = '_wdoc/search-index.json';
+  // Both the index and the hrefs in it count from the site's folder, which
+  // is one up from this script.
+  var SITE = document.currentScript.src.replace(/_wdoc\/[^/]*$/, '');
+  var INDEX_URL = SITE + '_wdoc/search-index.json';
   var MAX_RESULTS = 8;
 
   function tokens(q) {
@@ -92,7 +95,7 @@
         }
         hits.forEach(function (h) {
           var a = document.createElement('a');
-          a.href = h.e.href;
+          a.href = SITE + h.e.href;
           a.className = 'wdoc-search-hit';
           var t = document.createElement('span');
           t.className = 'wdoc-search-hit-title';

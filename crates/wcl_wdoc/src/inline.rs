@@ -27,6 +27,7 @@ use crate::blocks::video::VideoRegistry;
 use crate::html::render_styles;
 use crate::pdf::ir::{FontFamily, InlineRun, TextStyle};
 use crate::render::{ALLOWED_URL_SCHEMES, UrlUse, escape_html, url_allowed, url_scheme};
+use crate::routes;
 
 /// Maximum recursion depth when re-tokenizing a match's text
 /// fields. Keeps a self-referential pattern from blowing the
@@ -116,6 +117,10 @@ pub(crate) struct InlinePatterns {
     /// lowering writes any nested diagram SVGs under `<output_dir>/_wdoc/`,
     /// exactly like the Markdown backend's page emitter.
     output_dir: RefCell<std::path::PathBuf>,
+    /// How many folders down the Markdown page being written sits, for
+    /// [`markdown_url`](Self::markdown_url). HTML pages are rewritten whole
+    /// when they are written, so this stays 0 there.
+    markdown_depth: std::cell::Cell<usize>,
     /// The current site's resolved UI/application theme — what `wf_*`
     /// wireframe elements bake their colours from (separate from the
     /// document theme). Set per site by the build (`set_ui_theme`), it
@@ -267,6 +272,7 @@ impl InlinePatterns {
             videos,
             files,
             output_dir: RefCell::new(std::path::PathBuf::new()),
+            markdown_depth: std::cell::Cell::new(0),
             ui_theme: RefCell::new(crate::render::UiTheme::default()),
             backend,
             vis_site: RefCell::new(None),
@@ -699,13 +705,19 @@ impl InlinePatterns {
             match self.site_pages.get(site) {
                 Some(pages) if pages.contains(page) => {
                     if Some(site) == self.current_site.as_deref() {
-                        return format!("{page}.html{fragment}");
+                        return format!("{}{fragment}", routes::page_href(page));
                     }
                     // Walk up out of the current site's subdirectory (if
                     // any), then down into the target site's prefix.
                     let up = self.current_prefix.matches('/').count();
                     let prefix = self.site_prefix.get(site).map_or("", String::as_str);
-                    return format!("{}{prefix}{page}.html{fragment}", "../".repeat(up));
+                    return format!(
+                        "{}{fragment}",
+                        routes::other_site_href(
+                            up,
+                            &format!("{prefix}{}", routes::page_href(page))
+                        )
+                    );
                 }
                 Some(_) => self
                     .link_errors
@@ -721,7 +733,7 @@ impl InlinePatterns {
             return String::new();
         }
         if self.page_names.contains(target) {
-            return format!("{target}.html{fragment}");
+            return format!("{}{fragment}", routes::page_href(target));
         }
         self.link_errors
             .borrow_mut()
@@ -799,11 +811,22 @@ impl InlinePatterns {
         }
     }
 
+    /// Say how deep the Markdown page about to be written sits.
+    pub(crate) fn set_markdown_depth(&self, depth: usize) {
+        self.markdown_depth.set(depth);
+    }
+
+    /// `url`, which counts from the site's output folder, as written on the
+    /// current Markdown page.
+    pub(crate) fn markdown_url(&self, url: &str) -> String {
+        routes::relative_url(url, self.markdown_depth.get()).into_owned()
+    }
+
     /// Resolve a link `href` for Markdown output. Reuses [`resolve_href`]
     /// (so a bad internal page link still records a build error), but points
     /// an internal page link at its `.md` sibling instead of `.html`;
     /// external / anchor / path-relative hrefs pass through unchanged.
-    fn markdown_href(&self, href: &str) -> String {
+    pub(crate) fn markdown_href(&self, href: &str) -> String {
         let resolved = self.resolve_href(href);
         if is_external_href(href) {
             return resolved;
@@ -812,10 +835,11 @@ impl InlinePatterns {
             Some(i) => (&resolved[..i], &resolved[i..]),
             None => (resolved.as_str(), ""),
         };
-        match path.strip_suffix(".html") {
-            Some(stem) => format!("{stem}.md{frag}"),
+        let url = match path.strip_suffix(".html") {
+            Some(stem) => format!("{}{frag}", routes::page_markdown(stem)),
             None => resolved,
-        }
+        };
+        self.markdown_url(&url)
     }
 }
 
@@ -910,16 +934,11 @@ fn is_external_href(href: &str) -> bool {
 }
 
 /// Whether `href` has the `site:page` shape of a cross-site link: two
-/// identifier-like halves around one `:`, with an optional `#fragment`.
+/// clean names around one `:`, with an optional `#fragment`.
 fn is_site_link(href: &str) -> bool {
     let target = href.split('#').next().unwrap_or(href);
-    let ident = |s: &str| {
-        !s.is_empty()
-            && s.chars()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
-    };
     match target.split_once(':') {
-        Some((site, page)) => ident(site) && ident(page),
+        Some((site, page)) => routes::is_segment(site) && routes::is_page_path(page),
         None => false,
     }
 }

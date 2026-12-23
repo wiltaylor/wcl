@@ -10,6 +10,7 @@ use crate::html::{DeckSectionNode, FooterButtonNode, MenuNode, TocNode};
 use crate::render::{
     MAX_LOWER_DEPTH, expand_repeater_children, field_bool, field_id, field_symbol_list_opt,
 };
+use crate::routes;
 
 /// The name of the site marked `root = true`, if any. More than one root
 /// site is a build error.
@@ -65,7 +66,7 @@ pub(crate) fn collect_site_specs<'a>(
     // A site's name becomes an output directory (`<out>/<name>/`) or file
     // (`<name>.pdf`), so one holding a path would write outside `--out`.
     for name in names.iter().flatten() {
-        if !is_slug_safe(name) {
+        if !routes::is_segment(name) {
             return Err(BuildError::BadPage(format!(
                 "site name \"{name}\" is not slug-safe — it names an output \
                  directory, so it must be non-empty and contain only [A-Za-z0-9_-]"
@@ -195,11 +196,12 @@ pub(crate) fn collect_pages(doc: &Document) -> Result<Vec<Block<'_>>, BuildError
     // link target. Static `identifier` labels always pass.
     for p in &out {
         if let Some(name) = page_name(p)
-            && !is_slug_safe(&name)
+            && !routes::is_page_path(&name)
         {
             return Err(BuildError::BadPage(format!(
-                "page route \"{name}\" is not slug-safe — a generated page name \
-                 must be non-empty and contain only [A-Za-z0-9_-]; build one with \
+                "page name \"{name}\" is not a clean path — it must be one or more \
+                 names of [A-Za-z0-9_-] separated by `/`, and the first must not be \
+                 `_wdoc`; build a generated one with \
                  e.g. `to_lower(replace(s, \" \", \"-\"))`"
             )));
         }
@@ -225,14 +227,6 @@ pub(super) fn collect_pages_into<'a>(
             _ => {}
         }
     }
-}
-
-/// Whether a page route or site name forms a clean filename / link target.
-pub(super) fn is_slug_safe(name: &str) -> bool {
-    !name.is_empty()
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }
 
 /// The name of the page marked `start = true` in this site, if any —

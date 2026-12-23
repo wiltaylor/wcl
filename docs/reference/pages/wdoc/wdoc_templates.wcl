@@ -175,7 +175,7 @@ CONSOLE
       | "`content`"      | "`list<BlockHandle>`" | "The page's authored blocks, as handles" |
       | "`slots`"        | "`list<TemplateSlot>`" | "The resolved slot table. Read it through `slot` or `slot_blocks`" |
       | "`title`"        | "`utf8`"              | "The site title" |
-      | "`page_name`"    | "`utf8`"              | "The current page's name (its output file is `<name>.html`)" |
+      | "`page_name`"    | "`utf8`"              | "The current page's name (its output file is `<name>.html`, so `blog/first` is a page in a folder)" |
       | "`pages`"        | "`list<PageRef>`"     | "Every page of this site in source order, with `name` and `href`" |
       | "`toc`"          | "`list<TocEntry>`"    | "The resolved chapter tree. Flat, one entry per page, when the site declares no `toc`" |
       | "`menu`"         | "`list<MenuEntry>`"   | "The resolved navbar tree. Empty when the site declares no `menu`" |

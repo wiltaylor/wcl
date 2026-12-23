@@ -1214,8 +1214,8 @@ wdoc_repeater { each = items  as = :c
     let out = TempDir::new().expect("mkdir out");
     match build(&src, out.path(), None) {
         Err(BuildError::BadPage(m)) => assert!(
-            m.contains("slug-safe"),
-            "expected a slug-safe diagnostic, got: {m}"
+            m.contains("not a clean path"),
+            "expected a clean-path diagnostic, got: {m}"
         ),
         Err(_) => panic!("expected BadPage for a non-slug route, got a different BuildError"),
         Ok(_) => panic!("expected BadPage for a non-slug route, build unexpectedly succeeded"),
