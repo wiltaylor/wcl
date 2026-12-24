@@ -1,0 +1,11 @@
+recipe tomato_pasta {
+  sites       = [:paper, :panel]
+  title       = "Tomato pasta"
+  serves      = 2
+  minutes     = 20
+  ingredients = ["200 g pasta", "1 tin of tomatoes", "2 cloves of garlic", "Olive oil"]
+
+  p "Cook the garlic gently in the oil. Add the tomatoes and let them thicken."
+  p "Boil the pasta, and keep a cup of the water."
+  p "Mix the pasta with the sauce, and loosen it with the water."
+}

@@ -1,0 +1,33 @@
+// The same pages in two designs. The document has two sites, and the only
+// difference between them is the kit that each one selects.
+//
+//   wcl wdoc build examples/wdoc_kits/main.wcl --out _site
+//
+//   _site/index.html         the recipes in the `paper` kit
+//   _site/panel/index.html   the same recipes in the `panel` kit
+//
+// The pages name no design. A recipe is data: how long it takes, what goes
+// in. Each kit has its own `recipe` template, which decides how that looks.
+import <wdoc.wcl>
+import "./recipe.wcl"
+import "./recipes/*.wcl"
+import "./kits/paper/kit.wcl"
+import "./kits/panel/kit.wcl"
+
+site paper {
+  kit   = :paper
+  title = "Three Suppers"
+  root  = true
+}
+
+site panel {
+  kit   = :panel
+  title = "Three Suppers"
+}
+
+page index {
+  sites = [:paper, :panel]
+  title = "Three Suppers"
+  h1 "Three suppers"
+  p "Small recipes for a weekday. Each one feeds two people or more."
+}

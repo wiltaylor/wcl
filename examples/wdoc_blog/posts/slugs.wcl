@@ -1,0 +1,10 @@
+post "posts/slugs" {
+  title   = "Slugs, one; lettuce, nil"
+  date    = "2026-05-17"
+  author  = "authors/mira"
+  tags    = ["pests", "seeds"]
+  summary = "A wet week, an empty row, and a second try."
+
+  p "Every seedling went in two nights. We sowed the row again and put a copper strip around the bed."
+  p "The [sowing depths](posts/first-sowing) are still right. The timing was not."
+}

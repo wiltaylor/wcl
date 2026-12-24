@@ -1,0 +1,108 @@
+// `panel`: every recipe in a bar at the side, and the facts in tiles. Its
+// templates have the same names as those of `paper`; each site uses the ones
+// of its own kit.
+import <wdoc.wcl>
+
+kit panel {
+  default_template = :front
+  accent           = :green
+}
+
+let panel_page = fn(c: TemplateCtx, body: list<Html>) -> list<Html> html {
+  ...css_style(:panel)
+  div {
+    class = "panel"
+    nav {
+      class = "panel-side"
+      a c.title { class = "panel-name"; href = "index.html" }
+      for r in recipes {
+        a r.title { href = r.href; class = if r.name == c.page.name { "current" } }
+      }
+    }
+    main { class = "panel-main"; ...body }
+  }
+}
+
+let panel_tile = fn(label: utf8, value: utf8) -> list<Html> html {
+  div { class = "panel-tile"; strong value; span label }
+}
+
+// The front page: its own text, then a card for each recipe.
+template front {
+  slot content: content
+  render = fn(c: TemplateCtx) -> list<Html> panel_page(c, html {
+    ...slot(c, :content)
+    div {
+      class = "panel-cards"
+      for r in recipes {
+        a {
+          class = "panel-tile"
+          href = r.href
+          strong r.title
+          span $"${r.data.minutes} minutes, serves ${r.data.serves}"
+        }
+      }
+    }
+  })
+}
+
+template recipe {
+  slot content: content
+  render = fn(c: TemplateCtx) -> list<Html> {
+    let r = c.page.data;
+    panel_page(c, html {
+      h1 c.page.title
+      div {
+        class = "panel-cards"
+        ...panel_tile("minutes", $"${r.minutes}")
+        ...panel_tile("people", $"${r.serves}")
+        ...panel_tile("ingredients", $"${len(r.ingredients)}")
+      }
+      div {
+        class = "panel-columns"
+        section { h2 "Method"; ...slot(c, :content) }
+        aside { h2 "Ingredients"; ul { for i in r.ingredients { li i } } }
+      }
+    })
+  }
+}
+
+style "panel" {
+  rules = css {
+    ".panel" { display = :grid; grid-template-columns = [14rem, "minmax(0, 1fr)"]; min-height = 100vh }
+    ".panel-side" {
+      display = :flex
+      flex-direction = :column
+      gap = 0.25rem
+      padding = 1.5rem
+      background = "color-mix(in srgb, var(--wdoc-accent) 12%, var(--wdoc-bg))"
+      "a" { padding = [0.4rem, 0.6rem]; border-bottom = 0; border-radius = 6px; color = :inherit }
+      "a.current, a:hover" { background = theme_var(:accent); color = theme_var(:bg) }
+      ".panel-name" { font-weight = 700 }
+    }
+    ".panel-main" { max-width = 56rem; padding = [2rem, 2.5rem]; line-height = 1.6 }
+    ".panel-main h1, .panel-main h2" { color = theme_var(:heading) }
+    ".panel-cards" {
+      display = :grid
+      grid-template-columns = "repeat(auto-fit, minmax(9rem, 1fr))"
+      gap = 1rem
+      margin = [1.5rem, 0]
+    }
+    ".panel-tile" {
+      display = :flex
+      flex-direction = :column
+      padding = 1rem
+      border = [1px, :solid, theme_var(:border)]
+      border-radius = 10px
+      color = :inherit
+      "strong" { font-size = 1.2rem; color = theme_var(:accent) }
+      "span" { color = theme_var(:fg_muted); font-size = 0.9rem }
+    }
+    ".panel-columns" { display = :grid; grid-template-columns = ["minmax(0, 2fr)", "minmax(0, 1fr)"]; gap = 2rem }
+    media "(max-width: 700px)" {
+      ".panel, .panel-columns" { grid-template-columns = "minmax(0, 1fr)" }
+      ".panel" { min-height = 0 }
+      ".panel-main" { padding = 1.25rem }
+    }
+  }
+}

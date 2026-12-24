@@ -1,0 +1,73 @@
+// `paper`: one narrow column, like a page of a cookery book.
+import <wdoc.wcl>
+
+kit paper {
+  default_template = :front
+  accent           = :orange
+}
+
+let paper_page = fn(c: TemplateCtx, body: list<Html>) -> list<Html> html {
+  ...css_style(:paper)
+  main { class = "paper"; ...body }
+}
+
+// The front page: its own text, then the recipes as a table of contents.
+template front {
+  slot content: content
+  render = fn(c: TemplateCtx) -> list<Html> paper_page(c, html {
+    ...slot(c, :content)
+    ol {
+      class = "paper-contents"
+      for r in recipes {
+        li {
+          a r.title { href = r.href }
+          span $"${r.data.minutes} min"
+        }
+      }
+    }
+  })
+}
+
+template recipe {
+  slot content: content
+  render = fn(c: TemplateCtx) -> list<Html> {
+    let r = c.page.data;
+    paper_page(c, html {
+      p { a c.title { href = "index.html" } }
+      h1 c.page.title
+      p $"For ${r.serves} people, in ${r.minutes} minutes" { class = "paper-facts" }
+      ul { class = "paper-needs"; for i in r.ingredients { li i } }
+      ...slot(c, :content)
+    })
+  }
+}
+
+style "paper" {
+  rules = css {
+    ".paper" {
+      max-width = 34rem
+      margin = [0, :auto]
+      padding = [4rem, 1.25rem]
+      font-family = "Georgia, serif"
+      line-height = 1.7
+      "h1" {
+        text-align = :center
+        font = [400, 2.4rem, "Georgia, serif"]
+        color = theme_var(:heading)
+      }
+      "a" { color = theme_var(:accent) }
+    }
+    ".paper-facts" { text-align = :center; font-style = :italic; color = theme_var(:fg_muted) }
+    ".paper-needs" {
+      margin = [2rem, 0]
+      padding = [1rem, 0, 1rem, 1.5rem]
+      border-top = [1px, :solid, theme_var(:border)]
+      border-bottom = [1px, :solid, theme_var(:border)]
+    }
+    ".paper-contents" {
+      padding = 0
+      list-style = :none
+      "li" { display = :flex; justify-content = :space_between; padding = [0.5rem, 0] }
+    }
+  }
+}

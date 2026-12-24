@@ -1,0 +1,40 @@
+// The pages that are not posts.
+
+listing index {
+  title = "Posts"
+  p "Notes from a small allotment, the newest first."
+}
+
+// One page for each tag that a post carries.
+wdoc_repeater {
+  each = page_terms(posts, fn(p: PageRef) -> list<utf8> p.data.tags)
+  as   = :term
+  listing $"${tag_page(term.name)}" {
+    title = $"Posts about ${term.name}"
+    tag   = term.name
+  }
+}
+
+// An author is a page too. Its template adds the posts.
+author "authors/mira" {
+  title = "Mira"
+  role  = "Grows the vegetables"
+  p "Mira keeps the sowing diary and labels everything twice."
+}
+
+author "authors/tom" {
+  title = "Tom"
+  role  = "Builds the beds"
+  p "Tom looks after the tools, the paths and the compost."
+}
+
+page authors {
+  title = "Authors"
+  h1 "Authors"
+  // `site_pages` gives the pages of a kind as data, to any block.
+  wdoc_repeater {
+    each = site_pages(:author)
+    as   = :who
+    p $"[${who.title}](${who.name}): ${who.data.role}."
+  }
+}
