@@ -245,6 +245,15 @@
           "match": "\\b(if|else|match|try|catch)\\b"
         },
         {
+          "comment": "A loop: for x in list { … }",
+          "match": "\\b(for)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s+(in)\\b",
+          "captures": {
+            "1": { "name": "keyword.control.wcl" },
+            "2": { "name": "variable.parameter.wcl" },
+            "3": { "name": "keyword.control.wcl" }
+          }
+        },
+        {
           "name": "keyword.declaration.wcl",
           "match": "\\b(type|interface|union|symbol_set|connection|fn|let|namespace|import|use|as|extends)\\b"
         },

@@ -1,3 +1,4 @@
+mod control;
 mod decls;
 mod expr;
 mod markup;
@@ -675,6 +676,10 @@ impl<'a> Parser<'a> {
         // Collect any leading @decorators first.
         let decorators = self.parse_decorators()?;
 
+        if let Some(item) = self.parse_control_item(&decorators)? {
+            return Ok(item);
+        }
+
         // Two-token lookahead for `type IDENT`, `union IDENT`,
         // `namespace IDENT`, `use IDENT`, `symbol_set IDENT`.
         let first_ident = match &self.peek()?.kind {
@@ -837,9 +842,10 @@ impl<'a> Parser<'a> {
             | TokenKind::None => {
                 self.parse_block(name, Vec::new(), span_start, tok.span.end, decorators)
             }
-            _ if next.preceded_by_newline => {
-                // Empty-body, label-less block: the kind sits alone on
-                // its line. The next token belongs to the next item.
+            _ if next.preceded_by_newline || matches!(next.kind, TokenKind::RBrace) => {
+                // Empty-body, label-less block: the kind is the last word
+                // on its line or in its body. The next token belongs to
+                // the next item, or closes the body.
                 Ok(Item::Block(Block {
                     kind: name,
                     kind_ns: Vec::new(),

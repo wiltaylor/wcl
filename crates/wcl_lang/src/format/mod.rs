@@ -14,6 +14,7 @@
 //! evaluation. Constructed AST nodes (synthesised from scratch via the
 //! public `ast::*` types) work the same as parsed ones.
 
+mod control;
 mod decls;
 mod expr;
 mod literals;

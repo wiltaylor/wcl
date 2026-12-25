@@ -726,8 +726,15 @@ fn validate_own_fields(block: &Block<'_>, schema: &crate::doc::TypeDecl<'_>) -> 
             });
         }
     }
+    let labels = block.ast.labels.len() as u64;
     for required in schema.required_fields() {
-        if block.field(&required).is_none() {
+        let labelled = || {
+            schema
+                .effective_field(&required)
+                .and_then(|f| f.inline_slot())
+                .is_some_and(|slot| slot < labels)
+        };
+        if block.field(&required).is_none() && !labelled() {
             errs.push(EvalError::schema_violation(
                 Kind::MissingRequired,
                 format!(
@@ -738,6 +745,51 @@ fn validate_own_fields(block: &Block<'_>, schema: &crate::doc::TypeDecl<'_>) -> 
                 block.span(),
             ));
         }
+    }
+    errs
+}
+
+/// What an unregistered block kind is told. A `for` or an `if` is not a
+/// kind its author chose, so its message names the cause instead.
+pub(super) fn unregistered_kind_message(kind: &str) -> String {
+    use crate::ast::control::{FOR_KIND, IF_KIND};
+    if matches!(kind, FOR_KIND | IF_KIND) {
+        format!(
+            "'{kind}' has no meaning in this document: its schema declares no `{kind}` \
+             block (wdoc does). In a value, use `if` as an expression or a list function"
+        )
+    } else {
+        format!("block kind '{kind}' has no @block or @table declaration")
+    }
+}
+
+/// The whole check of an instance of a `@declares_kind` kind: its own
+/// fields, the values it gives them, and that it has no more labels than
+/// its params take. The body it expands to is the host's to check.
+fn validate_instance(block: &Block<'_>, schema: &crate::doc::TypeDecl<'_>) -> Vec<EvalError> {
+    use crate::diagnostics::SchemaViolationKind as Kind;
+    let mut errs = validate_own_fields(block, schema);
+    let fields = schema.effective_fields();
+    for declared in &fields {
+        field_value_errors(block, declared, &mut errs);
+    }
+    let taken = fields
+        .iter()
+        .filter_map(|f| f.inline_slot())
+        .max()
+        .map_or(0, |slot| slot as usize + 1);
+    let written = block.ast.labels.len();
+    if written > taken {
+        errs.push(EvalError::schema_violation(
+            Kind::UnexpectedExtraChild,
+            format!(
+                "block '{}' has {written} label{}, but its params take {taken}; \
+                 write `@inline({taken})` on a param to give it the next one",
+                block.kind(),
+                if written == 1 { "" } else { "s" },
+            ),
+            block.span(),
+        ));
     }
     errs
 }
@@ -823,10 +875,7 @@ fn block_schema_errors<'a>(block: &Block<'a>) -> Vec<EvalError> {
         // declaration is itself the violation.
         errs.push(EvalError::schema_violation(
             Kind::UnregisteredKind,
-            format!(
-                "block kind '{}' has no @block or @table declaration",
-                block.kind()
-            ),
+            unregistered_kind_message(block.kind()),
             block.span(),
         ));
         return errs;
@@ -839,21 +888,22 @@ fn block_schema_errors<'a>(block: &Block<'a>) -> Vec<EvalError> {
         return errs;
     }
 
-    // Field-membership + `required_fields`: every literal `Item::Field`
-    // inside this block must be named by the schema, and every field the
-    // schema requires must be written. `@schemaless` on a field exempts
-    // that specific field from membership.
-    errs.extend(validate_own_fields(block, &schema));
-
     // A schema *derived* from a `@declares_kind` instance describes the
     // params the kind takes and nothing else: it declares no child slots
     // because a declarer's params are fields. The instance's own nested
     // blocks are content the host places (into whatever its declarer's
     // body marks), so the child walk below would read every one of them
-    // as a disallowed child. The fields are the whole of the check.
+    // as a disallowed child. The fields and labels are the whole check.
     if schema.is_derived() {
+        errs.extend(validate_instance(block, &schema));
         return errs;
     }
+
+    // Field-membership + `required_fields`: every literal `Item::Field`
+    // inside this block must be named by the schema, and every field the
+    // schema requires must be written. `@schemaless` on a field exempts
+    // that specific field from membership.
+    errs.extend(validate_own_fields(block, &schema));
 
     // Everything below reads the fields an instance may write: the
     // schema's own and those it inherits through `extends`.
@@ -1057,10 +1107,8 @@ fn block_schema_errors<'a>(block: &Block<'a>) -> Vec<EvalError> {
                     .iter()
                     .any(|iface| t.is_descendant_of(&iface.full_name()))
             });
-        if matches_interface {
-            if !nested.is_contextual() {
-                errs.extend(nested.schema_errors().iter().cloned());
-            }
+        if matches_interface && !nested.is_contextual() {
+            errs.extend(nested.schema_errors().iter().cloned());
             continue;
         }
         // A `@contextual` block emits whatever its body contains once
@@ -1069,17 +1117,34 @@ fn block_schema_errors<'a>(block: &Block<'a>) -> Vec<EvalError> {
         // all. Its body is not recursed into — but the fields it was
         // written with are checked against its schema here, since the
         // walk above skips contextual bodies. For an instance of a
-        // `@declares_kind` kind that is the whole check: unknown param,
-        // missing required param.
+        // `@declares_kind` kind that is the whole check.
         if nested.is_contextual() {
             if let Some(schema) = nested.schema() {
-                let mut own = validate_own_fields(&nested, &schema);
+                let mut own = if schema.is_derived() {
+                    validate_instance(&nested, &schema)
+                } else {
+                    validate_own_fields(&nested, &schema)
+                };
                 claim_for_block(&mut own, &nested);
                 errs.extend(own);
             }
             continue;
         }
         let start = errs.len();
+        if nested.schema().is_none()
+            && matches!(
+                nested.kind(),
+                ast::control::FOR_KIND | ast::control::IF_KIND
+            )
+        {
+            errs.push(EvalError::schema_violation(
+                Kind::UnregisteredKind,
+                unregistered_kind_message(nested.kind()),
+                nested.span(),
+            ));
+            claim_for_block(&mut errs[start..], &nested);
+            continue;
+        }
         errs.push(EvalError::schema_violation_named(
             Kind::DisallowedChild,
             format!(

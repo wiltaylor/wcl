@@ -9278,3 +9278,86 @@ fn a_missing_lazy_import_renders_against_the_importing_file() {
     assert_eq!(file, "t");
     assert_eq!(at, "nope.wcl");
 }
+
+// ─── @declares_kind: base, labels and value types ─────────────────────
+
+const DECLARES_KIND_BASE_SRC: &str = r#"
+@document("d") type D {
+  @children("maker") makers: list<Maker>
+  @children("screen") screens: list<Screen>
+}
+interface Placed { id: identifier?  x: f64?  size: f64? }
+@block("maker") @declares_kind(name = 0, params = "slots", base = "Placed")
+type Maker {
+  @inline(0) name: identifier
+  @children("slot") slots: list<Slot>
+}
+@block("slot") type Slot { @inline(0) name: identifier  @schemaless default: utf8? }
+@block("dot") type Dot extends Placed {}
+connection Link: &Placed -> &Placed : LinkKind
+symbol_set LinkKind { plain }
+@block("screen") type Screen {
+  @inline(0) name: identifier
+  @children(Placed) children: list<Placed>
+  @connections(Link) links: list<Link>
+}
+maker panel {
+  @inline(0) slot title: utf8
+  @inline(1) slot note: utf8 = "n"
+  slot size: utf8 = "big"
+  slot count: i64 = 0
+}
+"#;
+
+fn base_errors(body: &str) -> Vec<String> {
+    let src = format!("{DECLARES_KIND_BASE_SRC}\nscreen s {{\n{body}\n}}\n");
+    declares_kind_doc(&src)
+        .schema_errors()
+        .iter()
+        .map(ToString::to_string)
+        .collect()
+}
+
+#[test]
+fn a_declared_kind_extends_the_contract_base() {
+    let doc = declares_kind_doc(DECLARES_KIND_BASE_SRC);
+    let schema = doc.block_schema("panel").expect("derived");
+    assert!(schema.is_descendant_of("Placed"));
+    let size = schema.effective_field("size").expect("size");
+    assert_eq!(size.type_ref().to_string(), "utf8", "the param wins");
+    assert_eq!(
+        base_errors("panel \"T\" { id = a  x = 1.0  size = \"s\" }\ndot { id = b }\na -> b"),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn an_inline_param_takes_a_label() {
+    assert_eq!(base_errors("panel \"T\" \"N\""), Vec::<String>::new());
+    let missing = base_errors("panel { note = \"n\" }");
+    assert!(
+        missing[0].contains("missing required field 'title'"),
+        "{missing:?}"
+    );
+    let extra = base_errors("panel \"T\" \"N\" \"X\"");
+    assert!(
+        extra[0].contains("has 3 labels, but its params take 2"),
+        "{extra:?}"
+    );
+}
+
+#[test]
+fn a_param_value_is_checked_against_its_type() {
+    let errs = base_errors("panel \"T\" { count = \"many\" }");
+    assert_eq!(errs.len(), 1, "{errs:?}");
+    assert!(errs[0].contains("count"), "{errs:?}");
+}
+
+#[test]
+fn a_for_without_a_host_says_so() {
+    let errs = base_errors("for a in [1] { dot }");
+    assert!(
+        errs[0].contains("'for' has no meaning in this document"),
+        "{errs:?}"
+    );
+}

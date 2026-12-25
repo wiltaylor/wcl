@@ -384,9 +384,10 @@ fn synth_marker_decorator_schema(type_name: &str, decorator_name: &str) -> ast::
     }
 }
 
-/// Schema for `@declares_kind(name = 0, params = "slots", body = "body")`.
-/// `name` is the declarer's `@inline(N)` label slot carrying the declared
-/// kind's name; `params` and `body` name declarer fields.
+/// Schema for `@declares_kind(name = 0, params = "slots", body = "body",
+/// base = "ns.Type")`. `name` is the declarer's `@inline(N)` label slot
+/// carrying the declared kind's name; `params` and `body` name declarer
+/// fields; `base` names the type every declared kind extends.
 fn declares_kind_schema() -> ast::TypeDecl {
     ast::TypeDecl {
         name: vec!["DeclaresKind".to_string()],
@@ -396,6 +397,7 @@ fn declares_kind_schema() -> ast::TypeDecl {
             synthetic_field("name", TypeRef::Builtin(BuiltinType::U64), true),
             synthetic_field("params", TypeRef::Builtin(BuiltinType::Utf8), false),
             synthetic_field("body", TypeRef::Builtin(BuiltinType::Utf8), true),
+            synthetic_field("base", TypeRef::Builtin(BuiltinType::Utf8), true),
         ],
         decorators: vec![synthetic_decorator(
             "decorator",
