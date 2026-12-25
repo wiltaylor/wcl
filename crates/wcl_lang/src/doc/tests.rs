@@ -9361,3 +9361,46 @@ fn a_for_without_a_host_says_so() {
         "{errs:?}"
     );
 }
+
+#[test]
+fn a_block_on_the_line_of_another_is_named() {
+    let errors = base_errors("panel \"T\" \"N\" dot { id = b }");
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(
+        errors[0].contains("`dot` on the line of `panel` is one more label of it, not a block"),
+        "{errors:?}"
+    );
+}
+
+#[test]
+fn a_let_in_an_expanded_body_sees_the_names_bound_there() {
+    let doc = Document::open(
+        r#"
+@block("for") @schemaless @contextual
+type Loop {}
+for n in [1, 2] {
+  let twice = n * 2
+  item { value = twice }
+}
+"#,
+        "t.wcl",
+    )
+    .expect("opens");
+    let body = doc.blocks().next().expect("loop");
+    let sets = [1_i64, 2]
+        .map(|n| std::sync::Arc::new(vec![("n".to_string(), Value::I64(n))]))
+        .to_vec();
+    let values: Vec<Value> = body
+        .expand_bodies(&body, sets)
+        .iter()
+        .flatten()
+        .map(|b| {
+            b.field("value")
+                .expect("value")
+                .value()
+                .expect("evaluates")
+                .clone()
+        })
+        .collect();
+    assert_eq!(values, [Value::I64(2), Value::I64(4)]);
+}

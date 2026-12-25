@@ -769,15 +769,15 @@ pub(super) fn unregistered_kind_message(kind: &str) -> String {
 fn validate_instance(block: &Block<'_>, schema: &crate::doc::TypeDecl<'_>) -> Vec<EvalError> {
     use crate::diagnostics::SchemaViolationKind as Kind;
     let mut errs = validate_own_fields(block, schema);
+    if let Some(swallowed) = swallowed_block_error(block, schema) {
+        errs.push(swallowed);
+        return errs;
+    }
     let fields = schema.effective_fields();
     for declared in &fields {
         field_value_errors(block, declared, &mut errs);
     }
-    let taken = fields
-        .iter()
-        .filter_map(|f| f.inline_slot())
-        .max()
-        .map_or(0, |slot| slot as usize + 1);
+    let taken = labels_taken(schema);
     let written = block.ast.labels.len();
     if written > taken {
         errs.push(EvalError::schema_violation(
@@ -792,6 +792,41 @@ fn validate_instance(block: &Block<'_>, schema: &crate::doc::TypeDecl<'_>) -> Ve
         ));
     }
     errs
+}
+
+/// How many labels the `@inline` fields of `schema` take.
+fn labels_taken(schema: &crate::doc::TypeDecl<'_>) -> usize {
+    schema
+        .effective_fields()
+        .iter()
+        .filter_map(|f| f.inline_slot())
+        .max()
+        .map_or(0, |slot| slot as usize + 1)
+}
+
+/// The error for a block written on the line of another one, which makes
+/// its kind and its labels more labels of that one: `li "a" li "b"` is a
+/// single `li`. Only a label no field takes, spelled as the name of a
+/// declared kind, counts as one.
+fn swallowed_block_error(
+    block: &Block<'_>,
+    schema: &crate::doc::TypeDecl<'_>,
+) -> Option<EvalError> {
+    let surplus = block.ast.labels.get(labels_taken(schema)..)?;
+    surplus.iter().find_map(|label| match label {
+        ast::Expr::Identifier(name, span) if block.doc.block_schema(name).is_some() => {
+            Some(EvalError::schema_violation(
+                crate::diagnostics::SchemaViolationKind::UnexpectedExtraChild,
+                format!(
+                    "`{name}` on the line of `{}` is one more label of it, not a block; start it \
+                     on a line of its own",
+                    block.kind()
+                ),
+                *span,
+            ))
+        }
+        _ => None,
+    })
 }
 
 /// Tag each violation that does not yet know its file with `source`.
@@ -898,6 +933,8 @@ fn block_schema_errors<'a>(block: &Block<'a>) -> Vec<EvalError> {
         errs.extend(validate_instance(block, &schema));
         return errs;
     }
+
+    errs.extend(swallowed_block_error(block, &schema));
 
     // Field-membership + `required_fields`: every literal `Item::Field`
     // inside this block must be named by the schema, and every field the

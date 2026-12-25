@@ -1630,7 +1630,8 @@ impl Document {
             // the common case for a root let / named fn resolved from
             // a deeply nested call site.
             if block.can_bind_name(name) {
-                if let Some(letv) = block.find_let(name) {
+                let inside = Scope::from_frames(&scope.frames()[..=i]);
+                if let Some(letv) = block.find_let(name, &inside) {
                     if letv.mid_evaluation() {
                         skipped.get_or_insert(Skipped::Let(letv));
                     } else {

@@ -479,12 +479,12 @@ impl<'a> Block<'a> {
 
     /// Find a `let` binding named `name` declared directly in this
     /// block (or a block-level import). The let's value evaluates in
-    /// this block's child scope, so it can reference sibling lets /
-    /// fields and ancestors.
-    pub(crate) fn find_let(&self, name: &str) -> Option<LetView<'a>> {
-        let child_scope = self.child_scope();
+    /// `child_scope`, the scope this block's children see, so it can
+    /// reference sibling lets / fields and ancestors, and in an expanded
+    /// body the names the expansion bound.
+    pub(crate) fn find_let(&self, name: &str, child_scope: &Scope<'a>) -> Option<LetView<'a>> {
         for src in self.realize_and_sources() {
-            if let Some(l) = find_let(&src, name, self.doc, &child_scope) {
+            if let Some(l) = find_let(&src, name, self.doc, child_scope) {
                 return Some(l);
             }
         }
