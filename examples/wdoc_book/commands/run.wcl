@@ -1,0 +1,25 @@
+command "commands/run" {
+  title   = "kiln run"
+  summary = "Runs one or more tasks, and the tasks that they need."
+  since   = "1.0"
+
+  h1 "kiln run"
+  p "Runs the tasks that you name. Kiln first runs each task that they need, if its inputs changed."
+  usage "kiln run [OPTIONS] <TASK>..." {
+    option "--jobs <N>"    { about = "How many tasks can run at the same time."  default = "1" }
+    option "--force"       { about = "Run each task, even if nothing changed." }
+    option "--file <PATH>" { about = "The file with the tasks."  default = "kiln.wcl" }
+  }
+
+  h2 "Example"
+  code bash { source = "kiln run --jobs 4 test" }
+
+  h2 "Exit codes"
+  table {
+    rows:
+      | "Code" | "Meaning"                    |
+      | "0"    | "Each task finished."        |
+      | "1"    | "A task failed."             |
+      | "2"    | "The task file has an error." |
+  }
+}

@@ -27,6 +27,10 @@ const FRAGMENTS: &[&str] = &[
     "wdoc_blog/kit/",
     "wdoc_blog/pages.wcl",
     "wdoc_blog/posts/",
+    "wdoc_book/chapters/",
+    "wdoc_book/commands/",
+    "wdoc_book/kits/",
+    "wdoc_book/releases.wcl",
     "wdoc_kits/kits/",
     "wdoc_kits/recipe.wcl",
     "wdoc_kits/recipes/",
@@ -37,6 +41,7 @@ const FRAGMENTS: &[&str] = &[
 const WDOC_SITES: &[&str] = &[
     "wdoc/main.wcl",
     "wdoc_blog/main.wcl",
+    "wdoc_book/main.wcl",
     "wdoc_kits/main.wcl",
     "wdoc_template.wcl",
     "wdoc_website.wcl",
@@ -254,4 +259,37 @@ fn the_kits_example_gives_each_site_its_own_design() {
     }
     assert!(paper.contains("class=\"paper\"") && !paper.contains("panel-side"));
     assert!(panel.contains("panel-side") && !panel.contains("class=\"paper\""));
+}
+
+#[test]
+fn the_book_example_makes_its_reference_from_the_command_pages() {
+    let out = build_site("wdoc_book/main.wcl");
+    let table = read(&out, "commands.html");
+    assert!(table.contains("Shows the tasks of a project."), "{table}");
+    // The sidebar gets an entry for each command, on every page.
+    let index = read(&out, "index.html");
+    assert!(index.contains("href=\"commands/run.html\""), "{index}");
+    // The document's version replaces the empty one of the kit.
+    assert!(index.contains("<span>Version 1.2</span>"), "{index}");
+    let run = read(&out, "commands/run.html");
+    assert!(run.contains("--jobs &lt;N&gt;"), "{run}");
+}
+
+#[test]
+fn the_book_example_keeps_its_own_blocks_in_markdown_and_pdf() {
+    let main = examples_dir().join("wdoc_book/main.wcl");
+    let out = TempDir::new().expect("mkdir tempdir");
+    for kind in ["markdown", "pdf"] {
+        wcl()
+            .args(["wdoc", "build", "--type", kind])
+            .arg(&main)
+            .arg("--out")
+            .arg(out.path().join(kind))
+            .assert()
+            .success();
+    }
+    let run = read(&out, "markdown/commands/run.md");
+    assert!(run.contains("| `--jobs <N>` |"), "{run}");
+    let steps = read(&out, "markdown/install.md");
+    assert!(steps.contains("## 1. Get the program"), "{steps}");
 }

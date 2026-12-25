@@ -1,0 +1,75 @@
+// The blocks that a manual needs and wdoc does not have. They return
+// `Content`, so they also work in the PDF and in Markdown.
+
+// ── A numbered step ────────────────────────────────────────────────
+wdoc_component doc_step {
+  slot number:  i64
+  slot title:   utf8
+  slot content: content
+  wdoc_body {
+    h2 $"${number}. ${title}"
+    wdoc_content
+  }
+}
+
+// ── The version that brought something ─────────────────────────────
+@block("since")
+type Since extends ContentBlock {
+  @inline(0) version: utf8
+  lower = fn(s: Since) -> list<Content> [since_note(s.version)]
+}
+
+let since_note = fn(version: utf8) -> Content
+  Content::Paragraph { text: $"Since version ${version}", class: ["manual-since"] }
+
+// ── The command reference ──────────────────────────────────────────
+
+// A page for one command. The build checks that it has a summary.
+@block("command")
+type Command extends Page {
+  @doc("One sentence for the table of commands.")
+  summary: utf8
+  @doc("The version that brought the command.")
+  since:   utf8
+}
+
+// Every command, in alphabetical order.
+let commands_by_name = sort_by(site_pages(:command), fn(p: PageRef) -> utf8 p.title)
+
+// A table of every command, for the page that lists them.
+@block("command_table")
+type CommandTable extends ContentBlock {
+  lower = fn(t: CommandTable) -> list<Content> [
+    Content::Table {
+      header: ["Command", "What it does", "Since"],
+      rows: map(commands_by_name, fn(p: PageRef) -> list<utf8> [
+        $"[`${p.title}`](${p.name})", p.data.summary, p.data.since,
+      ]),
+    },
+  ]
+}
+
+// How to write a command, and a table of its options.
+@block("usage")
+type Usage extends ContentBlock {
+  @inline(0) line: utf8
+  @children("option") options: list<Option>
+  lower = fn(u: Usage) -> list<Content> flatten([
+    [Content::Code { source: u.line, language: "bash", class: ["manual-usage"] }],
+    if len(u.options) > 0 {
+      [Content::Table {
+        header: ["Option", "What it does", "Default"],
+        rows: map(u.options, fn(o: Option) -> list<utf8> [
+          $"`${o.name}`", o.about, if o.default == none { "" } else { $"`${o.default}`" },
+        ]),
+      }]
+    } else { [] },
+  ])
+}
+
+@block("option")
+type Option {
+  @inline(0) name: utf8
+  about:   utf8
+  default: utf8?
+}

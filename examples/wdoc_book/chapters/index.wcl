@@ -1,0 +1,17 @@
+page index {
+  title = "Introduction"
+  h1 "Introduction"
+  p "Kiln runs the tasks of a project in the correct order. You write the tasks in one file, and Kiln finds out which of them have work to do."
+
+  callout "Who this manual is for" {
+    kind = :note
+    body = "You know how to use a terminal. You do not need to know another task runner."
+  }
+
+  h2 "Where to start"
+  list {
+    li "To put Kiln on your computer, read [Installation](install)."
+    li "To write a task, read [Your first task](first_task)."
+    li "To look up an option, go to [the commands](commands)."
+  }
+}

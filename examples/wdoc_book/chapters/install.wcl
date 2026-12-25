@@ -1,0 +1,27 @@
+page install {
+  title = "Installation"
+  h1 "Installation"
+  p "Kiln is one program with no other parts."
+
+  doc_step {
+    number = 1
+    title  = "Get the program"
+    code bash { source = "curl -LO https://example.org/kiln/kiln" }
+  }
+  doc_step {
+    number = 2
+    title  = "Put it on your path"
+    code bash {
+      source = <<'SH'
+        chmod +x kiln
+        mv kiln ~/.local/bin/
+        SH
+    }
+  }
+  doc_step {
+    number = 3
+    title  = "Make sure that it works"
+    code bash { source = "kiln list --help" }
+    p "The terminal shows the options of [`kiln list`](commands/list)."
+  }
+}

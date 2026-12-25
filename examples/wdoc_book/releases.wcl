@@ -1,0 +1,42 @@
+// The releases, the newest first. The first one is the version of the manual.
+type ReleaseNote {
+  version: utf8
+  date:    utf8
+  changes: list<utf8>
+}
+
+@document
+type Releases { release_list: list<ReleaseNote> }
+
+release_list = [
+  {
+    version: "1.2",
+    date:    "2026-06-02",
+    changes: [
+      "`kiln run` has the option `--jobs`.",
+      "A task that fails now stops the tasks that need it, and no others.",
+    ],
+  },
+  {
+    version: "1.1",
+    date:    "2026-04-20",
+    changes: ["The new command `kiln list` shows the tasks."],
+  },
+  {
+    version: "1.0",
+    date:    "2026-03-01",
+    changes: ["The first release."],
+  },
+]
+
+page releases {
+  title = "Releases"
+  h1 "Releases"
+  wdoc_repeater {
+    each = release_list
+    as   = :r
+    h2 $"${r.version}"
+    p $"Released on ${format_date(r.date, "%e %B %Y")}."
+    list { items = r.changes }
+  }
+}

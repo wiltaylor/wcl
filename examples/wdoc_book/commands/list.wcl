@@ -1,0 +1,16 @@
+command "commands/list" {
+  title   = "kiln list"
+  summary = "Shows the tasks of a project."
+  since   = "1.1"
+
+  h1 "kiln list"
+  since "1.1"
+  p "Shows the name of each task, and the tasks that it needs."
+  usage "kiln list [OPTIONS]" {
+    option "--file <PATH>" { about = "The file with the tasks."  default = "kiln.wcl" }
+    option "--json"        { about = "Write JSON, for another program to read." }
+  }
+
+  h2 "Example"
+  code bash { source = "kiln list --json" }
+}

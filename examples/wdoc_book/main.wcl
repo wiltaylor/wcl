@@ -1,0 +1,52 @@
+// A manual: chapters, a command reference made from typed pages, and a list
+// of releases. Copy this folder to start documentation of your own.
+//
+//   wcl wdoc serve examples/wdoc_book/main.wcl
+//   wcl wdoc build examples/wdoc_book/main.wcl --out _site
+//   wcl wdoc build examples/wdoc_book/main.wcl --out _pdf --type pdf
+//
+//   chapters/*.wcl   the text, one file for each chapter
+//   commands/*.wcl   the reference, one file for each command
+//   releases.wcl     the change log, as data
+//   kits/manual/     the design and the blocks for documentation
+//
+// Kiln, the program that this manual describes, does not exist. To use the
+// folder: change this file, and replace the chapters, commands and releases.
+import <wdoc.wcl>
+import "./kits/manual/kit.wcl"
+import "./releases.wcl"
+import "./chapters/*.wcl"
+import "./commands/*.wcl"
+
+site {
+  kit     = :manual
+  title   = "Kiln"
+  summary = "The manual of Kiln, a small task runner."
+  lang    = "en"
+
+  nav {
+    item "Introduction" { page = index }
+    item "Guide" {
+      item { page = install }
+      item { page = first_task }
+      item { page = how_it_runs }
+    }
+    item "Commands" {
+      item "All commands" { page = commands }
+      // A new file in `commands/` gets its own entry.
+      wdoc_repeater {
+        each = commands_by_name
+        as   = :command
+        item $"${command.title}" { page = command.name }
+      }
+    }
+    item "Releases" { page = releases }
+  }
+
+  nav footer {
+    item "Source" { href = "https://example.org/kiln" }
+  }
+}
+
+// The kit prints this at the foot of each page. In the kit it is empty.
+let manual_version = $"Version ${at(release_list, 0).version}"
