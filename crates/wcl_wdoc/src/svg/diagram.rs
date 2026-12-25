@@ -13,6 +13,7 @@ use crate::blocks::diagram::layout::force::{self, ForceParams};
 use crate::blocks::diagram::layout::layered::{self, Direction};
 use crate::blocks::diagram::layout::radial::{self, RadialParams};
 use crate::inline::InlinePatterns;
+use crate::render::instance_body;
 
 use super::*;
 
@@ -303,7 +304,7 @@ fn flow_nodes_of(children: &[Block<'_>]) -> (Vec<usize>, Vec<layered::Node>) {
     let flow_nodes: Vec<layered::Node> = flow_idx
         .iter()
         .map(|&i| layered::Node {
-            id: field_id(&children[i], "id"),
+            id: shape_id(&children[i]),
             // Use effective_dims so multi-line text grows the cell
             // the layered solver allocates for the shape.
             size: effective_dims(&children[i]),
@@ -465,7 +466,7 @@ fn evict_boundary_outsiders(
     heights: &[f64],
 ) {
     const GAP: f64 = 24.0;
-    let ids: Vec<Option<String>> = children.iter().map(|c| field_id(c, "id")).collect();
+    let ids: Vec<Option<String>> = children.iter().map(shape_id).collect();
     let overlaps = |a: (f64, f64, f64, f64), b: (f64, f64, f64, f64)| {
         a.0 < b.0 + b.2 && b.0 < a.0 + a.2 && a.1 < b.1 + b.3 && b.1 < a.1 + a.3
     };
@@ -687,11 +688,22 @@ fn boundary_member_ids(block: &Block<'_>) -> Vec<String> {
 /// nested in a container still hugs members anywhere in the diagram.
 fn gather_boundaries_recursive<'a>(block: &Block<'a>, out: &mut Vec<Block<'a>>) {
     for child in diagram_children(block) {
-        match child.kind() {
-            "boundary" => out.push(child),
-            "container" => gather_boundaries_recursive(&child, out),
-            _ => {}
+        gather_boundaries_of(child, out);
+    }
+}
+
+/// The boundaries `child` is or holds.
+fn gather_boundaries_of<'a>(child: Block<'a>, out: &mut Vec<Block<'a>>) {
+    if let Some(body) = instance_body(&child) {
+        for shape in body {
+            gather_boundaries_of(shape, out);
         }
+        return;
+    }
+    match child.kind() {
+        "boundary" => out.push(child),
+        "container" => gather_boundaries_recursive(&child, out),
+        _ => {}
     }
 }
 

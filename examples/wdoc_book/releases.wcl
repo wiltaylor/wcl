@@ -32,9 +32,7 @@ release_list = [
 page releases {
   title = "Releases"
   h1 "Releases"
-  wdoc_repeater {
-    each = release_list
-    as   = :r
+  for r in release_list {
     h2 $"${r.version}"
     p $"Released on ${format_date(r.date, "%e %B %Y")}."
     list { items = r.changes }

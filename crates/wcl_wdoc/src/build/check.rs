@@ -4,10 +4,11 @@
 use std::collections::HashSet;
 
 use miette::{NamedSource, Report};
+use wcl_lang::ast::control::ELSE_KIND;
 use wcl_lang::{Block, Document, EvalError, TypeRef};
 
 use crate::kits::Kits;
-use crate::render::label_string;
+use crate::render::{component_slots, component_view, is_content_slot, label_string, places_slot};
 
 /// Why a site build failed. Each variant maps to a distinct CLI exit
 /// code, so the failure stays classifiable all the way out.
@@ -298,6 +299,85 @@ pub(crate) fn contract_errors(doc: &Document) -> Vec<Report> {
     out.extend(crate::native::native_errors(doc));
     out.extend(crate::html::rule_errors(doc));
     out.extend(template_errors(doc));
+    out.extend(component_errors(doc));
+    out
+}
+
+/// Errors for a component definition that could not do what it says: one
+/// with no body, one that declares a content slot and never places it, one
+/// whose name the renderer already dispatches, and one that another of the
+/// author's hides. Replacing a library component is not an error.
+fn component_errors(doc: &Document) -> Vec<Report> {
+    let mut out = Vec::new();
+    let mut seen = HashSet::new();
+    // A kit may have a component that the document replaces.
+    let kits = Kits::read(doc, None, None).unwrap_or_default();
+    for (origin, block) in doc.blocks_with_source() {
+        // By schema and not by kind: a document may have a `component`
+        // block of its own, which is data and no concern of ours.
+        let declares = |b: &Block<'_>| b.schema().is_some_and(|t| t.declares_kind().is_some());
+        if wcl_lang::is_system_source(origin) || !declares(&block) {
+            continue;
+        }
+        let name = label_string(&block).unwrap_or_default();
+        let mut report = |code: &str, at: &Block<'_>, label: &str, message: String| {
+            // Only the root document's text is attached to these reports,
+            // so a component in an imported file is named by its path.
+            let span = at.span();
+            let labels = if origin.is_none() {
+                vec![miette::LabeledSpan::at(span.start..span.end, label)]
+            } else {
+                Vec::new()
+            };
+            let place = origin.map_or_else(String::new, |path| format!(" ({})", path.display()));
+            out.push(miette::miette!(
+                labels = labels,
+                code = code,
+                "component `{name}`{place} {message}"
+            ));
+        };
+        if RUST_DISPATCHED_KINDS.contains(&name.as_str())
+            || crate::blocks::diagram::wireframe::is_wireframe_kind(&name)
+        {
+            report(
+                "wdoc::reserved_kind",
+                &block,
+                "declared here",
+                "has the name of a built-in block, which wins; pick another name".into(),
+            );
+        }
+        if !seen.insert((kits.owner(origin).map(str::to_string), name.clone())) {
+            report(
+                "wdoc::duplicate_component",
+                &block,
+                "declared again here",
+                "is declared more than once, and only the first would be used; rename one".into(),
+            );
+        }
+        let Some(view) = component_view(&block) else {
+            report(
+                "wdoc::component_without_view",
+                &block,
+                "no `view` here",
+                "has no `view`, so it would render nothing".into(),
+            );
+            continue;
+        };
+        for (slot_name, slot) in component_slots(&block) {
+            if is_content_slot(&slot) && !places_slot(&view, &slot_name) {
+                report(
+                    "wdoc::unplaced_slot",
+                    &slot,
+                    "never placed",
+                    format!(
+                        "never places its content slot `{slot_name}`, so what a caller puts in it \
+                         would be lost; write `{slot_name} {{}}` where it goes, on a line of its \
+                         own"
+                    ),
+                );
+            }
+        }
+    }
     out
 }
 
@@ -385,7 +465,7 @@ pub(crate) fn schema_errors(doc: &Document) -> Vec<EvalError> {
             if names.contains(child.kind()) {
                 spans.insert(span_key(&child));
             }
-            if child.kind() == "wdoc_repeater" {
+            if crate::render::is_generator(child.kind()) || child.kind() == ELSE_KIND {
                 mark_layout_fills(&child, names, spans);
             }
         }

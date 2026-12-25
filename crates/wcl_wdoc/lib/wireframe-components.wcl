@@ -1,0 +1,188 @@
+// ── Wireframe components ──────────────────────────────────────────
+//
+// The widgets that are made of other widgets. Each is an ordinary
+// `component`: no Rust knows any of them, so each is also an example of
+// how to write one. A document that declares a component of the same name
+// uses its own.
+namespace wdoc
+
+// A row of tabs over a rule, with the current one marked.
+component wf_tabs {
+  @doc("The tab captions, left to right.")
+  slot tabs: list<utf8>
+  @doc("The caption of the current tab.")
+  slot active: utf8 = ""
+  view {
+    wf_column {
+      width = :fill
+      gap = 0.0
+      wf_row {
+        gap = 20.0
+        valign = :top
+        for tab in tabs {
+          wf_column {
+            gap = 4.0
+            wf_label tab { bold = tab == active  muted = tab != active }
+            if tab == active { wf_divider { active = true } }
+          }
+        }
+      }
+      wf_divider
+    }
+  }
+}
+
+// A bar across the top of a screen: a title, links, and widgets at the
+// right-hand end.
+component wf_navbar {
+  @doc("The name at the left-hand end.")
+  @inline(0) slot title: utf8
+  @doc("The link captions, after the title.")
+  slot links: list<utf8> = []
+  @doc("The caption of the current link.")
+  slot active: utf8 = ""
+  @doc("Widgets at the right-hand end.")
+  slot actions: content?
+  view {
+    wf_panel {
+      width = :fill
+      wf_row {
+        align = :between
+        wf_row {
+          gap = 18.0
+          wf_label title { bold = true }
+          for link in links {
+            wf_label link { muted = link != active }
+          }
+        }
+        wf_row { actions {} }
+      }
+    }
+  }
+}
+
+// One entry of a list: an icon, a title over a detail, and widgets at the
+// right-hand end.
+component wf_list_row {
+  @doc("The first line.")
+  @inline(0) slot title: utf8
+  @doc("The second line.")
+  slot detail: utf8?
+  @doc("The leading icon, as `pack.name`.")
+  slot icon: utf8?
+  @doc("Widgets at the right-hand end.")
+  slot actions: content?
+  view {
+    wf_column {
+      width = :fill
+      gap = 6.0
+      wf_row {
+        align = :between
+        wf_row {
+          if icon != none { wf_icon $"${icon}" { size = 18.0 } }
+          wf_column {
+            gap = 0.0
+            wf_label title
+            if detail != none { wf_label $"${detail}" { muted = true } }
+          }
+        }
+        wf_row { actions {} }
+      }
+      wf_divider
+    }
+  }
+}
+
+// A table of text.
+component wf_table {
+  @doc("The column headings.")
+  slot columns: list<utf8>
+  @doc("The rows, each a list with one text per column.")
+  slot rows: list<list<utf8>> = []
+  view {
+    // Inside a grid, `columns` is the grid's own field.
+    let headings = columns
+    wf_panel {
+      width = :fill
+      gap = 5.0
+      wf_grid {
+        columns = len(columns)
+        width = :fill
+        for heading in headings { wf_label heading { bold = true } }
+      }
+      for row in rows {
+        wf_divider
+        wf_grid {
+          columns = len(columns)
+          width = :fill
+          for cell in row { wf_label cell }
+        }
+      }
+    }
+  }
+}
+
+// The place of a picture, 160 by 100 until its caller says otherwise.
+component wf_image {
+  @doc("What the picture shows.")
+  @inline(0) slot caption: utf8 = ""
+  view {
+    wf_panel {
+      width = 160.0
+      height = 100.0
+      align = :center
+      valign = :middle
+      gap = 4.0
+      wf_icon "lucide.image" { size = 28.0 }
+      if caption != "" { wf_label caption { muted = true } }
+    }
+  }
+}
+
+// A field for more than one line of text.
+component wf_textarea {
+  @doc("Greyed prompt shown when empty.")
+  @inline(0) slot placeholder: utf8 = ""
+  @doc("Filled value, which replaces the prompt.")
+  slot value: utf8?
+  @doc("Height in lines of text.")
+  slot lines: i64 = 4
+  view {
+    if value != none {
+      wf_input placeholder { value = $"${value}"  width = :fill  height = lines * 19.0 + 11.0 }
+    } else {
+      wf_input placeholder { width = :fill  height = lines * 19.0 + 11.0 }
+    }
+  }
+}
+
+// A dialog box: its content over a row of buttons.
+component wf_dialog {
+  @doc("The question or the heading.")
+  @inline(0) slot title: utf8
+  @doc("The buttons, at the bottom right.")
+  slot actions: content?
+  slot content: content?
+  view {
+    wf_window title {
+      controls = false
+      content {}
+      wf_row { align = :right  actions {} }
+    }
+  }
+}
+
+// `wf_dialog` by the shorter name.
+component dialog {
+  @doc("The question or the heading.")
+  @inline(0) slot title: utf8
+  @doc("The buttons, at the bottom right.")
+  slot actions: content?
+  slot content: content?
+  view {
+    wf_dialog title {
+      content {}
+      actions { actions {} }
+    }
+  }
+}

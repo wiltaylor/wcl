@@ -10,7 +10,7 @@ use super::check::BuildError;
 use crate::kits::Kits;
 use crate::pages::is_page;
 use crate::render::{
-    MAX_LOWER_DEPTH, expand_repeater_children, field_bool, field_id, field_symbol_list_opt,
+    MAX_LOWER_DEPTH, expand_generator, field_bool, field_id, field_symbol_list_opt, is_generator,
 };
 use crate::routes;
 
@@ -229,8 +229,8 @@ pub(super) fn collect_pages_into<'a>(
             // Stop runaway expansion (mirrors the HTML / diagram guards);
             // then expand this repeater's `page` (and nested repeater)
             // children once per element of `each`.
-            "wdoc_repeater" if b.binding_scope_depth() <= MAX_LOWER_DEPTH => {
-                collect_pages_into(expand_repeater_children(&b).into_iter(), out);
+            kind if is_generator(kind) && b.binding_scope_depth() <= MAX_LOWER_DEPTH => {
+                collect_pages_into(expand_generator(&b).into_iter(), out);
             }
             _ => {}
         }

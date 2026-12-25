@@ -20,9 +20,9 @@ use wcl_lang::{Block, Document, Value};
 
 use crate::inline::InlinePatterns;
 use crate::render::{
-    Lowered, MAX_LOWER_DEPTH, as_record_variant, cell_text, expand_repeater_children, field_f64,
+    Lowered, MAX_LOWER_DEPTH, as_record_variant, cell_text, expand_generator, field_f64,
     field_symbol, field_utf8, fill_content_slot, gather_inline_text, instance_target_def,
-    lower_block, map_list, map_utf8, map_utf8_list, walk_component,
+    is_generator, lower_block, map_list, map_utf8, map_utf8_list, walk_component,
 };
 use crate::svg::render_diagram;
 
@@ -137,9 +137,9 @@ fn collect_block(
     // reaches the PDF too. A repeater stamps its body once per element
     // of `each`; a `wdoc_instance` renders the component named by its
     // `component` value.
-    if kind == "wdoc_repeater" {
+    if is_generator(kind) {
         if block.binding_scope_depth() <= MAX_LOWER_DEPTH {
-            for child in expand_repeater_children(block) {
+            for child in expand_generator(block) {
                 collect_block(doc, &child, patterns, base_dir, out);
             }
         }

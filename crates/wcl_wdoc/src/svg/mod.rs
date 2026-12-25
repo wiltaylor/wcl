@@ -33,6 +33,7 @@ use crate::render::*;
 
 mod diagram;
 mod edges;
+mod instance;
 mod lower;
 mod primitives;
 mod shapes;
@@ -40,6 +41,7 @@ mod standalone;
 
 pub(crate) use diagram::*;
 pub(crate) use edges::*;
+pub(crate) use instance::*;
 pub(crate) use lower::*;
 pub(crate) use primitives::*;
 pub(crate) use shapes::*;

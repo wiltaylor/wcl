@@ -2,13 +2,13 @@
 // `Content`, so they also work in the PDF and in Markdown.
 
 // ── A numbered step ────────────────────────────────────────────────
-wdoc_component doc_step {
+component doc_step {
   slot number:  i64
   slot title:   utf8
   slot content: content
-  wdoc_body {
+  view {
     h2 $"${number}. ${title}"
-    wdoc_content
+    content {}
   }
 }
 

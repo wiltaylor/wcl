@@ -87,6 +87,10 @@ pub fn schema_registry() -> Registry {
         "wdoc/components.wcl",
         include_str!("../../lib/components.wcl"),
     );
+    r.register(
+        "wdoc/wireframe-components.wcl",
+        include_str!("../../lib/wireframe-components.wcl"),
+    );
     r.register("wdoc/project.wcl", include_str!("../../lib/project.wcl"));
     r.register("wdoc/html.wcl", include_str!("../../lib/html.wcl"));
     r.register("wdoc/css.wcl", include_str!("../../lib/css.wcl"));

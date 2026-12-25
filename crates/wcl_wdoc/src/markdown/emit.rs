@@ -23,9 +23,9 @@ use crate::blocks::terminal::ASSET_DIR;
 use crate::build::BuildError;
 use crate::inline::{InlinePatterns, escape_md};
 use crate::render::{
-    Lowered, MAX_LOWER_DEPTH, as_record_variant, cell_text, expand_repeater_children, field_symbol,
-    field_utf8, fill_content_slot, gather_inline_text, instance_target_def, label_string,
-    lower_block, map_list, map_utf8, map_utf8_list, walk_component,
+    Lowered, MAX_LOWER_DEPTH, as_record_variant, cell_text, expand_generator, field_symbol,
+    field_utf8, fill_content_slot, gather_inline_text, instance_target_def, is_generator,
+    label_string, lower_block, map_list, map_utf8, map_utf8_list, walk_component,
 };
 use crate::svg::render_diagram_static;
 
@@ -193,9 +193,9 @@ impl Emitter<'_> {
             }
             // A repeater stamps its body once per element of `each`; expand to
             // the bound child blocks and walk them.
-            "wdoc_repeater" => {
+            kind if is_generator(kind) => {
                 if block.binding_scope_depth() <= MAX_LOWER_DEPTH {
-                    for c in expand_repeater_children(block) {
+                    for c in expand_generator(block) {
                         self.block(&c, out)?;
                     }
                 }

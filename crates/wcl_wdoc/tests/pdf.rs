@@ -1149,7 +1149,7 @@ fn collect_cycle_terminates_in_pdf() {
     let src = tmp.path().join("doc.wcl");
     write_fixture(
         &src,
-        "page p {\n  partial loop { p \"Cycle body.\"  collect loop }\n  collect loop\n}\n",
+        "page p {\n  partial loop { p \"Cycle body.\" {}  collect loop }\n  collect loop\n}\n",
     );
     let out = TempDir::new().expect("mkdir out");
     assert_eq!(pdf_ok(&src, out.path(), PageSize::A4), 1);

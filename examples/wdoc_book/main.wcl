@@ -34,9 +34,7 @@ site {
     item "Commands" {
       item "All commands" { page = commands }
       // A new file in `commands/` gets its own entry.
-      wdoc_repeater {
-        each = commands_by_name
-        as   = :command
+      for command in commands_by_name {
         item $"${command.title}" { page = command.name }
       }
     }

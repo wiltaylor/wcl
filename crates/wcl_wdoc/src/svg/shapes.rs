@@ -10,8 +10,10 @@ use crate::blocks::diagram::map;
 use crate::blocks::diagram::shapes::*;
 use crate::blocks::diagram::text;
 use crate::blocks::diagram::tileset;
+use crate::blocks::diagram::wireframe;
 use crate::blocks::icons::{IconRegistry, ShapeOverride};
 use crate::blocks::image;
+use crate::render::is_instance;
 
 use super::*;
 
@@ -54,10 +56,23 @@ pub(crate) fn collect_shape_positions(
 ) {
     let record = |block: &Block<'_>, bbox: (f64, f64, f64, f64), out: &mut Collector| {
         out.bboxes.push(bbox);
-        if let Some(id) = field_id(block, "id") {
+        if let Some(id) = shape_id(block) {
             out.positions.insert(id, build_metrics(block, bbox));
         }
     };
+    // A wireframe widget records itself and every widget inside it that has
+    // an id, so an edge can start at a button.
+    if draws_as_wireframe(block) {
+        wireframe::collect(block, (tx, ty), (parent_w, parent_h), out);
+        return;
+    }
+    if is_instance(block) {
+        let bbox = collect_instance_shapes(block, (tx, ty), (parent_w, parent_h), cctx, out);
+        if let (Some(id), Some(bbox)) = (shape_id(block), bbox) {
+            out.positions.insert(id, build_metrics(block, bbox));
+        }
+        return;
+    }
     match block.kind() {
         "rect" | "circle" => {
             let (x, y, w, h) = resolve_shape_bbox(block, block.kind(), parent_w, parent_h)
@@ -188,14 +203,6 @@ pub(crate) fn collect_shape_positions(
             let (x, y, w, h) = map::map_bbox(block, parent_w, parent_h);
             record(block, (tx + x, ty + y, w, h), out);
         }
-        // A wireframe widget: `x`/`y` from anchors, size from the measured
-        // widget tree — mirror render_wireframe_shape so edges can target it
-        // and the viewBox fits it. (doc-free; size is theme-independent.)
-        kind if crate::blocks::diagram::wireframe::is_wireframe_kind(kind) => {
-            let (x, y, w, h) =
-                crate::blocks::diagram::wireframe::wireframe_bbox(block, parent_w, parent_h);
-            record(block, (tx + x, ty + y, w, h), out);
-        }
         "container" => {
             let (x, y, w, h) = resolve_shape_bbox(block, "container", parent_w, parent_h)
                 .expect("container always resolves a bbox");
@@ -265,8 +272,11 @@ pub(crate) fn effective_dims(block: &Block<'_>) -> (f64, f64) {
     // A wireframe widget is sized by its measured content, so a layout
     // solver (`:layered` / `:force`) allocates a correct cell instead of
     // the default 80×40. Measurement is doc-free (size is theme-independent).
-    if crate::blocks::diagram::wireframe::is_wireframe_kind(block.kind()) {
-        return crate::blocks::diagram::wireframe::measured_size(block);
+    if draws_as_wireframe(block) {
+        return wireframe::measured_size(block);
+    }
+    if is_instance(block) {
+        return instance_extent(block);
     }
     // A circle is sized by its diameter (it carries `r`, not
     // width/height), so a layout solver allocates a correct square
@@ -355,7 +365,7 @@ pub(crate) fn polygon_bbox(block: &Block<'_>) -> Option<(f64, f64, f64, f64)> {
 /// An explicit `connect_points = []` empties the anchor list — the
 /// edge pass then falls back to the bbox center.
 pub(crate) fn build_metrics(block: &Block<'_>, bbox: (f64, f64, f64, f64)) -> ShapeMetrics {
-    let sides = match field_symbol_list_opt(block, "connect_points") {
+    let sides = match placed_sides(block) {
         Some(list) => list,
         None => vec!["north".into(), "east".into(), "south".into(), "west".into()],
     };
@@ -386,6 +396,17 @@ pub(crate) fn render_shape(
     ctx: RenderCtx<'_>,
 ) -> Option<String> {
     let kind = block.kind();
+    // A wireframe is measured, laid out and drawn as one positioned `<g>`,
+    // so it returns directly (no `with_shape_icon`, which would clash with
+    // `wf_button`'s own `icon`).
+    if draws_as_wireframe(block) {
+        return Some(wireframe::render_wireframe_shape(
+            block, ctx, parent_w, parent_h,
+        ));
+    }
+    if is_instance(block) {
+        return Some(render_instance_shapes(block, (parent_w, parent_h), ctx));
+    }
     let base = match kind {
         "rect" => render_rect(block, parent_w, parent_h),
         "circle" => render_circle(block, parent_w, parent_h),
@@ -462,15 +483,6 @@ pub(crate) fn render_shape(
         // special-cased to thread the `RenderCtx` through.
         "timeline" => {
             return Some(crate::blocks::diagram::timeline::render_timeline(
-                block, ctx, parent_w, parent_h,
-            ));
-        }
-        // The wireframe widgets (`wf_window`, `wf_button`, …) are special-
-        // cased like `card`: the whole family measures + lays out and emits
-        // one positioned `<g>`, so it returns directly (no `with_shape_icon`,
-        // which would clash with `wf_button`'s own `icon`).
-        kind if crate::blocks::diagram::wireframe::is_wireframe_kind(kind) => {
-            return Some(crate::blocks::diagram::wireframe::render_wireframe_shape(
                 block, ctx, parent_w, parent_h,
             ));
         }

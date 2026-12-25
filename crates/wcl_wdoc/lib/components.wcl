@@ -1,47 +1,70 @@
 // ── Components & repetition ───────────────────────────────────────
 //
 // Declarative, reusable fragments of wdoc markup with named slots, plus
-// a list-driven repeater. These five block kinds are registered here so
-// the parser / validator / formatter recognise them, but their
-// *semantics* (slot binding, body expansion, iteration) live in Rust —
-// like `list` / `table` / `map`, they are `@native`.
+// loops and conditions. These block kinds are registered here so the
+// parser / validator / formatter recognise them, but their *semantics*
+// (slot binding, body expansion, iteration) live in Rust — like `list` /
+// `table` / `map`, they are `@native`.
 //
-//   wdoc_component metric_card {
-//     wdoc_slot label
-//     wdoc_slot value
-//     wdoc_slot status { default = "ok" }   // optional slot
-//     wdoc_body {
-//       callout $"${label}" { class = [status]  body = $"Value: ${value}%" }
+//   component metric_card {
+//     @inline(0) slot label: utf8
+//     slot value:  i64
+//     slot status: utf8 = "ok"              // optional slot
+//     view {
+//       callout label { class = [status]  body = $"Value: ${value}%" }
+//       if value > 90 { p "Too high." }
 //     }
 //   }
 //
 //   page p {
-//     metric_card { label = "CPU" value = 42 status = "warning" }   // instance
-//     wdoc_repeater { each = inventory  as = :h
-//       metric_card { label = h.name value = h.cpu status = h.status }
+//     metric_card "CPU" { value = 42  status = "warning" }   // instance
+//     for h in inventory {
+//       metric_card $"${h.name}" { value = h.cpu  status = h.status }
 //     }
 //   }
 //
-// A component is instantiated by its own name as a bare block; the
-// instance's fields fill the slots, and the body's `${slot}` /
-// bare-identifier references resolve to them. A `wdoc_repeater` renders
-// its body once per element of `each`, binding the element to the symbol
-// `as`. Both compose: a repeater may live inside a component body and
-// iterate a (list-typed) slot, and a component may be instantiated inside
-// a repeater body.
+// A component is instantiated by its own name as a bare block. The
+// instance's fields and labels fill the slots, and the body's `${slot}` /
+// bare-identifier references resolve to them. A `for` renders its body
+// once per element of a list, and an `if` one branch or the other. All of
+// them compose: a loop may live inside a component body and walk a
+// (list-typed) slot, and a component may be instantiated inside a loop.
 
 // A reusable template. `name` is the kind authors instantiate.
 //
 // `@declares_kind` is the language's word for "instances of this type
 // declare block kinds of their own": it tells kind lookup to derive a
-// schema for `metric_card` from this instance's `wdoc_slot`s, so an
-// instance of it is validated like any other block — an undeclared slot
-// is an unknown field, an unfilled defaultless slot a missing required
-// one — with no component vocabulary inside the language.
+// schema for `metric_card` from this instance's `slot`s, so an instance of
+// it is validated like any other block — an undeclared slot is an unknown
+// field, an unfilled defaultless slot a missing required one — with no
+// component vocabulary inside the language.
+//
+// Its `base` makes every component a `Widget` (see `wireframe.wcl`): in a
+// diagram an instance takes `id`, `x`, `y`, `width` and the rest without
+// declaring them, edges connect to it, and a wireframe lays it out as one
+// widget. A slot of the same name takes the field over.
 namespace wdoc
 
+@block("component")
+@declares_kind(name = 0, params = "slots", body = "view", base = "wdoc.Widget")
+type Component {
+  @inline(0) name: identifier
+  @children("slot") slots: list<Slot>
+  @child("view")    view:  ComponentView
+}
+
+// The component's renderable body — ordinary wdoc blocks, rendered with
+// the instance's slots bound into scope. `@schemaless` because a body is
+// a template: its blocks only have meaning once expanded at an instance
+// site, where they are checked.
+@block("view") @schemaless
+type ComponentView {
+  @children(ContentBlock) children: list<ContentBlock>
+}
+
+// The older spelling of `component` / `view`. Both mean the same.
 @block("wdoc_component")
-@declares_kind(name = 0, params = "slots", body = "body")
+@declares_kind(name = 0, params = "slots", body = "body", base = "wdoc.Widget")
 type WdocComponent {
   @inline(0) name: identifier
   @children("slot")      slots: list<Slot>
@@ -74,11 +97,7 @@ type WdocSlot {
   default: utf8?
 }
 
-// The component's renderable body — ordinary wdoc blocks, rendered with
-// the instance's slots bound into scope. `@schemaless` because a body is
-// a template: its blocks only have meaning once expanded at an instance
-// site (a component used inside a diagram legitimately holds SvgBlocks),
-// so context-free validation would reject valid bodies.
+// The body of a `wdoc_component`; see `ComponentView`.
 @block("wdoc_body") @schemaless
 type WdocBody {
   @children(ContentBlock) children: list<ContentBlock>
@@ -91,7 +110,19 @@ type WdocBody {
 type WdocContent extends ContentBlock {
 }
 
-// Repeats its body once per element of `each`, binding the element to the
+// `for x in list { … }` and `if test { … } else { … }`. The language gives
+// them their syntax and reads them as blocks of these kinds; the fields of
+// their heads have names no author can write, so the types are open.
+// Both go wherever a repeater does.
+@block("for") @schemaless @contextual
+@native
+type For extends ContentBlock {}
+
+@block("if") @schemaless @contextual
+@native
+type If extends ContentBlock {}
+
+// The older spelling of `for`. Repeats its body once per element of `each`, binding the element to the
 // symbol `as`. `@native`; `each` is
 // read dynamically, so the validator does not type-check its elements.
 //

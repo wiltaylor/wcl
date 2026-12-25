@@ -189,9 +189,18 @@ pub(crate) fn polyline_bbox(points: &[(f64, f64)]) -> Option<(f64, f64, f64, f64
 pub(crate) fn gather_edges_recursive(block: &Block<'_>, out: &mut Vec<Value>) {
     out.extend(all_edges(block));
     for child in diagram_children(block) {
-        if child.kind() == "container" {
-            gather_edges_recursive(&child, out);
+        gather_edges_of(&child, out);
+    }
+}
+
+/// The edges of the containers `child` is or holds.
+fn gather_edges_of(child: &Block<'_>, out: &mut Vec<Value>) {
+    if let Some(body) = instance_body(child) {
+        for shape in &body {
+            gather_edges_of(shape, out);
         }
+    } else if child.kind() == "container" {
+        gather_edges_recursive(child, out);
     }
 }
 

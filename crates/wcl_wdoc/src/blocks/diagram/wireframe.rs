@@ -11,10 +11,13 @@
 //! from `render_shape` (and the same module sizes the widget for the diagram's
 //! layout solvers via [`measured_size`] / [`wireframe_bbox`]).
 //!
-//! The renderer walks the **raw block tree** — reading fields directly and
-//! recursing into container children via `block.blocks()` — so it needs no
-//! `lower` at all. A widget's size is its measured
-//! content; `x`/`y`/anchors only position the group inside the diagram.
+//! The renderer walks the **raw block tree**, reading fields directly, so
+//! the family needs no `lower` at all. What a container holds is one of
+//! three things ([`build_item`]): a `wf_*` widget, a component instance,
+//! which is one widget made of the widgets in its body, or a kind of the
+//! author's own that extends `Widget`, drawn by its `lower`. A widget's
+//! size is its measured content, or the `width` / `height` it declares
+//! when that is larger; [`layout`] arranges the widgets of a container.
 //!
 //! Theming follows the terminal pattern: neutral colours are the document's
 //! resolved theme palette **roles** (`bg_alt` surface, `overlay` titlebar,
@@ -24,19 +27,29 @@
 //! `class` `fill` / `stroke` paint shorthand overrides its box fill / border,
 //! and a raw `color` declaration preserves its text-colour override.
 //! The few glyphs (chevron, check, close ✕, dots) are native SVG shapes in
-//! baked colours, so there's no icon-sprite dependency. Measurement is
+//! baked colours, and an icon is its pack's drawing inline in one, so
+//! there's no icon-sprite dependency. Measurement is
 //! theme-independent (the only `doc` use is `theme_of`, which feeds emission,
 //! not size), so the layout/collect paths measure with no `doc` at all.
 
 use std::collections::HashMap;
 
-use wcl_lang::{Block, Document};
+use wcl_lang::{Block, Document, EvalError, Value};
 
 use crate::render::{
-    ThemeRoles, Warnings, escape_html, expand_container_children, field_bool, field_f64, field_i64,
-    field_id, field_symbol, field_utf8, field_utf8_list, label_string, resolve_roles,
+    ThemeRoles, escape_html, expand_container_children, field_bool, field_f64, field_i64, field_id,
+    field_symbol, field_utf8, field_utf8_list, instance_body, is_instance, label_string,
+    lower_placed_to_values, placed_children, placement, record_lower_error, resolve_roles,
+    value_as_f64, value_as_str,
 };
-use crate::svg::{RenderCtx, resolve_rect_box};
+use crate::svg::{
+    Collector, RenderCtx, build_metrics, effective_dims, placed_origin, placed_symbol,
+    render_svg_variant, shape_id,
+};
+
+mod layout;
+
+use layout::{Body, Fill, Flow, Width};
 
 // ── Geometry (px, ported from the wdoc-wireframe CSS rem values) ─────
 
@@ -74,6 +87,10 @@ const TRACK_H: f64 = 19.0; // toggle track (1.2rem)
 const WIN_MIN_W: f64 = 256.0; // window min-width (16rem)
 /// Nominal icon size.
 const ICON: f64 = 14.0;
+/// Space between a button's icon and its caption.
+const ICON_GAP: f64 = 6.0;
+/// How much wider bold text runs than regular text.
+const BOLD: f64 = 1.07;
 
 // The placeholder footprint an EMPTY `wf_row`/`wf_column`/`wf_grid`
 // occupies so it stays visible instead of collapsing to 0×0.
@@ -138,11 +155,10 @@ const SANS: &str = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
 /// Render a wireframe widget as a positioned SVG `<g>` inside a diagram —
 /// the diagram-shape entry point, dispatched from `render_shape` (analogous
-/// to `render_card`). The box is positioned via `resolve_rect_box` (so `x`/`y`
-/// and anchors work like any shape), but the **size is the measured content**
-/// — a declared `width`/`height` is advisory only. Neutral colours are baked
-/// from the resolved UI/application theme — the current site's `ui_*` theme,
-/// overridden per-element by the root widget's own `theme`/`accent`/`mode`.
+/// to `render_card`). `block` is a `wf_*` widget or an instance of a
+/// component made of widgets. Neutral colours are baked from the resolved
+/// UI/application theme — the current site's `ui_*` theme, overridden
+/// per-element by the root widget's own `theme`/`accent`/`mode`.
 pub(crate) fn render_wireframe_shape(
     block: &Block<'_>,
     ctx: RenderCtx<'_>,
@@ -151,37 +167,64 @@ pub(crate) fn render_wireframe_shape(
 ) -> String {
     // Per-element override (root widget) layered over the site UI theme.
     let base = ctx.patterns.ui_theme();
-    let theme = field_symbol(block, "theme").unwrap_or(base.theme);
-    let accent = field_symbol(block, "accent").unwrap_or(base.accent);
-    let mode = field_symbol(block, "mode").unwrap_or(base.mode);
-    let roles = resolve_roles(ctx.doc, &theme, &accent, &mode);
-    let (x, y, _, _) = resolve_rect_box(block, parent_w, parent_h);
-    let w = build(Some(ctx.doc), block);
+    let theme = placed_symbol(block, "theme").unwrap_or(base.theme);
+    let accent = placed_symbol(block, "accent").unwrap_or(base.accent);
+    let mode = placed_symbol(block, "mode").unwrap_or(base.mode);
+    let paint = Paint {
+        ctx,
+        roles: resolve_roles(ctx.doc, &theme, &accent, &mode),
+    };
+    let Some(w) = build_root(Some(ctx.doc), block) else {
+        return String::new();
+    };
+    let (x, y) = placed_origin(block, w.size(), (parent_w, parent_h));
     let mut body = String::new();
-    emit(&w, 0.0, 0.0, &roles, ctx.patterns.warnings(), &mut body);
+    emit(&w, 0.0, 0.0, &paint, &mut body);
     format!("<g transform=\"translate({x:.2} {y:.2})\">{body}</g>")
 }
 
-/// The measured `(width, height)` of a wireframe widget — `doc`-free, because
-/// a widget's size depends only on its text content + structure, not its theme.
-/// Used by the diagram layout solvers (`effective_dims`) and the collect pass.
+/// The measured `(width, height)` of a wireframe widget — theme-free, because
+/// a widget's size depends only on its text content + structure.
+/// Used by the diagram layout solvers (`effective_dims`).
 pub(crate) fn measured_size(block: &Block<'_>) -> (f64, f64) {
-    let w = build(None, block);
-    (w.w.max(1.0), w.h.max(1.0))
+    build_root(None, block).map_or((1.0, 1.0), |w| w.size())
 }
 
-/// A wireframe widget's absolute bounding box for the diagram collect pass:
-/// `x`/`y` from `resolve_rect_box`, size from the measured content. Mirrors
-/// `render_wireframe_shape`'s geometry so edges + the viewBox fit agree with
-/// what's drawn.
-pub(crate) fn wireframe_bbox(
+/// Record a wireframe for the diagram's collect pass: its box, and the place
+/// of every widget inside it that has an id, so an edge can end at one.
+/// Mirrors [`render_wireframe_shape`]'s geometry so edges and the viewBox
+/// fit agree with what's drawn.
+pub(crate) fn collect(
     block: &Block<'_>,
-    parent_w: f64,
-    parent_h: f64,
-) -> (f64, f64, f64, f64) {
-    let (x, y, _, _) = resolve_rect_box(block, parent_w, parent_h);
-    let (w, h) = measured_size(block);
-    (x, y, w, h)
+    origin: (f64, f64),
+    parent: (f64, f64),
+    out: &mut Collector,
+) {
+    let Some(w) = build_root(None, block) else {
+        return;
+    };
+    let size = w.size();
+    let (x, y) = placed_origin(block, size, parent);
+    let (x, y) = (origin.0 + x, origin.1 + y);
+    out.bboxes.push((x, y, size.0, size.1));
+    collect_ids(&w, x, y, out);
+}
+
+/// Record the place of `w` and of the widgets in it under their ids.
+fn collect_ids(w: &Widget<'_>, x: f64, y: f64, out: &mut Collector) {
+    let (width, height) = w.size();
+    // The outer block last: an instance's id is the one its caller sees.
+    for block in w.blocks.iter() {
+        if let Some(id) = shape_id(block) {
+            out.positions
+                .insert(id, build_metrics(block, (x, y, width, height)));
+        }
+    }
+    if let Some((body, (bx, by, bw, bh))) = w.body() {
+        for (item, (ix, iy)) in body.items.iter().zip(body.offsets(bw, bh)) {
+            collect_ids(item, x + bx + ix, y + by + iy, out);
+        }
+    }
 }
 
 /// Is `kind` a wireframe widget block (and thus rendered by this module)?
@@ -200,11 +243,23 @@ pub(crate) fn is_wireframe_kind(kind: &str) -> bool {
             | "wf_radio"
             | "wf_toggle"
             | "wf_label"
+            | "wf_icon"
+            | "wf_divider"
             | "wf_row"
             | "wf_column"
             | "wf_grid"
             | "wf_node_graph"
     )
+}
+
+/// Is `block` of a kind the author declared as a `Widget`, with a `lower`
+/// that draws it?
+pub(crate) fn is_custom_widget(block: &Block<'_>) -> bool {
+    !is_instance(block)
+        && !is_wireframe_kind(block.kind())
+        && block
+            .schema()
+            .is_some_and(|schema| schema.is_descendant_of("wdoc.Widget"))
 }
 
 // ── Model ───────────────────────────────────────────────────────────
@@ -221,32 +276,179 @@ struct Theme {
     border: Option<String>,
 }
 
+/// What a widget is drawn with: the diagram's context, and the colours of
+/// the theme the wireframe resolved.
+struct Paint<'a> {
+    /// The diagram pass this wireframe is part of.
+    ctx: RenderCtx<'a>,
+    /// The theme's colours.
+    roles: ThemeRoles,
+}
+
 /// A measured widget: its kind-specific content, its laid-out `(w, h)`, and
 /// whether it's disabled (dimmed). Children are measured before their parent,
 /// so a container's size is known by the time it's built.
-struct Widget {
+struct Widget<'a> {
+    /// The blocks this widget stands for: its own, then the component
+    /// instances whose whole body it is, inside out. Empty for the widgets
+    /// the renderer makes up.
+    blocks: Vec<Block<'a>>,
     /// Kind-specific content and children.
-    kind: Kind,
-    /// Measured width in px.
+    kind: Kind<'a>,
+    /// Width in px: measured, then set by the container.
     w: f64,
     /// Measured height in px.
     h: f64,
+    /// The size the content needs, which no declared size goes under.
+    content: (f64, f64),
     /// Whether the widget renders dimmed.
     disabled: bool,
+    /// The width it takes from its container.
+    fill: Fill,
+}
+
+/// A box as `(x, y, width, height)`.
+type Rect = (f64, f64, f64, f64);
+
+impl<'a> Widget<'a> {
+    /// The drawn size, never empty.
+    fn size(&self) -> (f64, f64) {
+        (self.w.max(1.0), self.h.max(1.0))
+    }
+
+    /// The widgets inside, and the box they are laid out in, relative to
+    /// this widget's corner.
+    fn body(&self) -> Option<(&Body<'a>, Rect)> {
+        let (body, left, top, bottom) = match &self.kind {
+            Kind::Window { body, .. } => (body, PAD, TITLEBAR_H + PAD, PAD),
+            Kind::Browser { body, .. } => (body, PAD, BROWSER_TOOLBAR_H + PAD, PAD),
+            Kind::Device { body, .. } => (
+                body,
+                DEVICE_BEZEL + PAD,
+                DEVICE_BEZEL + STATUS_H + PAD,
+                PAD + HOME_IND_H + DEVICE_BEZEL,
+            ),
+            Kind::Panel { title, body, .. } => {
+                (body, PANEL_PAD, PANEL_PAD + panel_head(title), PANEL_PAD)
+            }
+            Kind::Layout { body, chrome } => {
+                let pad = if chrome.is_some() { PANEL_PAD } else { 0.0 };
+                (body, pad, pad, pad)
+            }
+            _ => return None,
+        };
+        Some((
+            body,
+            (left, top, self.w - 2.0 * left, self.h - top - bottom),
+        ))
+    }
+
+    /// Give the widget its final width, and lay its content out in it.
+    fn set_width(&mut self, width: f64) {
+        self.w = width;
+        let Some((_, (_, _, inner, _))) = self.body() else {
+            return;
+        };
+        match &mut self.kind {
+            Kind::Window { body, .. }
+            | Kind::Browser { body, .. }
+            | Kind::Device { body, .. }
+            | Kind::Panel { body, .. }
+            | Kind::Layout { body, .. } => body.stretch(inner),
+            _ => {}
+        }
+    }
+
+    /// Lay the colours of an instance's `class` over the widget's own. A
+    /// layout, which has none, gets a box around it.
+    fn restyle(&mut self, over: Theme) {
+        let theme = match &mut self.kind {
+            Kind::Label { theme, .. }
+            | Kind::Icon { theme, .. }
+            | Kind::Divider { theme, .. }
+            | Kind::Button { theme, .. }
+            | Kind::Input { theme, .. }
+            | Kind::Dropdown { theme, .. }
+            | Kind::Checkbox { theme, .. }
+            | Kind::Radio { theme, .. }
+            | Kind::Toggle { theme, .. }
+            | Kind::Window { theme, .. }
+            | Kind::Browser { theme, .. }
+            | Kind::Device { theme, .. }
+            | Kind::Panel { theme, .. } => theme,
+            Kind::Layout { chrome, .. } => {
+                if chrome.is_none() {
+                    if over.bg.is_none() && over.border.is_none() {
+                        return;
+                    }
+                    for size in [
+                        &mut self.w,
+                        &mut self.h,
+                        &mut self.content.0,
+                        &mut self.content.1,
+                    ] {
+                        *size += 2.0 * PANEL_PAD;
+                    }
+                }
+                chrome.get_or_insert_with(Theme::default)
+            }
+            Kind::NodeGraph { .. } | Kind::Custom | Kind::Blank => return,
+        };
+        theme.bg = over.bg.or(theme.bg.take());
+        theme.fg = over.fg.or(theme.fg.take());
+        theme.border = over.border.or(theme.border.take());
+    }
+
+    /// Apply the size a block declares: `width` and `height` are the least
+    /// the widget takes, and `:fill` takes the width of the container. A
+    /// component's caller applies one over the size its body declares.
+    fn declare_size(&mut self, width: Width, height: Option<f64>) {
+        match width {
+            Width::Content => {}
+            Width::AtLeast(px) => {
+                self.w = self.content.0.max(px);
+                self.fill = Fill::Content;
+            }
+            Width::Fill => self.fill = Fill::Available,
+        }
+        if let Some(px) = height {
+            self.h = self.content.1.max(px);
+        }
+    }
 }
 
 /// What a widget is, and the content it carries. Sizes live on the
 /// enclosing [`Widget`]; a variant holds only what emission needs.
-enum Kind {
+enum Kind<'a> {
     /// A run of static text.
     Label {
         /// The rendered text.
         text: String,
+        /// Whether the text is a heading.
+        bold: bool,
+        /// Whether the text is of secondary importance.
+        muted: bool,
+        /// Colour overrides for this widget.
+        theme: Theme,
+    },
+    /// A glyph from an icon pack.
+    Icon {
+        /// The icon's `pack.name`.
+        icon: String,
+        /// Colour overrides for this widget.
+        theme: Theme,
+    },
+    /// A horizontal rule.
+    Divider {
+        /// Whether it marks the current item of a set.
+        active: bool,
         /// Colour overrides for this widget.
         theme: Theme,
     },
     /// A push button with a centred label.
     Button {
+        /// The leading icon's `pack.name`.
+        icon: Option<String>,
         /// The rendered text.
         text: String,
         /// Colour overrides for this widget.
@@ -302,7 +504,7 @@ enum Kind {
         /// Whether to draw the window control buttons.
         controls: bool,
         /// Children laid out inside.
-        body: Vec<Widget>,
+        body: Body<'a>,
         /// Colour overrides for this widget.
         theme: Theme,
     },
@@ -312,7 +514,7 @@ enum Kind {
         /// Text shown in the address bar.
         url: String,
         /// Children laid out inside.
-        body: Vec<Widget>,
+        body: Body<'a>,
         /// Colour overrides for this widget.
         theme: Theme,
     },
@@ -326,7 +528,7 @@ enum Kind {
         /// Optional heading text.
         title: Option<String>,
         /// Children laid out inside.
-        body: Vec<Widget>,
+        body: Body<'a>,
         /// Colour overrides for this widget.
         theme: Theme,
     },
@@ -335,20 +537,17 @@ enum Kind {
         /// Optional heading text.
         title: Option<String>,
         /// Children laid out inside.
-        body: Vec<Widget>,
+        body: Body<'a>,
         /// Colour overrides for this widget.
         theme: Theme,
     },
-    /// Children laid out left to right.
-    Row(Vec<Widget>),
-    /// Children laid out top to bottom.
-    Column(Vec<Widget>),
-    /// Children laid out in a fixed number of columns.
-    Grid {
-        /// Number of columns.
-        cols: usize,
-        /// Children, filled row by row.
-        items: Vec<Widget>,
+    /// Widgets arranged with no frame around them: a `wf_row`, `wf_column`
+    /// or `wf_grid`, or the body of a component instance.
+    Layout {
+        /// The widgets, and how they are arranged.
+        body: Body<'a>,
+        /// The colours of the box an instance's `class` draws around them.
+        chrome: Option<Theme>,
     },
     /// A node-graph editor: boxes with labeled input/output ports, wired by
     /// links. Nodes carry their final laid-out `(x, y)` (auto-layout offset, or
@@ -359,8 +558,10 @@ enum Kind {
         /// Wires between node ports, routed at emit time.
         links: Vec<GLink>,
     },
-    /// An unknown / unsupported child — rendered as nothing (zero size).
-    Empty,
+    /// A widget of the author's own, drawn by its `lower`.
+    Custom,
+    /// Blank space: the footprint of a layout with nothing in it.
+    Blank,
 }
 
 /// One node in a [`Kind::NodeGraph`]: a titled box with input ports down the
@@ -402,73 +603,189 @@ struct GLink {
 
 // ── Build (read fields + measure, bottom-up) ─────────────────────────
 
+/// Read the root widget of a wireframe and lay it out. `doc` is `None` on
+/// the measure-only path, since a size does not depend on the theme.
+fn build_root<'a>(doc: Option<&Document>, block: &Block<'a>) -> Option<Widget<'a>> {
+    let mut w = build_item(doc, block)?;
+    w.set_width(w.w);
+    Some(w)
+}
+
+/// Read one item of a container: a `wf_*` widget, a component instance, or
+/// a widget of the author's own. `None` for an instance with nothing in
+/// it, and for a block that is no widget, which is the build's error.
+fn build_item<'a>(doc: Option<&Document>, block: &Block<'a>) -> Option<Widget<'a>> {
+    if let Some(body) = instance_body(block) {
+        return build_instance(doc, block, body);
+    }
+    if is_wireframe_kind(block.kind()) {
+        return build(doc, block);
+    }
+    if is_custom_widget(block) {
+        let (w, h) = effective_dims(block);
+        let mut widget = sized(Kind::Custom, w, h);
+        widget.disabled = field_bool(block, "disabled").unwrap_or(false);
+        let width = block.field("width").and_then(|f| f.value().ok());
+        if matches!(width, Some(Value::Symbol(_))) {
+            widget.declare_size(Width::read(block, width), None);
+        }
+        widget.blocks.push(block.clone());
+        return Some(widget);
+    }
+    record_lower_error(
+        block,
+        EvalError::user_error(
+            format!(
+                "`{}` can't go inside a wireframe widget; what can is a `wf_*` widget, a \
+                 component made of them, or a kind of your own that extends `Widget`",
+                block.kind()
+            ),
+            block.span(),
+        ),
+    );
+    None
+}
+
+/// Read a component instance: the widget its body is, or the widgets of its
+/// body stacked in a column. The fields its caller placed it with apply to
+/// the whole.
+fn build_instance<'a>(
+    doc: Option<&Document>,
+    instance: &Block<'a>,
+    body: Vec<Block<'a>>,
+) -> Option<Widget<'a>> {
+    let mut items: Vec<Widget<'a>> = body.iter().filter_map(|b| build_item(doc, b)).collect();
+    let classes: Vec<String> = match placement(instance, "class") {
+        Some(Value::List(names)) => names.iter().filter_map(value_as_str).collect(),
+        _ => Vec::new(),
+    };
+    // A class can put a box around the widgets, which is part of the size,
+    // so the measure-only path reads it too.
+    let theme = theme_of(instance.doc(), &classes);
+    let mut widget = match items.len() {
+        0 => return None,
+        1 => items.remove(0),
+        _ => {
+            let body = Body::new(items, Flow::Column);
+            let (w, h) = body.natural();
+            let fill = if body.is_elastic() {
+                Fill::Available
+            } else {
+                Fill::Content
+            };
+            let mut group = sized(Kind::Layout { body, chrome: None }, w, h);
+            group.fill = fill;
+            group
+        }
+    };
+    widget.restyle(theme);
+    widget.disabled |= matches!(placement(instance, "disabled"), Some(Value::Bool(true)));
+    widget.declare_size(
+        Width::read(instance, placement(instance, "width")),
+        placement(instance, "height").and_then(value_as_f64),
+    );
+    widget.blocks.push(instance.clone());
+    Some(widget)
+}
+
 /// Read one wireframe block into a measured widget tree. Children are
 /// built first, so a container knows its size by the time it is built.
-fn build(doc: Option<&Document>, block: &Block<'_>) -> Widget {
-    let disabled = field_bool(block, "disabled").unwrap_or(false);
+/// `None` for a layout whose loops and conditions all came to nothing.
+fn build<'a>(doc: Option<&Document>, block: &Block<'a>) -> Option<Widget<'a>> {
+    // A field that fails to evaluate reads as one that is not there, so it
+    // is reported here.
+    let label_error = block.labels().err();
+    let field_errors = block.fields().filter_map(|f| f.value().err().cloned());
+    for error in label_error.into_iter().chain(field_errors) {
+        record_lower_error(block, error);
+    }
+    let mut widget = measure(doc, block)?;
+    widget.disabled = field_bool(block, "disabled").unwrap_or(false);
+    // The devices read their own sizes: one pins the frame.
+    if !matches!(widget.kind, Kind::Browser { .. } | Kind::Device { .. }) {
+        let width = Width::read(block, block.field("width").and_then(|f| f.value().ok()));
+        widget.declare_size(width, field_f64(block, "height"));
+    } else if field_symbol(block, "width").as_deref() == Some("fill") {
+        widget.fill = Fill::Available;
+    }
+    widget.blocks.push(block.clone());
+    Some(widget)
+}
+
+/// [`build`] from the content alone, without the fields every widget has.
+fn measure<'a>(doc: Option<&Document>, block: &Block<'a>) -> Option<Widget<'a>> {
     // Theme feeds emission, not size — the measure-only path passes `None`.
-    let theme = doc.map(|d| theme_of(d, block)).unwrap_or_default();
+    let theme = doc
+        .map(|d| theme_of(d, &field_utf8_list(block, "class")))
+        .unwrap_or_default();
     let kind = block.kind();
-    match kind {
+    let widget = match kind {
         "wf_label" => {
             let text = label_string(block).unwrap_or_default();
+            let bold = field_bool(block, "bold").unwrap_or(false);
             sized(
                 Kind::Label {
                     text: text.clone(),
+                    bold,
+                    muted: field_bool(block, "muted").unwrap_or(false),
                     theme,
                 },
-                text_w(&text, FONT) + 2.0,
+                text_w(&text, FONT) * if bold { BOLD } else { 1.0 } + 2.0,
                 LINE_H,
-                disabled,
             )
         }
         "wf_button" => {
             let text = label_string(block).unwrap_or_default();
-            let w = text_w(&text, FONT) + 2.0 * CTRL_PAD_X;
-            sized(Kind::Button { text, theme }, w, CTRL_H, disabled)
+            let icon = field_utf8(block, "icon");
+            let w = button_content_w(&text, icon.is_some()) + 2.0 * CTRL_PAD_X;
+            sized(Kind::Button { icon, text, theme }, w, CTRL_H)
+        }
+        "wf_icon" => {
+            let icon = label_string(block).unwrap_or_default();
+            let size = field_f64(block, "size").unwrap_or(ICON + 2.0);
+            sized(Kind::Icon { icon, theme }, size, size)
+        }
+        "wf_divider" => {
+            let active = field_bool(block, "active").unwrap_or(false);
+            let mut rule = sized(Kind::Divider { active, theme }, 0.0, 2.0);
+            rule.fill = Fill::Column;
+            rule
         }
         "wf_input" => {
             let value = field_utf8(block, "value");
             let placeholder = value.is_none();
             let text = value.or_else(|| label_string(block)).unwrap_or_default();
-            let w = (text_w(&text, FONT) + 2.0 * CTRL_PAD_X).max(130.0);
-            sized(
+            let content = text_w(&text, FONT) + 2.0 * CTRL_PAD_X;
+            let mut input = sized(
                 Kind::Input {
                     text,
                     placeholder,
                     theme,
                 },
-                w,
+                content.max(130.0),
                 CTRL_H,
-                disabled,
-            )
+            );
+            input.content.0 = content;
+            input
         }
         "wf_dropdown" => {
             let text = label_string(block).unwrap_or_default();
-            let w = (text_w(&text, FONT) + 2.0 * CTRL_PAD_X + ICON + 8.0).max(130.0);
-            sized(Kind::Dropdown { text, theme }, w, CTRL_H, disabled)
+            let content = text_w(&text, FONT) + 2.0 * CTRL_PAD_X + ICON + 8.0;
+            let mut dropdown = sized(Kind::Dropdown { text, theme }, content.max(130.0), CTRL_H);
+            dropdown.content.0 = content;
+            dropdown
         }
         "wf_checkbox" => {
             let label = label_string(block).unwrap_or_default();
             let on = field_bool(block, "checked").unwrap_or(false);
             let w = BOX + 7.0 + text_w(&label, FONT);
-            sized(
-                Kind::Checkbox { label, on, theme },
-                w,
-                LINE_H.max(BOX),
-                disabled,
-            )
+            sized(Kind::Checkbox { label, on, theme }, w, LINE_H.max(BOX))
         }
         "wf_radio" => {
             let label = label_string(block).unwrap_or_default();
             let on = field_bool(block, "selected").unwrap_or(false);
             let w = DOT + 7.0 + text_w(&label, FONT);
-            sized(
-                Kind::Radio { label, on, theme },
-                w,
-                LINE_H.max(DOT),
-                disabled,
-            )
+            sized(Kind::Radio { label, on, theme }, w, LINE_H.max(DOT))
         }
         "wf_toggle" => {
             let label = label_string(block);
@@ -478,14 +795,13 @@ fn build(doc: Option<&Document>, block: &Block<'_>) -> Widget {
                 Kind::Toggle { label, on, theme },
                 TRACK_W + lw,
                 LINE_H.max(TRACK_H),
-                disabled,
             )
         }
         "wf_window" => {
             let title = label_string(block).unwrap_or_default();
             let controls = field_bool(block, "controls").unwrap_or(true);
-            let body = child_widgets(doc, block);
-            let (bw, bh) = column_size(&body);
+            let body = Body::of(block, child_widgets(doc, block), Flow::Column);
+            let (bw, bh) = body.natural();
             let ctrl_w = if controls { 56.0 } else { 0.0 };
             let head_w = text_w(&title, TITLE_FONT) + 16.0 + ctrl_w;
             let w = (bw + 2.0 * PAD).max(head_w + 2.0 * PAD).max(WIN_MIN_W);
@@ -499,22 +815,21 @@ fn build(doc: Option<&Document>, block: &Block<'_>) -> Widget {
                 },
                 w,
                 h,
-                disabled,
             )
         }
         "wf_browser" => {
             let url = label_string(block).unwrap_or_default();
-            let body = child_widgets(doc, block);
-            let (_, bh) = column_size(&body);
+            let body = Body::of(block, child_widgets(doc, block), Flow::Column);
+            let (_, bh) = body.natural();
             let (w, h) = browser_size(bh, field_f64(block, "width"), field_f64(block, "height"));
-            sized(Kind::Browser { url, body, theme }, w, h, disabled)
+            sized(Kind::Browser { url, body, theme }, w, h)
         }
         "wf_phone" | "wf_tablet" => {
             let tablet = kind == "wf_tablet";
             let landscape = field_symbol(block, "orientation").as_deref() == Some("landscape");
             let title = label_string(block);
-            let body = child_widgets(doc, block);
-            let (_, bh) = column_size(&body);
+            let body = Body::of(block, child_widgets(doc, block), Flow::Column);
+            let (_, bh) = body.natural();
             let (w, h) = device_size(
                 tablet,
                 landscape,
@@ -531,51 +846,65 @@ fn build(doc: Option<&Document>, block: &Block<'_>) -> Widget {
                 },
                 w,
                 h,
-                disabled,
             )
         }
         "wf_panel" => {
             let title = field_utf8(block, "title");
-            let body = child_widgets(doc, block);
-            let (bw, bh) = column_size(&body);
-            let head_h = if title.is_some() { LINE_H + 4.0 } else { 0.0 };
+            let body = Body::of(block, child_widgets(doc, block), Flow::Column);
+            let (bw, bh) = body.natural();
+            let head_h = panel_head(&title);
             let head_w = title.as_deref().map_or(0.0, |t| text_w(t, FONT) + 12.0);
             let w = bw.max(head_w) + 2.0 * PANEL_PAD;
             let h = head_h + bh + 2.0 * PANEL_PAD;
-            sized(Kind::Panel { title, body, theme }, w, h, disabled)
+            sized(Kind::Panel { title, body, theme }, w, h)
         }
-        // An empty layout container keeps a small placeholder footprint (two
-        // slots) instead of collapsing to 0×0, so the drawn box matches the
-        // measured one everywhere. A real build shows the blank space.
-        "wf_row" => {
-            let items = child_widgets(doc, block);
-            let (w, h) = if items.is_empty() {
-                (2.0 * EMPTY_CELL_W + ROW_GAP, EMPTY_CELL_H)
-            } else {
-                row_size(&items)
-            };
-            sized(Kind::Row(items), w, h, disabled)
-        }
-        "wf_column" => {
-            let items = child_widgets(doc, block);
-            let (w, h) = if items.is_empty() {
-                (EMPTY_CELL_W, 2.0 * EMPTY_CELL_H + GAP)
-            } else {
-                column_size(&items)
-            };
-            sized(Kind::Column(items), w, h, disabled)
-        }
+        "wf_row" => return build_layout(doc, block, Flow::Row),
+        "wf_column" => return build_layout(doc, block, Flow::Column),
         "wf_grid" => {
             // Fallback mirrors the schema default (`columns = 2` in
             // wireframe.wcl) — the raw-block walk doesn't see schema defaults.
             let cols = field_i64(block, "columns").unwrap_or(2).max(1) as usize;
-            let items = child_widgets(doc, block);
-            let (w, h) = grid_size(&items, cols);
-            sized(Kind::Grid { cols, items }, w, h, disabled)
+            return build_layout(doc, block, Flow::Grid(cols));
         }
-        "wf_node_graph" => build_node_graph(doc, block, disabled),
-        _ => sized(Kind::Empty, 0.0, 0.0, false),
+        "wf_node_graph" => build_node_graph(doc, block),
+        other => unreachable!("`{other}` is not a wireframe widget"),
+    };
+    Some(widget)
+}
+
+/// Build a `wf_row`, `wf_column` or `wf_grid`.
+///
+/// One written with nothing in it keeps a small placeholder footprint (two
+/// slots) instead of collapsing to 0×0, so the drawn box matches the
+/// measured one everywhere. One whose loops and conditions generated
+/// nothing is left out.
+fn build_layout<'a>(doc: Option<&Document>, block: &Block<'a>, flow: Flow) -> Option<Widget<'a>> {
+    let items = child_widgets(doc, block);
+    if items.is_empty() {
+        let (across, down) = match flow {
+            Flow::Row => (2, 1),
+            Flow::Column => (1, 2),
+            Flow::Grid(cols) => (cols, 2),
+        };
+        let gap = if flow == Flow::Row { ROW_GAP } else { GAP };
+        return block.blocks().next().is_none().then(|| {
+            sized(
+                Kind::Blank,
+                EMPTY_CELL_W * across as f64 + gap * (across - 1) as f64,
+                EMPTY_CELL_H * down as f64 + GAP * (down - 1) as f64,
+            )
+        });
     }
+    let body = Body::of(block, items, flow);
+    let (w, h) = body.natural();
+    let fill = if body.is_elastic() {
+        Fill::Available
+    } else {
+        Fill::Content
+    };
+    let mut layout = sized(Kind::Layout { body, chrome: None }, w, h);
+    layout.fill = fill;
+    Some(layout)
 }
 
 // ── Node graph ───────────────────────────────────────────────────────
@@ -584,7 +913,7 @@ fn build(doc: Option<&Document>, block: &Block<'_>) -> Widget {
 /// (like `node_table` reads `node_row`s), measure each node, place them with
 /// the shared layered solver — a node's explicit `x`/`y` overrides its
 /// auto-layout offset — and size the widget to the node bounding box.
-fn build_node_graph(doc: Option<&Document>, block: &Block<'_>, disabled: bool) -> Widget {
+fn build_node_graph<'a>(doc: Option<&Document>, block: &Block<'a>) -> Widget<'a> {
     let dir = field_symbol(block, "direction")
         .and_then(|s| crate::blocks::diagram::layout::layered::Direction::from_symbol(&s))
         .unwrap_or(crate::blocks::diagram::layout::layered::Direction::LeftToRight);
@@ -594,13 +923,15 @@ fn build_node_graph(doc: Option<&Document>, block: &Block<'_>, disabled: bool) -
     let mut id_to_idx: HashMap<String, usize> = HashMap::new();
     let mut pins: Vec<(Option<f64>, Option<f64>)> = Vec::new();
     let mut raw_links: Vec<(String, String, Option<String>)> = Vec::new();
-    for child in block.blocks() {
+    for child in expand_container_children(block) {
         match child.kind() {
             "wf_node" => {
                 let title = label_string(&child).unwrap_or_default();
                 let inputs = field_utf8_list(&child, "inputs");
                 let outputs = field_utf8_list(&child, "outputs");
-                let theme = doc.map(|d| theme_of(d, &child)).unwrap_or_default();
+                let theme = doc
+                    .map(|d| theme_of(d, &field_utf8_list(&child, "class")))
+                    .unwrap_or_default();
                 let (w, h) = node_size(&title, &inputs, &outputs);
                 if let Some(id) = field_id(&child, "id") {
                     id_to_idx.insert(id, nodes.len());
@@ -648,7 +979,7 @@ fn build_node_graph(doc: Option<&Document>, block: &Block<'_>, disabled: bool) -
     }
 
     if nodes.is_empty() {
-        return sized(Kind::NodeGraph { nodes, links }, 1.0, 1.0, disabled);
+        return sized(Kind::NodeGraph { nodes, links }, 1.0, 1.0);
     }
 
     // Auto-layout from the link graph (node index doubles as the layout id, so
@@ -686,7 +1017,7 @@ fn build_node_graph(doc: Option<&Document>, block: &Block<'_>, disabled: bool) -
     }
     let w = nodes.iter().map(|n| n.x + n.w).fold(0.0, f64::max) + GRAPH_PAD;
     let h = nodes.iter().map(|n| n.y + n.h).fold(0.0, f64::max) + GRAPH_PAD;
-    sized(Kind::NodeGraph { nodes, links }, w, h, disabled)
+    sized(Kind::NodeGraph { nodes, links }, w, h)
 }
 
 /// The measured `(width, height)` of a node box: a title band over a body of
@@ -755,27 +1086,40 @@ fn port_point(n: &GNode, idx: usize, is_output: bool) -> (f64, f64) {
 }
 
 /// Assemble a widget from its kind and its measured size.
-fn sized(kind: Kind, w: f64, h: f64, disabled: bool) -> Widget {
+fn sized(kind: Kind<'_>, w: f64, h: f64) -> Widget<'_> {
     Widget {
+        blocks: Vec::new(),
         kind,
         w,
         h,
-        disabled,
+        content: (w, h),
+        disabled: false,
+        fill: Fill::Content,
     }
 }
 
-/// Build every wireframe child of a container, in source order. `doc` is
-/// `None` on the measure-only path (size is theme-independent). Data-driven
-/// children expand first: a `wdoc_repeater` / `wdoc_instance` / component
-/// instance nested in a container is flattened to its generated blocks
-/// (carrying their binding scope), so a screen can compose widgets from data
-/// inside a `wf_*` frame. Non-wireframe results are dropped, as before.
-fn child_widgets(doc: Option<&Document>, block: &Block<'_>) -> Vec<Widget> {
-    expand_container_children(block)
-        .into_iter()
-        .filter(|b| is_wireframe_kind(b.kind()))
-        .map(|b| build(doc, &b))
+/// The widgets a container holds, in source order, with its loops and
+/// conditions resolved; see [`build_item`].
+fn child_widgets<'a>(doc: Option<&Document>, block: &Block<'a>) -> Vec<Widget<'a>> {
+    placed_children(block)
+        .iter()
+        .filter_map(|b| build_item(doc, b))
         .collect()
+}
+
+/// The height a panel's caption takes.
+fn panel_head(title: &Option<String>) -> f64 {
+    if title.is_some() { LINE_H + 4.0 } else { 0.0 }
+}
+
+/// The width of a button's icon and caption together.
+fn button_content_w(text: &str, icon: bool) -> f64 {
+    let icon_w = match (icon, text.is_empty()) {
+        (false, _) => 0.0,
+        (true, true) => ICON,
+        (true, false) => ICON + ICON_GAP,
+    };
+    text_w(text, FONT) + icon_w
 }
 
 // ── Container sizing ─────────────────────────────────────────────────
@@ -818,74 +1162,59 @@ fn device_size(
     )
 }
 
-/// Size of a vertical stack: the widest child, and the summed heights
-/// plus the gaps between them.
-fn column_size(items: &[Widget]) -> (f64, f64) {
-    if items.is_empty() {
-        return (0.0, 0.0);
-    }
-    let w = items.iter().map(|c| c.w).fold(0.0, f64::max);
-    let h = items.iter().map(|c| c.h).sum::<f64>() + GAP * (items.len() - 1) as f64;
-    (w, h)
-}
-
-/// Size of a horizontal run: the summed widths plus gaps, and the
-/// tallest child.
-fn row_size(items: &[Widget]) -> (f64, f64) {
-    if items.is_empty() {
-        return (0.0, 0.0);
-    }
-    let w = items.iter().map(|c| c.w).sum::<f64>() + ROW_GAP * (items.len() - 1) as f64;
-    let h = items.iter().map(|c| c.h).fold(0.0, f64::max);
-    (w, h)
-}
-
-/// A grid's cell geometry: the uniform column width plus each row's
-/// `(y offset, height)`, shared by sizing and emission so they can't
-/// disagree. An empty grid gets the placeholder cells
-/// (two rows of empty slots — see the `wf_row` build arm's note on why the
-/// placeholder is unconditional).
-fn grid_geometry(items: &[Widget], cols: usize) -> (f64, Vec<(f64, f64)>) {
-    if items.is_empty() {
-        return (
-            EMPTY_CELL_W,
-            vec![(0.0, EMPTY_CELL_H), (EMPTY_CELL_H + GAP, EMPTY_CELL_H)],
-        );
-    }
-    let col_w = items.iter().map(|c| c.w).fold(0.0, f64::max);
-    let mut rows = Vec::new();
-    let mut cy = 0.0;
-    for chunk in items.chunks(cols) {
-        let row_h = chunk.iter().map(|c| c.h).fold(0.0, f64::max);
-        rows.push((cy, row_h));
-        cy += row_h + GAP;
-    }
-    (col_w, rows)
-}
-
-/// Size of a grid: uniform cells sized to the largest child, times
-/// the row and column counts.
-fn grid_size(items: &[Widget], cols: usize) -> (f64, f64) {
-    let (col_w, rows) = grid_geometry(items, cols);
-    let (last_y, last_h) = *rows.last().expect("grid geometry always has a row");
-    (
-        col_w * cols as f64 + GAP * (cols - 1) as f64,
-        last_y + last_h,
-    )
-}
-
 // ── Emission ─────────────────────────────────────────────────────────
 
 /// Emit a widget's SVG at absolute top-left `(x, y)`. Neutral colours come
 /// from the resolved theme `roles`; a widget's own `class` (`theme`) overrides
 /// box fill / text colour / border.
-fn emit(w: &Widget, x: f64, y: f64, roles: &ThemeRoles, warnings: &Warnings, out: &mut String) {
+fn emit(w: &Widget<'_>, x: f64, y: f64, paint: &Paint<'_>, out: &mut String) {
+    let roles = &paint.roles;
     if w.disabled {
         out.push_str("<g opacity=\"0.45\">");
     }
     match &w.kind {
-        Kind::Empty => {}
-        Kind::Label { text, theme } => {
+        Kind::Blank => {}
+        Kind::Icon { icon, theme } => {
+            let color = theme.fg.as_deref().unwrap_or(&roles.fg_muted);
+            emit_icon(out, icon, (x, y, w.w.min(w.h)), color, paint);
+        }
+        Kind::Divider { active, theme } => {
+            let color = match (&theme.border, active) {
+                (Some(own), _) => own,
+                (None, true) => &roles.accent,
+                (None, false) => &roles.border,
+            };
+            let width = if *active { 2.0 } else { 1.0 };
+            let mid = y + w.h / 2.0;
+            polyline(out, &[(x, mid), (x + w.w, mid)], color, width);
+        }
+        Kind::Custom => {
+            let block = w.blocks.first().expect("a custom widget has its block");
+            let ctx = paint.ctx;
+            let shapes: String = lower_placed_to_values(ctx.doc, block, (w.w, w.h))
+                .unwrap_or_default()
+                .iter()
+                .map(|v| render_svg_variant(ctx.doc, v, w.w, w.h, 0, Some(ctx.patterns)))
+                .collect();
+            out.push_str(&format!(
+                "<g transform=\"translate({x:.2} {y:.2})\">{shapes}</g>"
+            ));
+        }
+        Kind::Label {
+            text,
+            bold,
+            muted,
+            theme,
+        } => {
+            let color = match (&theme.fg, muted) {
+                (Some(own), _) => own,
+                (None, true) => &roles.fg_muted,
+                (None, false) => &roles.fg,
+            };
+            let weight = if *bold { " font-weight=\"600\"" } else { "" };
+            if *bold && !text.is_empty() {
+                out.push_str(&format!("<g{weight}>"));
+            }
             emit_text(
                 out,
                 x + 1.0,
@@ -893,25 +1222,34 @@ fn emit(w: &Widget, x: f64, y: f64, roles: &ThemeRoles, warnings: &Warnings, out
                 "start",
                 FONT,
                 false,
-                fg_of(theme, roles),
+                color,
                 None,
                 text,
             );
+            if *bold && !text.is_empty() {
+                out.push_str("</g>");
+            }
         }
-        Kind::Button { text, theme } => {
+        Kind::Button { icon, text, theme } => {
             let fill = theme.bg.as_deref().unwrap_or(&roles.overlay);
-            rect(out, x, y, w.w, CTRL_H, RADIUS, fill, border(theme, roles));
-            // A leading glyph would need the icon sprite (which doesn't survive
-            // the PDF embed / `currentColor` baking), so the label is centred —
-            // the mock-up reads fine without it.
+            rect(out, x, y, w.w, w.h, RADIUS, fill, border(theme, roles));
+            let color = fg_of(theme, roles);
+            // The icon and the caption are centred as one.
+            let mut center = x + w.w / 2.0;
+            if let Some(icon) = icon {
+                let left = center - button_content_w(text, true) / 2.0;
+                let top = y + (w.h - ICON) / 2.0;
+                emit_icon(out, icon, (left, top, ICON), color, paint);
+                center += (ICON + ICON_GAP) / 2.0;
+            }
             emit_text(
                 out,
-                x + w.w / 2.0,
-                baseline(y, CTRL_H),
+                center,
+                baseline(y, w.h),
                 "middle",
                 FONT,
                 false,
-                fg_of(theme, roles),
+                color,
                 None,
                 text,
             );
@@ -922,7 +1260,7 @@ fn emit(w: &Widget, x: f64, y: f64, roles: &ThemeRoles, warnings: &Warnings, out
             theme,
         } => {
             let fill = theme.bg.as_deref().unwrap_or(&roles.bg_inset);
-            rect(out, x, y, w.w, CTRL_H, RADIUS, fill, border(theme, roles));
+            rect(out, x, y, w.w, w.h, RADIUS, fill, border(theme, roles));
             // Placeholder text is muted + italic; a filled value uses the fg.
             let color = if *placeholder {
                 &roles.fg_muted
@@ -943,7 +1281,7 @@ fn emit(w: &Widget, x: f64, y: f64, roles: &ThemeRoles, warnings: &Warnings, out
         }
         Kind::Dropdown { text, theme } => {
             let fill = theme.bg.as_deref().unwrap_or(&roles.bg_inset);
-            rect(out, x, y, w.w, CTRL_H, RADIUS, fill, border(theme, roles));
+            rect(out, x, y, w.w, w.h, RADIUS, fill, border(theme, roles));
             emit_text(
                 out,
                 x + CTRL_PAD_X,
@@ -1055,8 +1393,8 @@ fn emit(w: &Widget, x: f64, y: f64, roles: &ThemeRoles, warnings: &Warnings, out
         Kind::Window {
             title,
             controls,
-            body,
             theme,
+            ..
         } => {
             let bg = theme.bg.as_deref().unwrap_or(&roles.bg_alt);
             rect(out, x, y, w.w, w.h, 6.0, bg, border(theme, roles));
@@ -1084,10 +1422,8 @@ fn emit(w: &Widget, x: f64, y: f64, roles: &ThemeRoles, warnings: &Warnings, out
             if *controls {
                 emit_window_controls(out, x + w.w, y, roles);
             }
-            // Body column.
-            emit_column(body, x + PAD, y + TITLEBAR_H + PAD, roles, warnings, out);
         }
-        Kind::Browser { url, body, theme } => {
+        Kind::Browser { url, theme, .. } => {
             let bg = theme.bg.as_deref().unwrap_or(&roles.bg_alt);
             rect(out, x, y, w.w, w.h, 8.0, bg, border(theme, roles));
             // Toolbar strip with rounded top corners (same path trick as the
@@ -1132,21 +1468,12 @@ fn emit(w: &Widget, x: f64, y: f64, roles: &ThemeRoles, warnings: &Warnings, out
                 None,
                 url,
             );
-            // Content area.
-            emit_column(
-                body,
-                x + PAD,
-                y + BROWSER_TOOLBAR_H + PAD,
-                roles,
-                warnings,
-                out,
-            );
         }
         Kind::Device {
             tablet,
             title,
-            body,
             theme,
+            ..
         } => {
             let radius = if *tablet { 22.0 } else { 30.0 };
             let frame = theme.bg.as_deref().unwrap_or(&roles.bg_alt);
@@ -1240,10 +1567,8 @@ fn emit(w: &Widget, x: f64, y: f64, roles: &ThemeRoles, warnings: &Warnings, out
                 &roles.fg_muted,
                 "none",
             );
-            // Screen content.
-            emit_column(body, sx + PAD, sy + STATUS_H + PAD, roles, warnings, out);
         }
-        Kind::Panel { title, body, theme } => {
+        Kind::Panel { title, theme, .. } => {
             rect(
                 out,
                 x,
@@ -1254,12 +1579,11 @@ fn emit(w: &Widget, x: f64, y: f64, roles: &ThemeRoles, warnings: &Warnings, out
                 "none",
                 border(theme, roles),
             );
-            let mut cy = y + PANEL_PAD;
             if let Some(t) = title {
                 emit_text(
                     out,
                     x + PANEL_PAD,
-                    baseline(cy, LINE_H),
+                    baseline(y + PANEL_PAD, LINE_H),
                     "start",
                     FONT,
                     false,
@@ -1267,37 +1591,19 @@ fn emit(w: &Widget, x: f64, y: f64, roles: &ThemeRoles, warnings: &Warnings, out
                     None,
                     t,
                 );
-                cy += LINE_H + 4.0;
-            }
-            emit_column(body, x + PANEL_PAD, cy, roles, warnings, out);
-        }
-        Kind::Row(items) => {
-            let mut cx = x;
-            for c in items {
-                emit(c, cx, y + (w.h - c.h) / 2.0, roles, warnings, out);
-                cx += c.w + ROW_GAP;
             }
         }
-        Kind::Column(items) => {
-            emit_column(items, x, y, roles, warnings, out);
-        }
-        Kind::Grid { cols, items } => {
-            let (col_w, rows) = grid_geometry(items, *cols);
-            for (r, chunk) in items.chunks(*cols).enumerate() {
-                for (i, c) in chunk.iter().enumerate() {
-                    emit(
-                        c,
-                        x + i as f64 * (col_w + GAP),
-                        y + rows[r].0,
-                        roles,
-                        warnings,
-                        out,
-                    );
-                }
+        Kind::Layout { chrome, .. } => {
+            if let Some(theme) = chrome {
+                let fill = theme.bg.as_deref().unwrap_or("none");
+                rect(out, x, y, w.w, w.h, RADIUS, fill, border(theme, roles));
             }
         }
-        Kind::NodeGraph { nodes, links } => {
-            emit_node_graph(nodes, links, x, y, w, roles, warnings, out)
+        Kind::NodeGraph { nodes, links } => emit_node_graph(nodes, links, x, y, w, paint, out),
+    }
+    if let Some((body, (bx, by, bw, bh))) = w.body() {
+        for (item, (ix, iy)) in body.items.iter().zip(body.offsets(bw, bh)) {
+            emit(item, x + bx + ix, y + by + iy, paint, out);
         }
     }
     if w.disabled {
@@ -1313,11 +1619,11 @@ fn emit_node_graph(
     links: &[GLink],
     ox: f64,
     oy: f64,
-    w: &Widget,
-    roles: &ThemeRoles,
-    warnings: &Warnings,
+    w: &Widget<'_>,
+    paint: &Paint<'_>,
     out: &mut String,
 ) {
+    let roles = &paint.roles;
     // Node boxes as routing obstacles in absolute (emitted) coordinates.
     let obstacles: Vec<crate::blocks::diagram::layout::routing::Obstacle> = nodes
         .iter()
@@ -1349,7 +1655,7 @@ fn emit_node_graph(
             &obs,
             &[],
             viewport,
-            warnings,
+            paint.ctx.patterns.warnings(),
         )
         .unwrap_or_else(|| vec![src, dst]);
         polyline(out, &pts, &roles.fg_muted, 1.5);
@@ -1441,19 +1747,21 @@ fn emit_node(out: &mut String, ox: f64, oy: f64, n: &GNode, roles: &ThemeRoles) 
     }
 }
 
-/// Emit a vertical stack of widgets (window/panel body, `wf_column`).
-fn emit_column(
-    items: &[Widget],
-    x: f64,
-    y: f64,
-    roles: &ThemeRoles,
-    warnings: &Warnings,
+/// Draw the icon `name` (`pack.name`) as a square at `(x, y, size)`. A name
+/// no pack has draws nothing and warns.
+fn emit_icon(
     out: &mut String,
+    name: &str,
+    (x, y, size): (f64, f64, f64),
+    color: &str,
+    paint: &Paint<'_>,
 ) {
-    let mut cy = y;
-    for c in items {
-        emit(c, x, cy, roles, warnings, out);
-        cy += c.h + GAP;
+    match paint.ctx.icons.inline_glyph(name, (x, y, size), color) {
+        Some(glyph) => out.push_str(&glyph),
+        None => paint.ctx.patterns.warnings().record(format!(
+            "wireframe icon `{name}` is in no icon pack; write it as `pack.name`, as in \
+             `lucide.check`"
+        )),
     }
 }
 
@@ -1567,13 +1875,12 @@ fn baseline(top: f64, h: f64) -> f64 {
 ///
 /// The colours are author text baked straight into SVG attributes, so each
 /// is escaped here: a `"` in a class colour must not close the attribute.
-fn theme_of(doc: &Document, block: &Block<'_>) -> Theme {
-    let classes = field_utf8_list(block, "class");
+fn theme_of(doc: &Document, classes: &[String]) -> Theme {
     let attr = |v: Option<String>| v.map(|v| escape_html(&v));
     Theme {
-        bg: attr(class_field(doc, &classes, "fill")),
-        fg: attr(class_field(doc, &classes, "color")),
-        border: attr(class_field(doc, &classes, "stroke")),
+        bg: attr(class_field(doc, classes, "fill")),
+        fg: attr(class_field(doc, classes, "color")),
+        border: attr(class_field(doc, classes, "stroke")),
     }
 }
 
@@ -1756,16 +2063,5 @@ mod tests {
         let mut m = gnode(&[], &[]);
         m.h = 80.0;
         assert_eq!(port_point(&m, 0, false).1, 40.0);
-    }
-
-    #[test]
-    fn grid_dimensions_round_up_rows() {
-        let items: Vec<Widget> = (0..5)
-            .map(|_| sized(Kind::Empty, 40.0, 20.0, false))
-            .collect();
-        // 5 items / 2 cols → 3 rows.
-        let (w, h) = grid_size(&items, 2);
-        assert_eq!(w, 40.0 * 2.0 + GAP);
-        assert_eq!(h, 20.0 * 3.0 + GAP * 2.0);
     }
 }

@@ -29,7 +29,7 @@ fn wcl_wdoc_build_renders_fundamental_blocks() {
         .assert()
         .success()
         // showcase (15) + docs (3) + blog (3) + talk deck (1) across four sites.
-        .stdout(predicate::str::contains("wrote 22 pages"));
+        .stdout(predicate::str::contains("wrote 23 pages"));
 
     // `showcase` is the `root` site and its `overview` page sets
     // `start = true`, so the root index is that page (not a chooser),
