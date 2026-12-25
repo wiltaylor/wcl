@@ -174,11 +174,11 @@ CONSOLE
   code wcl {
     source = <<'WCL'
 node_table { id = orders  x = 250.0  y = 10.0  width = 160.0  title = "orders"
-  wdoc_repeater { each = ["id", "user_id"]  as = :c
+  for c in ["id", "user_id"] {
     node_row { id = $"orders_${c}"  p $"${c}: int" }
   }
 }
-# `orders_user_id` exists only after the repeater runs — yet it is addressable.
+# `orders_user_id` exists only after the loop runs — yet it is addressable.
 users_id -> orders_user_id :data
 WCL
   }

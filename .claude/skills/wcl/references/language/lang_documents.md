@@ -29,6 +29,9 @@ language sits inside one of them.
 | Connection declaration | `connection Uses : A -> B : path` | `lang_connections.md` |
 | Connection statement | `a -> b` | `lang_connections.md` |
 
+A `for x in list { … }` or `if test { … } else { … }` between items is not a further form: it
+reads as a **block** of the kind `for` or `if`. See below.
+
 There is no statement separator. An item ends where the next one starts.
 
 Order does not matter. A field may name a type declared below it, and an import may sit at the
@@ -143,6 +146,24 @@ service "web" {
 
 A block the schema does not declare, or a field the block's type does not have, is a schema
 violation. `wcl check` reports it with the span.
+
+### `for` and `if` around blocks
+
+```wcl
+for h in hosts { h2 $"${h.name}" }
+if draft { p "Not final." } else { p "Published." }
+```
+
+The language gives only the syntax. The host gives the meaning, by declaring block kinds named
+`for` and `if`; wdoc does ([`../wdoc/wdoc_data_views.md`](../wdoc/wdoc_data_views.md)). A document
+whose schema declares neither gets `'for' has no meaning in this document`. For a **value**, use
+the `if` expression (`lang_control_flow.md`) and `map` / `filter`.
+
+### More labels than the kind takes
+
+`wf_button "A" wf_button "B"` on one line is one block with extra labels. When a surplus bare label
+is itself the name of a block kind, the check says so. Put each block on its own line, or write `{}`
+after the first.
 
 ## Table items
 

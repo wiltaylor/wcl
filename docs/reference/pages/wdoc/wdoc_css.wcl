@@ -314,7 +314,7 @@ CSS
 
   p "Identical specificity three times over, so the last one paints. Two consequences follow, and both are load-bearing. **A theme overrides the library's neutral defaults.** That override is what makes an unthemed document render legibly and a themed one render in its palette. **Your rules override the theme.** Overriding a built-in class is therefore a one-liner instead of a specificity fight."
 
-  p "There is one wrinkle. Where the block was _declared_ decides its origin, not which file the build read it from: blocks from the embedded library are library rules, blocks from your source are yours. A `wdoc_repeater` or a component instance that generates `class` blocks keeps the origin of the block that generated it, so a repeater in your document emitting a design system's worth of classes still lands in the user group and still wins."
+  p "There is one wrinkle. Where the block was _declared_ decides its origin, not which file the build read it from: blocks from the embedded library are library rules, blocks from your source are yours. A `for` or a component instance that generates `class` blocks keeps the origin of the block that generated it, so a loop in your document emitting a design system's worth of classes still lands in the user group and still wins."
 
   h2 "The built-in class vocabulary"
 

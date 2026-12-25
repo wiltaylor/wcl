@@ -211,7 +211,7 @@ post "blog/first" {
 WCL
   }
 
-  p "A `post` goes wherever a `page` goes: at the document root, in a `site`, and in a `wdoc_repeater`. It takes every field of `Page` and all page content. `wcl check` checks the new fields, so a post with no `date` is an error on the line of that post."
+  p "A `post` goes wherever a `page` goes: at the document root, in a `site`, and in a `for`. It takes every field of `Page` and all page content. `wcl check` checks the new fields, so a post with no `date` is an error on the line of that post."
 
   p "The default of `template` gives the kind its own layout. Every post uses the `post` template, and no post has to name it. A template reads the fields through `c.page.data`, as [Pages as data](wdoc_templates#pages-as-data) shows. A list of posts, or one page for each tag, comes from [Pages from pages](wdoc_data_views#pages-from-pages)."
 
@@ -467,7 +467,7 @@ nav {
 WCL
   }
 
-  p "For a list that comes from data, put a `wdoc_repeater` in the `nav` or in an item. See [Data views](wdoc_data_views#a-repeater-is-the-one-iteration-concept)."
+  p "For a list that comes from data, put a `for` in the `nav` or in an item. See [Data views](wdoc_data_views#one-loop-everywhere)."
 
   p "An item that names a page this site does not have is a build error. Point the handbook's first item at `home`, a page of the _other_ site in the document above, and the build stops:"
 

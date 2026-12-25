@@ -525,6 +525,11 @@ CONSOLE
 
   p "`??` also short-circuits. The fallback never evaluates when the left side is present, and a chain stops at the first value that is not `none`. [Expressions and operators](lang_expressions) covers where `??` sits in the precedence table."
 
+  callout "An if between blocks is another thing" {
+    kind = :note
+    body  = "Everything in this chapter is an expression: it has a value, and it stands where a value stands. An `if` or a `for` that stands between blocks holds blocks, has no value, and works only where the host gives it a meaning. See [Loops and conditions around blocks](lang_documents#loops-and-conditions-around-blocks)."
+  }
+
   h2 "Block expressions"
 
   p "A block expression is `{ }` holding zero or more `let` bindings and then exactly one **tail expression**. The tail is the block's value."

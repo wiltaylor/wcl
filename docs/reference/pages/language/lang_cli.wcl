@@ -176,7 +176,7 @@ CONSOLE
 
   p "A script that pipes `wcl parse` into another tool should check that exit code. The tree on stdout looks complete either way."
 
-  p "A template body is the exception. The children of a `wdoc_repeater` and the `wdoc_body` of a component have no meaning until they are expanded, because their names bind only then. `parse` prints their values as `<deferred: …>` and does not count them as errors. [How a document evaluates](lang_evaluation) covers what forcing means and what the profiler measures."
+  p "A template body is the exception. The children of a `for` or an `if`, and the `view` of a component, have no meaning until they are expanded, because their names bind only then. `parse` prints their values as `<deferred: …>` and does not count them as errors. [How a document evaluates](lang_evaluation) covers what forcing means and what the profiler measures."
 
   h2 "wcl check"
 
@@ -364,7 +364,7 @@ $ wcl check split.wcl --eval --json
 CONSOLE
   }
 
-  p "Template bodies are not forced, for the same reason `parse` defers them: the children of a `wdoc_repeater` and the `wdoc_body` of a component bind their names only when they are expanded. Forced in place, every loop variable would fail."
+  p "Template bodies are not forced, for the same reason `parse` defers them: the children of a `for` or an `if`, and the `view` of a component, bind their names only when they are expanded. Forced in place, every loop variable would fail."
 
   callout "check is the whole gate" {
     kind = :info

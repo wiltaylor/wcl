@@ -305,7 +305,7 @@ CONSOLE
   p "A bare identifier in an expression resolves first against its **lexical** position, the chain of blocks it is written inside, and then against the document root. The walk is innermost first, and at each level it tries the same things in the same order:"
 
   list {
-    li "**Host bindings** at this level, if a renderer injected any (a component's parameters, a repeater's loop variable)."
+    li "**Host bindings** at this level, if a renderer injected any (a component's parameters, the variable of a `for`)."
     li "**A `let` item** declared at this level."
     li "**A field or nested block** at this level."
     li "The next level out, from the top of this list."

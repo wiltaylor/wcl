@@ -177,7 +177,7 @@ CONSOLE
 
   callout "Two things called a slot" {
     kind = :note
-    body  = "The same `slot name: Type` syntax declares the parameters and content holes of a `wdoc_component`. It is one language feature with two hosts: a template's slots are filled by a _page_, a component's by an _instance_. Everything below is the template half. See [Data views](wdoc_data_views) for the component half."
+    body  = "The same `slot name: Type` syntax declares the parameters and content holes of a `component`. It is one language feature with two hosts: a template's slots are filled by a _page_, a component's by an _instance_. Everything below is the template half. See [Components](wdoc_components) for the component half."
   }
 
   h3 "Filling a slot"
@@ -346,7 +346,7 @@ CONSOLE
 
   h3 "Repeaters"
 
-  p "wdoc inspects a `wdoc_repeater` inside a page structurally rather than evaluating it: each named fill it generates counts as one possible fill however many elements the data has, and anything else it generates counts as possible loose content. Root-level repeaters, the ones generating whole `page` blocks, are deliberately left unchecked, because which layout each generated page pairs with is a render-time decision."
+  p "wdoc inspects a `for` inside a page structurally rather than evaluating it: each named fill it generates counts as one possible fill however many elements the data has, and anything else it generates counts as possible loose content. Root-level loops, the ones generating whole `page` blocks, are deliberately left unchecked, because which layout each generated page pairs with is a render-time decision."
 
   h2 "Head assets"
 
@@ -571,7 +571,7 @@ CONSOLE
 
   p "Two limits are worth stating plainly. First, everything in this chapter is **HTML-only**. Head assets, the copied `assets` folder and a raw-HTML layout mean nothing to a Markdown or PDF build, which renders page bodies and ignores templates entirely. See [Output targets](wdoc_outputs). Author your words as real wdoc blocks and they degrade cleanly. Bury them inside `raw(…)` and only the website will ever show them."
 
-  p "Second, a slot is a hole, not a component. It has a name, an optional type restriction and a default, and that is the whole model. The moment you want parameters, repetition or reuse across pages, what you want is a `wdoc_component` ([Data views](wdoc_data_views)) or a block of your own ([Writing your own blocks](wdoc_extending)) placed _inside_ a slot, not a cleverer slot."
+  p "Second, a slot is a hole, not a component. It has a name, an optional type restriction and a default, and that is the whole model. The moment you want parameters, repetition or reuse across pages, what you want is a `component` ([Components](wdoc_components)) or a block of your own ([Writing your own blocks](wdoc_extending)) placed _inside_ a slot, not a cleverer slot."
 
   h2 "Where to go next"
 
@@ -581,7 +581,7 @@ CONSOLE
     li "[Themes](wdoc_styling). `theme` and `accent`."
     li "[Styling rules](wdoc_css). The structured `class` and `style` blocks the comparison table names."
     li "[Presentations](wdoc_presentations). Repeated slots, written `content*`, and the collection templates they turn on."
-    li "[Data views](wdoc_data_views). `wdoc_component`, its own `slot` declarations, and repeaters."
+    li "[Data views](wdoc_data_views). Components over data, loops and conditions."
     li "[Output targets](wdoc_outputs). What a website build shares with the Markdown and PDF targets, and what it keeps to itself."
   }
 }

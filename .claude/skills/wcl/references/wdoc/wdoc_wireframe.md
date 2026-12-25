@@ -24,17 +24,21 @@ diagram {
 }
 ```
 
-**A widget is sized by its measured content.** You position the top-left corner and wdoc
-measures the rest. `width` / `height` are advisory on every widget except the device frames.
+**A widget is sized by its measured content.** `width` / `height` ask for *more*: each is the least
+size (`browser`, `phone` and `tablet` take them exactly). `width = :fill` takes the room the
+container has left; several `:fill` children of a `wf_row` share it.
+
+To reuse a group of widgets, or for a table, tabs, a dialog, a navbar, see
+[`wdoc_components.md`](wdoc_components.md).
 
 The whole family is **native**: one Rust renderer measures the widget tree bottom-up and emits a
-single positioned `<g>`. The `@children(Widget)` declarations exist for schema validation.
+single positioned `<g>`.
 
 ## The four groups
 
 | Group | Blocks |
 | --- | --- |
-| Controls (leaves) | `wf_label`, `wf_button`, `wf_input`, `wf_dropdown`, `wf_checkbox`, `wf_radio`, `wf_toggle` |
+| Controls (leaves) | `wf_label`, `wf_button`, `wf_input`, `wf_dropdown`, `wf_checkbox`, `wf_radio`, `wf_toggle`, `wf_icon`, `wf_divider` |
 | Frames and panels | `wf_window`, `wf_browser`, `wf_phone`, `wf_tablet`, `wf_panel` |
 | Layout containers | `wf_row`, `wf_column`, `wf_grid` |
 | Node graph | `wf_node_graph`, with its `wf_node` and `wf_link` children |
@@ -49,8 +53,9 @@ The `Widget` interface declares these, and every `wf_*` type repeats them:
 | `class` | `list<utf8>` | Extra classes, read for SVG `fill` / `stroke` overrides on the box. |
 | `disabled` | `bool` | Dims the control. |
 | `x`, `y` | `f64` | Top-left placement in the diagram (default `0.0`). |
-| `width`, `height` | `f64` | Advisory. The widget is normally content-measured. |
-| `anchor_left`, `anchor_right`, `anchor_top`, `anchor_bottom` | `f64` | Anchor insets in **pixels** pinning an edge to the parent box. |
+| `width` | `f64` or `:fill` | Least width, or the width that is left. |
+| `height` | `f64` | Least height. |
+| `anchor_left`, `anchor_right`, `anchor_top`, `anchor_bottom` | `f64` | Anchor insets in **pixels** pinning an edge to the parent box. They use the measured size. |
 | `connect_points` | `list<AnchorSide>` | Sides an edge attaches to (`:north :east :south :west`). |
 | `theme` | `symbol` | Per-element UI theme, naming a `theme` block. |
 | `accent` | `symbol` | Per-element accent hue. |
@@ -62,19 +67,23 @@ Each unset theming field falls back to the site's `ui_*` theme, then to the docu
 
 | Block | Inline label | Own fields |
 | --- | --- | --- |
-| `wf_label` | `text` | — |
+| `wf_label` | `text` | `bold`, `muted` |
 | `wf_button` | `text` | `icon` — a leading glyph as `pack.name`, e.g. `"lucide.check"` |
 | `wf_input` | `placeholder` | `value` — set it and the field renders solid instead of greyed |
 | `wf_dropdown` | `text` — the selected option | — |
 | `wf_checkbox` | `label` | `checked` |
 | `wf_radio` | `label` | `selected` |
 | `wf_toggle` | `label` (optional) | `on` |
+| `wf_icon` | icon as `pack.name` | `size` (default 16) |
+| `wf_divider` | — | `active` — thick, in the accent colour. As wide as its column. |
+
+Button and icon glyphs need no `iconset`. An unknown name draws nothing, and the build warns.
 
 `wf_radio` marks one option; grouping several is your own layout job.
 
 ## Frames and panels
 
-Each takes `@children(Widget)` and stacks them vertically.
+Each takes widgets and stacks them vertically. All take `gap`, `align` and `valign`, below.
 
 | Block | Inline label | Own fields |
 | --- | --- | --- |
@@ -107,6 +116,21 @@ Thin wrappers that change how children flow. Drop one inside a window or a panel
 | `wf_row` | Left to right. |
 | `wf_grid` | Across `columns` equal-width columns (default `2`), wrapping into rows. |
 
+Layout containers and frames all take:
+
+| Field | Values | Default |
+| --- | --- | --- |
+| `gap` | px | 13 in `wf_row`, else 10 |
+| `align` | `:left :center :right`; `wf_row` also `:between` | `:left` |
+| `valign` | `:top :middle :bottom` | `:middle` in `wf_row`, else `:top` |
+
+A layout with `align` set, or with a `:fill` child, takes the full width of its container, so
+`wf_row { align = :right … }` is a dialog's button bar.
+
+**What goes inside:** `wf_*` widgets, components, and custom `Widget` kinds. A `rect` or a `p` in
+a frame is an error. A layout written empty keeps a placeholder size; one whose `for` / `if` made
+nothing takes no room.
+
 **A container ignores its children's `x` / `y`.** The renderer lays them out internally. Only
 the outermost widget's placement positions the group in the diagram.
 
@@ -126,6 +150,8 @@ diagram {
   launch -> win
 }
 ```
+
+An edge may also end at a widget *inside* a frame: give that widget an `id`.
 
 Under an auto-layout diagram (`layout = :layered` / `:force`), omit `x` / `y`: the widgets are
 measured and the solver places them.
@@ -177,7 +203,7 @@ placeable shapes on their own.
 
 ## Writing your own widget
 
-Declare a `@block` type extending `Widget` with a `lower` returning `list<Svg>`. It plugs into
+Try a [component](wdoc_components.md) first. For a drawing of its own, declare a `@block` type extending `Widget` with a `lower` returning `list<Svg>`. It plugs into
 the diagram render path like any custom shape:
 
 ```wcl
@@ -210,24 +236,25 @@ diagram {
 }
 ```
 
-Two rules differ from the built-ins:
+Two rules:
 
 1. **The shared fields come from `Widget`.** `id`, `class`, `disabled`, `x = 0.0`, `y = 0.0`,
    the anchors, `connect_points`, `theme`, `accent` and `mode` are inherited, defaults included,
    so the lowering reads `b.x` and `b.class` without the type declaring them. Redeclare one only
    to change it; the redeclaration replaces the inherited field whole. (The stdlib `wf_*` types
    still repeat the block; that predates inheritance and is harmless.)
-2. **A custom widget reads its own `x` / `y`.** It is a standalone shape, so the lowering
-   positions itself — unlike a built-in child, whose parent container places it.
+2. **A custom widget reads its own `x` / `y`.** Inside a frame both are 0 and the frame moves the
+   result, so a lowering that draws from `b.x` / `b.y` works in both places. The frame takes the
+   widget's `width` / `height` as its size and does not measure the drawing, so give both a
+   default. To accept `width = :fill`, write `@schemaless width = 96.0`; the lowering then gets
+   the width in px.
 
 ## Gotchas
 
 - **A `wf_*` block needs a `diagram` or `container` parent.** It is a shape, not page content.
 - **Container children ignore `x` / `y`.** Only the outermost widget's placement counts.
-- **`width` / `height` are advisory**, except on the three device frames, where they pin one
-  axis each.
-- **A custom widget does not nest inside a built-in container.** The built-in containers lay out
-  the built-in widgets only, so your widget renders as a standalone shape in the diagram.
+- **`width` / `height` never shrink a widget** below its content, except on the three device
+  frames, where they pin one axis each.
 - **Wireframes are static.** A `wf_toggle` with `on = true` draws the switch across; it does not
   toggle.
 - **Theming is read in Rust.** Default text and icons paint with the resolved UI-theme palette,

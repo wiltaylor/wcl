@@ -41,7 +41,7 @@ These tags are legal at the top level of a wdoc document:
 | `theme`, `stylesheet`, `style`, `class` | styling |
 | `inline_pattern` | a custom prose pattern |
 | `iconset`, `tileset` | asset registries |
-| `wdoc_component`, `wdoc_repeater`, `partial`, `body` | reusable content |
+| `component`, `for`, `if`, `partial`, `body` | reusable content |
 
 A document with **no** `site` block still builds. Each page renders bare: its blocks go
 straight into `<body>`, with no template, no theme and no navigation.
@@ -112,7 +112,7 @@ page setup {
 ### Page kinds of your own
 
 Extend `Page` to make a page kind with typed fields. It is legal wherever `page` is: the root,
-a `site`, a `wdoc_repeater`.
+a `site`, a `for`.
 
 ```wcl
 @block("post")
@@ -219,7 +219,7 @@ site docs {
 | `href` | Any URL, unchecked. `page` wins over it. |
 | `icon` | An icon name (`pack.name`). An unknown one is a warning and is left out. |
 | `pages` | Pages to nest, in order, before the nested `item`s. Also on `nav` itself. |
-| `item`, `wdoc_repeater` | Nested entries, to any depth. |
+| `item`, `for`, `if` | Nested entries, to any depth. |
 
 - No `nav` for `main`: one entry per page, in source order. An empty `nav {}`: none.
 - The page title is `title`, else the first `h1`/`chapter_header`, else the first heading, else

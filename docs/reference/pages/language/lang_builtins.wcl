@@ -3072,7 +3072,7 @@ fn(kind: symbol) -> list<PageRef>
 SRC
   }
 
-  p "Every page the document writes out as a block, in document order, whose kind is `kind` or is derived from it: `:page` is all of them. A page that a `wdoc_repeater` generates is not in the list, so a repeater can read the list to generate pages. Inside a template, `c.pages` has the generated ones too."
+  p "Every page the document writes out as a block, in document order, whose kind is `kind` or is derived from it: `:page` is all of them. A page that a `for` generates is not in the list, so a loop can read the list to generate pages. Inside a template, `c.pages` has the generated ones too."
 
   table {
     rows:

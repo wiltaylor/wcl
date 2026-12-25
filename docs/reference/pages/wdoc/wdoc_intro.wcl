@@ -18,7 +18,7 @@ page wdoc_intro {
 
   p "The relationship between the two halves is simpler than it sounds: **wdoc is a schema**. `import <wdoc.wcl>` pulls in a library of type declarations shipped inside the binary, and every block it gives you is an ordinary `@block` type of the kind you can declare yourself: `site`, `page`, `h1`, `p`, `code`, `table` and `callout`. The same checker reads it, the same paths address it, and the same errors come back. [Quick start](quickstart#your-first-wdoc-site) builds one in a dozen lines."
 
-  p "That symmetry is why the two halves share one book. A wdoc page is a WCL document, so everything in Part I applies to it: a page body can compute a heading from a `let`, a site can `import` its data from another file, and a repeater can project a list of typed records into one rendered section per record."
+  p "That symmetry is why the two halves share one book. A wdoc page is a WCL document, so everything in Part I applies to it: a page body can compute a heading from a `let`, a site can `import` its data from another file, and a loop can turn a list of typed records into one rendered section per record."
 
   callout "wdoc is not a second language" {
     kind = :note
@@ -46,7 +46,8 @@ page wdoc_intro {
     li "[Documents, pages and sites](wdoc_sites). The entry document, the `page` and `site` blocks, navigation, and the output tree. The first chapter of Part II, and the one to read first."
     li "[Output targets](wdoc_outputs). What the HTML, Markdown and PDF builds each do with a page, and what a block can and cannot promise on all three."
     li "[Text and formatting](wdoc_formatting). Headings, paragraphs and the inline pattern vocabulary — the blocks every page uses."
-    li "[Data views](wdoc_data_views). Components, repeaters and partials: rendering a document from data rather than from prose."
+    li "[Components](wdoc_components). Block kinds of your own, made from the blocks that exist."
+    li "[Data views](wdoc_data_views). Loops, components and partials: rendering a document from data rather than from prose."
     li "[Writing your own blocks](wdoc_extending). How to add a block of your own, and how lowering reaches every target at once."
   }
 }

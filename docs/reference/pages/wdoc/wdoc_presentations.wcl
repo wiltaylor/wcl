@@ -288,7 +288,7 @@ wrote 1 page
 CONSOLE
   }
 
-  p "That template is worth reading for one thing beyond the boilerplate: its slides are **generated**. The data lives in `data/main.wcl`, and a `wdoc_repeater` in `wdoc/main.wcl` emits one `page` per record. A `nav` accepts repeaters too, on every level, so the slide list comes from the same data. Save this as `generated.wcl` and build it:"
+  p "That template is worth reading for one thing beyond the boilerplate: its slides are **generated**. The data lives in `data/main.wcl`, and a `for` in `wdoc/main.wcl` emits one `page` per record. A `nav` accepts loops too, on every level, so the slide list comes from the same data. Save this as `generated.wcl` and build it:"
 
   code wcl {
     filename = "generated.wcl"
@@ -306,7 +306,7 @@ site talk {
   nav {
     item "Intro" { pages = [title] }
     item "Topics" {
-      wdoc_repeater { each = topics  as = :t
+      for t in topics {
         item { page = $"topic_${t.slug}" }
       }
     }
@@ -315,7 +315,7 @@ site talk {
 
 page title { h1 "Generated" }
 
-wdoc_repeater { each = topics  as = :t
+for t in topics {
   page $"topic_${t.slug}" {
     h2 $"${t.title}"
     p "Generated slide."
@@ -326,7 +326,7 @@ WCL
 
   p "Three slides, two of them written once. The data is a `let` here to keep the file to one page. The scaffold puts it in a top-level field its own `@document` type declares, and you want that field as soon as anything else reads the data. See [Documents, fields and blocks](lang_documents#let-items) for the difference."
 
-  p "Keep the two `each` expressions on the same data and the deck cannot drift out of step with the pages. [Data views](wdoc_data_views) covers `wdoc_repeater` in full."
+  p "Keep the two loops on the same data and the deck cannot drift out of step with the pages. [Data views](wdoc_data_views) covers `for` in full."
 
   p "A deck can also sit beside other sites in one document: a website, a book and a talk, built together. It lands in its own folder, so link to it by folder and not by page:"
 
@@ -483,6 +483,6 @@ CONSOLE
     li "[Themes](wdoc_styling). `theme`, `accent` and the `--wdoc-*` variables the deck stylesheet consumes."
     li "[Output targets](wdoc_outputs). What `build`, `pdf` and `markdown` each produce, in full."
     li "[Visibility](wdoc_visibility). `@only` and `@except`, for keeping a block out of one target."
-    li "[Data views](wdoc_data_views). `wdoc_repeater`, and generating slides from data."
+    li "[Data views](wdoc_data_views). `for`, and generating slides from data."
   }
 }

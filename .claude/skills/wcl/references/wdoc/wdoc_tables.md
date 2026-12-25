@@ -74,7 +74,7 @@ table {
 ```
 
 **Computed rows** — a `rows` *field* holding a list of cell-lists, plus an optional `header`
-list. This is the data-driven form, and the one a component slot or a repeater feeds:
+list. This is the data-driven form, and the one a component slot or a loop feeds:
 
 ```wcl
 table {
@@ -105,9 +105,9 @@ list degrades to a single cell rather than vanishing.
 
 A table with no rows and no header renders as **nothing at all** — an empty string, not an
 empty grid. A computed `rows` that evaluates to an empty list therefore makes the whole table
-disappear, silently. A `wdoc_repeater` is no guard: it has no empty or `else` branch, so an
-empty `each` also expands to nothing. An `if` / `else` on `rows` is what gives you a fallback,
-as in `rows = if len(data) == 0 { [["(none)"]] } else { … }`.
+disappear, silently. For a fallback, put an `if` / `else` on `rows`, as in
+`rows = if len(data) == 0 { [["(none)"]] } else { … }`, or around the block:
+`if len(data) > 0 { table { … } } else { p "None." }`.
 
 Gotcha: a literal `|` outside a quoted cell splits the row. Wrap any cell containing a pipe in
 a string literal.

@@ -96,8 +96,8 @@ $ echo $?
 ```
 
 Values inside a template body — the children of a `@contextual` block such as
-`wdoc_repeater`, and the body of a `@declares_kind` declarer such as a component's
-`wdoc_body` — print as `<deferred: …>` and do not count: their names bind only at
+`for`, `if`, and the body of a `@declares_kind` declarer such as a component's
+`view` — print as `<deferred: …>` and do not count: their names bind only at
 expansion.
 
 ## `wcl check`
@@ -200,8 +200,8 @@ $ echo $?
 - `--json`: evaluation errors join `errors[]`. Tell them apart by `code`:
   `wcl::eval::schema_violation` is always a violation; any other `wcl::eval::*` is an
   evaluation error (`wcl::eval::arithmetic`, `wcl::eval::user_error` for `assert`/`error`, …).
-- Not forced: template bodies — children of a `@contextual` block (`wdoc_repeater`) and a
-  `@declares_kind` body (a component's `wdoc_body`). Same rule as `parse`'s `<deferred: …>`.
+- Not forced: template bodies — children of a `@contextual` block (`for`, `if`) and a
+  `@declares_kind` body (a component's `view`). Same rule as `parse`'s `<deferred: …>`.
 - Works with stdin: `cat generated.wcl | wcl check - --eval`.
 - Library: `Document::eval_diagnostics()` / `eval_errors()` (see
   [`lang_evaluation.md`](lang_evaluation.md)).

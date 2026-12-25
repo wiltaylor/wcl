@@ -574,7 +574,7 @@ page dash {
 WCL
   }
 
-  p "The decorator takes three arguments, all of them pointing back at the declarer's own schema:"
+  p "The decorator takes four arguments. The first three point back at the declarer's own schema:"
 
   table {
     rows:
@@ -582,13 +582,14 @@ WCL
       | "`name = N`"         | "Which `@inline(N)` label of the declarer carries the kind's name" | "`0`" |
       | "`params = \"field\"`" | "The declarer field holding its parameter blocks"           | "required" |
       | "`body = \"field\"`"   | "The declarer field holding the template body"              | "optional" |
+      | "`base = \"Type\"`"   | "A type that every declared kind extends. Its fields are legal on every instance" | "optional" |
   }
 
   p "`body` is carried, never read. What an instance expands to is the host's expander again. See [@contextual](#contextual). The derived schema below carries `@contextual` for exactly that reason."
 
   h3 "The derived schema"
 
-  p "`metric_card` is not declared by any `type`. Kind lookup falls back to a schema **derived** from the declarer: one field per param block, optional when the param carries a `default`, required otherwise. From there an instance is an ordinary block, checked by the ordinary checks."
+  p "`metric_card` is not declared by any `type`. Kind lookup falls back to a schema **derived** from the declarer: one field per param block, optional when the param carries a `default` or a `?`, required otherwise. A param marked `@inline(N)` takes label number `N` of the instance. From there an instance is an ordinary block, checked by the ordinary checks."
 
   code text {
     source = <<'TEXT'
@@ -603,10 +604,38 @@ TEXT
 
   p "Both messages name `metric_card` as the schema, and neither the message nor the code that produced it knows the word \"component\". That is the whole point. The host contributed a vocabulary, and the language's generic checks apply to it."
 
-  callout "Membership, not types" {
-    kind = :warning
-    body  = "An instance of a declared kind gets exactly two checks: every field it writes is a declared param, and every required param is written. The value in a param is **not** type-checked. `slot count: u32` filled with `count = \"three\"` passes `wcl check`. The declared type is preserved on the derived schema so a host can read it. Deciding what a param may hold is that host's business, because it is the host that binds it."
+  p "A param with a type also checks the value. With `component t { slot count: u32  body {} }`:"
+
+  code text {
+    source = <<'TEXT'
+# t { count = "three" }
+× field 'count' declared as u32 but value is utf8
+TEXT
   }
+
+  p "A param with no type, such as `slot label`, takes any value."
+
+  h3 "base"
+
+  p "A host often wants something from every instance, whatever the author declared: an `id`, a position, a class. `base` names a type or an interface with those fields:"
+
+  code wcl {
+    source = <<'WCL'
+interface Placed { x: f64?  y: f64? }
+
+@block("component")
+@declares_kind(name = 0, params = "slots", body = "body", base = "Placed")
+type Component { … }
+
+component t { slot count: u32  body {} }
+
+page dash {
+  t { count = 3  x = 4.0 }     # `x` comes from Placed
+}
+WCL
+  }
+
+  p "A declared kind is then also accepted where a slot asks for the base, as in `@children(Placed)`. A param with the name of a base field replaces it."
 
   h3 "@block_slot"
 
