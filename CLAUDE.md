@@ -36,6 +36,8 @@ to be more rich than markdown and allows generation of documents over data store
     - LSP server for working with WCL files (called by plugins).
     - WDOC commands (templating, validation, building, serving etc.), wired to `wcl_wdoc`.
 - `crates/wcl_lsp` — the code for the LSP server that is run by the cli.
+- `crates/wcl_python` — the Python library (package and import name `wcl`): PyO3 bindings over
+    `wcl_lang`, tested by `just python-test`.
 - `crates/wcl_wdoc` — the library crate behind wdoc itself. Keep all wdoc specific code in
     here so clients who are just interested in wcl don't get the extra code.
 - `crates/wcl_lang/fuzz` and `crates/wcl_wdoc/fuzz` — `cargo-fuzz` tests to help find bugs in the code.

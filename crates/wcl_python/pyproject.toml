@@ -1,0 +1,31 @@
+[build-system]
+requires = ["maturin==1.17.1"]
+build-backend = "maturin"
+
+[project]
+name = "wcl"
+description = "Read, check and edit WCL configuration files"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dynamic = ["version"]
+classifiers = [
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Rust",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Documentation = "https://wcl.dev/reference/"
+Repository = "https://github.com/wiltaylor/wcl"
+
+[tool.maturin]
+module-name = "wcl._wcl"
+python-source = "python"
+locked = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.mypy]
+strict = true

@@ -20,15 +20,16 @@ main:
 # own job (`just ci::fuzz-sweep`), and it is guarded so a machine without the
 # tooling says so instead of failing obscurely.
 
-# Everything a change must pass before it can merge: fmt, lint, API docs, tests, doc builds
+# Everything a change must pass before it can merge: fmt, lint, API docs, tests, the Python library, doc builds
 [group('ci')]
-check: fmt-check workspace-lint workspace-doc workspace-test docs-build docs-relative-urls
+check: fmt-check workspace-lint workspace-doc workspace-test docs-build docs-relative-urls python-test
 
 # The affected-tests selector for card validation. TERRARIUM_CHANGED_FILES
 # holds the changed files (repo-relative; newlines, spaces or commas between
 # them). affected.py turns them into a plan from `cargo metadata`: the crates
 # under the changed paths plus every workspace crate that depends on them get
-# fmt, clippy, rustdoc and tests; the docs sites are built when docs/ changed
+# fmt, clippy, rustdoc and tests; the Python tests run when that reaches
+# `wcl_python` or its chapter of the book changed; the docs sites are built when docs/ changed
 # or the change reaches the `wcl` binary that builds them. An empty list, or a
 # workspace file (Cargo.toml, Cargo.lock, rust-toolchain.toml, justfile,
 # .just/), runs the full `check` instead. `check` stays the merge bar: the
@@ -61,10 +62,14 @@ affected: require-rustfmt require-clippy
         echo "==> test ${pkgs[*]}" >&2
         cargo test --locked "${pkgs[@]}" --no-fail-fast
     fi
+    if printf '%s\n' "$plan" | grep -qx python; then
+        echo "==> python library" >&2
+        "{{ just_executable() }}" ci::python-test
+    fi
     if printf '%s\n' "$plan" | grep -qx docs; then
         echo "==> docs build and relative URL check" >&2
         "{{ just_executable() }}" ci::docs-relative-urls
     fi
-    if [ ${#pkgs[@]} -eq 0 ] && ! printf '%s\n' "$plan" | grep -qx docs; then
+    if [ ${#pkgs[@]} -eq 0 ] && ! printf '%s\n' "$plan" | grep -qxE 'docs|python'; then
         echo "==> nothing in the merge bar reads these files" >&2
     fi
