@@ -7,9 +7,9 @@
 //!   `wcl_lang` borrow from the [`Document`](wcl_lang::Document) and hold an
 //!   `Rc`, so they can neither be stored in a Python object nor change
 //!   thread. A Python object holds the shared document and the *address* of
-//!   its node instead, and finds the view again on each call ([`node`]).
-//! - **Rust runs without the Python lock.** [`run`] releases it.
-//! - **A panic stays an exception.** [`run`] catches it and raises
+//!   its node instead, and finds the view again on each call (`node`).
+//! - **Rust runs without the Python lock.** `run` releases it.
+//! - **A panic stays an exception.** `run` catches it and raises
 //!   `WclInternalError`.
 //!
 //! The Python half (`python/wcl/`) holds the exceptions and the classes for
