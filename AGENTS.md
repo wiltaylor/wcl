@@ -29,7 +29,8 @@ under `/tmp/<card>` only when the card needs them (`just vscode-build`,
 `just vscode-package`).
 
 `just ci::check` is the merge bar: `fmt-check`, `workspace-lint` (clippy, warnings
-are errors), `workspace-doc` (rustdoc, warnings are errors), `workspace-test`, `python-test` (needs `uv`), and
+are errors), `workspace-doc` (rustdoc, warnings are errors), `workspace-test`,
+`python-test` (needs `uv`), and
 the docs site build with its relative URL check. GitHub CI runs the same recipes
 (`.github/workflows/ci.yml`), and `dependabot.yml` runs them on Dependabot's pull requests. A cold build takes several minutes, so start it with
 `terrarium run wcl-helios-build --name validate -- sh -c '...'` and end your turn.
