@@ -1,4 +1,4 @@
-# wcl-lang
+# wcl
 
 Read, check and edit [WCL](https://wcl.dev) files from Python. The parser and
 the evaluator are the Rust crate `wcl_lang`, compiled into the package.

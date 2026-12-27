@@ -1,6 +1,6 @@
 // WCL from Python.
 //
-// The Python library `wcl-lang` (`crates/wcl_python`). The two scripts and
+// The Python library (`crates/wcl_python`). The two scripts and
 // their output are run by `crates/wcl_python/tests/test_docs.py`, which reads
 // them out of this page: a `code` block with a `filename` is written to a
 // folder, and a `$ python …` transcript is run there and compared.
@@ -17,7 +17,7 @@ page lang_python {
 
   h2 "Install"
 
-  p "The package is not on PyPI yet, so build it from a checkout. You need Python 3.11 or later and a [Rust toolchain](https://rustup.rs). `pip` fetches the build tool, maturin, by itself:"
+  p "The library is not published yet (the `wcl` 0.0.0 on PyPI is an empty placeholder), so build it from a checkout. You need Python 3.11 or later and a [Rust toolchain](https://rustup.rs). `pip` fetches the build tool, maturin, by itself:"
 
   code bash {
     source = <<'BASH'
@@ -26,7 +26,7 @@ $ pip install ./wcl/crates/wcl_python
 BASH
   }
 
-  p "The package is called `wcl-lang`, and you import it as `wcl`. One build serves Python 3.11 and every later version. A free-threaded Python needs a build of its own."
+  p "The package and the module you import are both called `wcl`. One build serves Python 3.11 and every later version. A free-threaded Python needs a build of its own."
 
   h2 "Read a file"
 
@@ -177,7 +177,7 @@ CONSOLE
       | "`WclInternalError`" | "The Rust library panicked. That is a bug, so please report it." |
   }
 
-  p "`validate()` does not raise. It returns the list of what `wcl check` would report, and an empty list means that the document is valid. A file that cannot be read raises Python's own `OSError`, such as `FileNotFoundError`."
+  p "`validate()` does not raise. It returns the list of schema errors that `wcl check` reports, and an empty list means that the document is valid. A file that cannot be read raises Python's own `OSError`, such as `FileNotFoundError`."
 
   h2 "Threads"
 

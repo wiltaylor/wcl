@@ -3,7 +3,7 @@ requires = ["maturin==1.17.1"]
 build-backend = "maturin"
 
 [project]
-name = "wcl-lang"
+name = "wcl"
 description = "Read, check and edit WCL configuration files"
 readme = "README.md"
 license = "MIT"
