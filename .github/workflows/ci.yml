@@ -34,6 +34,8 @@ jobs:
       # checkout does. `rustup toolchain install` with no argument installs it.
       - run: rustup toolchain install
       - uses: taiki-e/install-action@just
+      # The Python library's tests: uv brings Python, maturin and pytest.
+      - uses: astral-sh/setup-uv@v7
       - uses: Swatinem/rust-cache@v2
       # Every step below is one part of the merge bar, invoked through the
       # `ci` just module (.just/ci/mod.just) so the workflow and the local
@@ -45,6 +47,7 @@ jobs:
       - run: just ci::workspace-lint
       - run: just ci::workspace-doc
       - run: just ci::workspace-test
+      - run: just ci::python-test
       # The docs/ sites are the largest real-world wdoc consumer — building
       # them catches renderer regressions that unit tests miss, and broken
       # doc pages, before they reach the deploy workflow. Same two

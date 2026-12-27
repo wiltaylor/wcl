@@ -29,6 +29,10 @@ require-cargo-fuzz: require-cargo
     @rustc +nightly -vV >/dev/null 2>&1 || { echo "the nightly toolchain is required — run 'rustup toolchain install nightly'" >&2; exit 1; }
     @command -v cargo-fuzz >/dev/null 2>&1 || { echo "cargo-fuzz is required — run 'cargo +nightly install cargo-fuzz'" >&2; exit 1; }
 
+[private]
+require-uv:
+    @command -v uv >/dev/null 2>&1 || { echo "uv is required — install it from https://docs.astral.sh/uv/" >&2; exit 1; }
+
 # ── Quality ───────────────────────────────────────────────────────────────
 
 # Check formatting without modifying files
@@ -59,6 +63,31 @@ workspace-doc: require-cargo
 [group('test')]
 workspace-test: require-cargo
     cargo test --locked --workspace --no-fail-fast
+
+# `cargo test` does not reach the Python library: its tests are Python. This
+# builds the wheel, installs it into an empty environment and tests what is
+# installed there, on the oldest Python that the library supports (uv downloads
+# one when the machine has none). `dump_values` writes what Rust reads from
+# `examples/`, for the tests to compare. The `dev` profile keeps it quick.
+# ARGS reach pytest: `just python-test -k threads`.
+#
+# Build the Python library, install it and run its tests
+[group('test')]
+python-test *ARGS: require-cargo require-uv
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out="$PWD/target/python"
+    rm -rf "$out"
+    mkdir -p "$out"
+    find examples -name '*.wcl' -print0 \
+        | xargs -0 cargo run --quiet --locked -p wcl_lang --example dump_values -- > "$out/rust-values.json"
+    uv build --wheel --python 3.11 --out-dir "$out" \
+        --config-setting build-args='--profile dev' crates/wcl_python
+    uv venv --quiet --python 3.11 "$out/venv"
+    uv pip install --quiet --python "$out/venv" "$out"/*.whl -r crates/wcl_python/requirements-dev.txt
+    python="$out/venv/bin/python"
+    [ -x "$python" ] || python="$out/venv/Scripts/python.exe"
+    WCL_RUST_VALUES="$out/rust-values.json" "$python" -m pytest crates/wcl_python {{ARGS}}
 
 # One fuzz target per line in `targets`, as `<crate dir>:<target>`, so adding
 # a target is a one-line change that merges cleanly. Each crate under

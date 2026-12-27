@@ -62,6 +62,7 @@ site reference {
       item "How a document evaluates"                       { page = lang_evaluation }
       item "Builtins"                                       { page = lang_builtins }
       item "The CLI"                                        { page = lang_cli }
+      item "WCL from Python"                                { page = lang_python }
     }
 
     item "wdoc" {
@@ -120,6 +121,7 @@ import "./pages/language/lang_markup.wcl"
 import "./pages/language/lang_evaluation.wcl"
 import "./pages/language/lang_builtins.wcl"
 import "./pages/language/lang_cli.wcl"
+import "./pages/language/lang_python.wcl"
 
 // Part II — wdoc.
 import "./pages/wdoc/wdoc_intro.wcl"

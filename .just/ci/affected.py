@@ -7,6 +7,7 @@ item:
 
     full <reason>   run the whole gate (`just ci::check`) and nothing else
     pkg <name>      fmt, clippy, rustdoc and tests for this workspace package
+    python          build the Python library and run its tests
     docs            build the docs/ sites and check their URLs
     skip <path>     a file no gate part reads (shown so the plan can be read)
 
@@ -38,6 +39,10 @@ DOCS_DIR = "docs/"
 # The docs build runs this package's binary, so any change that reaches it
 # (its own code or a crate it depends on) can break the docs build.
 DOCS_BUILDER = "wcl"
+
+# The Python tests cover this package, and run the example of this page.
+PYTHON_PACKAGE = "wcl_python"
+PYTHON_PAGE = "docs/reference/pages/language/lang_python.wcl"
 
 
 def changed_files(text):
@@ -129,6 +134,8 @@ def plan(files):
         docs = True
     items = [("skip", p) for p in skipped]
     items += [("pkg", n) for n in sorted(selected)]
+    if PYTHON_PACKAGE in selected or PYTHON_PAGE in files:
+        items.append(("python", ""))
     if docs:
         items.append(("docs", ""))
     return items

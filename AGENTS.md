@@ -29,7 +29,8 @@ under `/tmp/<card>` only when the card needs them (`just vscode-build`,
 `just vscode-package`).
 
 `just ci::check` is the merge bar: `fmt-check`, `workspace-lint` (clippy, warnings
-are errors), `workspace-doc` (rustdoc, warnings are errors), `workspace-test`, and
+are errors), `workspace-doc` (rustdoc, warnings are errors), `workspace-test`,
+`python-test` (needs `uv`), and
 the docs site build with its relative URL check. GitHub CI runs the same recipes
 (`.github/workflows/ci.yml`), and `dependabot.yml` runs them on Dependabot's pull requests. A cold build takes several minutes, so start it with
 `terrarium run wcl-helios-build --name validate -- sh -c '...'` and end your turn.
@@ -38,7 +39,7 @@ The affected-tests selector is `just ci::affected`. It reads
 `TERRARIUM_CHANGED_FILES` (repo-relative paths, separated by newlines, spaces or
 commas) and runs fmt, clippy, rustdoc and `cargo test -p` for the crates under
 the changed paths plus their reverse dependants from `cargo metadata` (a change in
-`crates/wcl_lang` also tests `wcl`, `wcl_lsp` and `wcl_wdoc`). A change to
+`crates/wcl_lang` also tests `wcl`, `wcl_lsp`, `wcl_python` and `wcl_wdoc`). A change to
 `examples/` tests every crate. The docs build runs when `docs/` changed or the
 change reaches the `wcl` binary. An empty list, a workspace file (`Cargo.toml`,
 `Cargo.lock`, `rust-toolchain.toml`, `justfile`, `.just/`) or a path with no rule
