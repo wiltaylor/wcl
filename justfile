@@ -52,10 +52,6 @@ cli-install: cli-build
 wdoc-test:
     cargo test -p wcl_wdoc
 
-[private]
-require-uv:
-    @command -v uv >/dev/null 2>&1 || { echo "uv is required — install it from https://docs.astral.sh/uv/" >&2; exit 1; }
-
 # Deliberately outside the merge bar: every test is at least one live model call,
 # so it is billed, non-deterministic and far slower than the rest of the gate.
 # Run it when the skill's wording changes, not on every commit.

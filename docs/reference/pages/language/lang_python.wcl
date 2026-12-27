@@ -1,0 +1,193 @@
+// WCL from Python.
+//
+// The Python library `wcl-lang` (`crates/wcl_python`). The two scripts and
+// their output are run by `crates/wcl_python/tests/test_docs.py`, which reads
+// them out of this page: a `code` block with a `filename` is written to a
+// folder, and a `$ python …` transcript is run there and compared.
+page lang_python {
+  title = "WCL from Python"
+
+  chapter_header "WCL from Python" {
+    kicker       = "The WCL language · reference"
+    reading_time = "6 min read"
+    updated      = "2026-12-27"
+  }
+
+  p "The Python library opens a WCL file, gives you its evaluated values as ordinary Python values, checks it against its schema, and writes a changed field back. It is the Rust library behind the `wcl` command, compiled into a Python package. It does not run the `wcl` program, and there is no second parser that could disagree with it."
+
+  h2 "Install"
+
+  p "The package is not on PyPI yet, so build it from a checkout. You need Python 3.11 or later and a [Rust toolchain](https://rustup.rs). `pip` fetches the build tool, maturin, by itself:"
+
+  code bash {
+    source = <<'BASH'
+$ git clone https://github.com/wiltaylor/wcl.git
+$ pip install ./wcl/crates/wcl_python
+BASH
+  }
+
+  p "The package is called `wcl-lang`, and you import it as `wcl`. One build serves Python 3.11 and every later version. A free-threaded Python needs a build of its own."
+
+  h2 "Read a file"
+
+  p "Save this as `fleet.wcl`:"
+
+  code wcl {
+    filename = "fleet.wcl"
+    source = <<'WCL'
+@document
+type Fleet {
+  title: utf8
+  @children("server") servers: list<Server>
+}
+
+@block("server")
+type Server {
+  @inline(0) id: identifier
+  host: utf8
+  @default(8080) port: u16
+}
+
+title = $"Fleet of ${len(servers)}"
+
+// Faces the internet.
+server web {
+  host = "web.example.com"
+}
+
+server db {
+  host = "db.example.com"
+  port = 5432
+}
+WCL
+  }
+
+  p "And this next to it, as `read.py`:"
+
+  code python {
+    filename = "read.py"
+    source = <<'PYTHON'
+import wcl
+
+doc = wcl.Document.from_file("fleet.wcl")
+
+print(doc.get("title"))
+print(doc.get("servers.web.port"))
+
+for server in doc.get("servers"):
+    print(server.labels[0], server.get("host"))
+
+print(doc.blocks()[1].to_dict())
+PYTHON
+  }
+
+  code console {
+    source = <<'CONSOLE'
+$ python read.py
+Fleet of 2
+8080
+web web.example.com
+db db.example.com
+{'kind': 'server', 'labels': [Identifier('db')], 'fields': {'host': 'db.example.com', 'port': 5432}, 'blocks': [], 'tables': []}
+CONSOLE
+  }
+
+  p "`get` takes the dotted path that `wcl get` takes. It looks through the schema, so `servers.web.port` finds the default that `web` never wrote. A path to a value gives the value, a path to a block gives a `Block`, and a path to a gathered field gives a list of them. A path that names nothing gives `None`, or the second argument when you pass one."
+
+  p "`fields()`, `blocks()` and `to_dict()` show the document as it is written instead. They have no defaults, and they keep the order of the file. `to_dict()` evaluates everything below it, so it fails when any one value fails."
+
+  list {
+    li "**A document** becomes `fields`, `blocks` and `connections`. The connections are the top-level ones. Read those of a block through the field that gathers them."
+    li "**A block** becomes `kind`, `labels`, `fields`, `blocks` and `tables`. A table has its `name` and its `rows`."
+    li "**The body of a template** is left out. The children of a `@contextual` block have no value until a host such as wdoc binds their names."
+  }
+
+  p "`Document.from_string(source)` opens text. Give it `name` to say what errors call it, and `base_dir` to say where its relative imports start. Only wdoc's own programs know `import <wdoc.wcl>`, so a wdoc document does not open here."
+
+  h2 "What each value becomes"
+
+  table {
+    rows:
+      | "WCL"                                    | "Python" |
+      | "`bool`, `none`"                         | "`bool`, `None`" |
+      | "every integer type"                     | "`int`, exact up to 128 bits" |
+      | "`f64`, `f32`"                           | "`float`. An `f32` is widened: `0.1f32` is `0.10000000149011612`." |
+      | "`utf8`, `ascii`, `utf16`, `utf32`"      | "`str`" |
+      | "an identifier, a symbol"                | "`wcl.Identifier`, `wcl.Symbol`. Both are a `str`, so `== \"gold\"` works." |
+      | "a list, a record"                       | "`list`, `dict`. The name of the record's type is not kept." |
+      | "a tensor"                               | "`wcl.Tensor`, with `shape` and the flat `data`" |
+      | "a union variant"                        | "`wcl.Variant`, with `union`, `name`, `shape` and `value`" |
+      | "a function"                             | "`wcl.Function`, with its `signature` and `source`. Python cannot call it." |
+      | "a reference to a block or declaration"  | "`wcl.Reference`, with `kind` and `path`" |
+  }
+
+  p "A value that has no Python form raises `WclConversionError`. So does one that nests more than 500 levels deep."
+
+  h2 "Change a field"
+
+  p "An open document never changes. An edit takes source text and returns source text, in the canonical form that `wcl fmt` prints. Comments stay. This is `edit.py`:"
+
+  code python {
+    filename = "edit.py"
+    source = <<'PYTHON'
+from pathlib import Path
+
+import wcl
+
+path = Path("fleet.wcl")
+source = wcl.set_field(path.read_text(), "servers.db.port", "5433")
+path.write_text(source)
+
+print(wcl.Document.from_file(path).get("servers.db.port"))
+
+broken = wcl.set_field(source, "servers.db.port", '"high"')
+for error in wcl.Document.from_string(broken, name="fleet.wcl").validate():
+    print(error)
+
+try:
+    wcl.Document.from_string("port = (80", name="typo.wcl")
+except wcl.WclSyntaxError as error:
+    print(error.file, error.line)
+PYTHON
+  }
+
+  code console {
+    source = <<'CONSOLE'
+$ python edit.py
+5433
+OUTPUT
+typo.wcl 1
+CONSOLE
+  }
+
+  p "The new value is a WCL expression, not a Python value. That is why the string in the example has two pairs of quotes. A field that an imported file declares is refused with a `WclEditError`, whose `file` names the file to edit. `wcl.format_source(source)` formats without a change."
+
+  h2 "Errors"
+
+  p "Every error that WCL reports is a `wcl.WclError`. It has a `message`, and a `file`, a `line`, a `column`, a `code` and a `help` when they are known. Lines and columns count from 1."
+
+  table {
+    rows:
+      | "Class"              | "Raised when" |
+      | "`WclSyntaxError`"   | "The source or an import of it does not parse. `others` has the errors after the first." |
+      | "`WclEvalError`"     | "A value does not evaluate. The other fields still read." |
+      | "`WclSchemaError`"   | "A value breaks the schema. `kind` says how, for example `MissingRequired`." |
+      | "`WclEditError`"     | "A field cannot be set." |
+      | "`WclConversionError`" | "A value has no Python form." |
+      | "`WclInternalError`" | "The Rust library panicked. That is a bug, so please report it." |
+  }
+
+  p "`validate()` does not raise. It returns the list of what `wcl check` would report, and an empty list means that the document is valid. A file that cannot be read raises Python's own `OSError`, such as `FileNotFoundError`."
+
+  h2 "Threads"
+
+  p "Python's lock is released while Rust parses and evaluates, so other threads keep running. Threads can share a document. They evaluate it one at a time, and different documents evaluate side by side."
+
+  h2 "Where to go next"
+
+  list {
+    li "[Schemas](lang_schemas). What `validate()` checks."
+    li "[How a document evaluates](lang_evaluation). Why a field fails alone, and why editing is separate from reading."
+    li "[The CLI](lang_cli). The same operations from a shell."
+  }
+}

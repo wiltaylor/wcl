@@ -19,6 +19,10 @@ cargo install --path crates/wcl --locked
 wcl --version
 ```
 
+For Python 3.11 and later there is a [library](crates/wcl_python/README.md) that
+reads, checks and edits WCL files with the same parser:
+`pip install ./crates/wcl_python`.
+
 For prebuilt binaries, see the [releases](https://github.com/wiltaylor/wcl/releases)
 and the [installer](install.sh). The installer requires `--pre` for pre-releases.
 The [reference manual](https://wcl.dev/reference/) covers the language, CLI, and wdoc.
@@ -104,6 +108,7 @@ WCL
 - `crates/wcl_lang` — parser, evaluator, schema validation, formatting, and document APIs
 - `crates/wcl` — `wcl` CLI binary
 - `crates/wcl_lsp` — language server behind `wcl lsp`
+- `crates/wcl_python` — Python library over `wcl_lang`
 - `crates/wcl_wdoc` — documentation schemas and HTML, Markdown, and PDF rendering
 - `editors/` — VS Code extension and tree-sitter grammar
 - `examples/` — sample configurations and wdoc documents
@@ -114,6 +119,7 @@ WCL
 ```bash
 just workspace-build      # cargo build --workspace
 just workspace-test       # cargo test --workspace
+just python-test          # build and test the Python library (needs uv)
 just workspace-lint       # clippy with -D warnings
 just workspace-bench      # criterion benchmarks
 just cli-run check examples/basic.wcl

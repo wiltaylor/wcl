@@ -7,7 +7,7 @@
 #   - `version` in Cargo.toml's [workspace.package]
 #   - the `version` of the three path crates in [workspace.dependencies]
 #     (a `0.0.0` requirement would reject the stamped crates)
-#   - the four workspace members' entries in Cargo.lock, so a `--locked`
+#   - the five workspace members' entries in Cargo.lock, so a `--locked`
 #     build still accepts the lockfile
 #
 # perl rather than `sed -i`, whose in-place flag differs between GNU sed
@@ -20,7 +20,7 @@ v="${1:?usage: stamp-version.sh <version>}"
   exit 1
 }
 
-members='wcl|wcl_lang|wcl_lsp|wcl_wdoc'
+members='wcl|wcl_lang|wcl_lsp|wcl_python|wcl_wdoc'
 
 V="$v" perl -0pi -e '
   $n = s/(\[workspace\.package\]\n(?:[^\[\n][^\n]*\n)*?version = )"0\.0\.0"/$1"$ENV{V}"/;
@@ -30,7 +30,7 @@ V="$v" perl -0pi -e '
 
 V="$v" M="$members" perl -0pi -e '
   $n = s/(\[\[package\]\]\nname = "(?:$ENV{M})"\nversion = )"0\.0\.0"/$1"$ENV{V}"/g;
-  $n == 4 or die "Cargo.lock: expected 4 workspace members at 0.0.0, rewrote $n\n";
+  $n == 5 or die "Cargo.lock: expected 5 workspace members at 0.0.0, rewrote $n\n";
 ' Cargo.lock
 
 echo "stamped $v"

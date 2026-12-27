@@ -60,6 +60,13 @@ impl Tree {
     /// out: it has no value until a host binds its names.
     fn block(block: &Block<'_>) -> Result<Self, EvalError> {
         complete(block)?;
+        let head = Some((block.kind().to_string(), block.labels()?));
+        let fields = fields(block.fields())?;
+        let blocks = block
+            .blocks()
+            .filter(|child| !block.is_template_child(child))
+            .map(|child| Self::block(&child))
+            .collect::<Result<_, _>>()?;
         let mut tables = Vec::new();
         if !block.is_contextual() {
             for table in block.tables() {
@@ -68,13 +75,9 @@ impl Tree {
             }
         }
         Ok(Self {
-            head: Some((block.kind().to_string(), block.labels()?)),
-            fields: fields(block.fields())?,
-            blocks: block
-                .blocks()
-                .filter(|child| !block.is_template_child(child))
-                .map(|child| Self::block(&child))
-                .collect::<Result<_, _>>()?,
+            head,
+            fields,
+            blocks,
             rest: Rest::Tables(tables),
         })
     }
