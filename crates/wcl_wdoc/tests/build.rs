@@ -191,7 +191,7 @@ fn build_emits_fundamentals_for_example_site() {
     // output root; docs/blog/talk go to subdirectories.
     let out = TempDir::new().expect("mkdir tempdir");
     let n = build_ok(&examples_dir().join("wdoc").join("main.wcl"), out.path());
-    assert_eq!(n, 22); // showcase 15 + docs 3 + blog 3 + talk deck 1
+    assert_eq!(n, 23); // showcase 16 + docs 3 + blog 3 + talk deck 1
 
     // The richer content (text + classes + diagram + flowchart) is on
     // the showcase overview page (at the root, since showcase is `root`).
@@ -5240,11 +5240,11 @@ page index {
 fn build_processes_full_code_example_page() {
     // Smoke test against the code page in the example, which exercises
     // Rust, Python, JSON, WCL, and an unknown language in one page. The
-    // example declares four sites (22 pages total); `showcase` is the
+    // example declares four sites (23 pages total); `showcase` is the
     // `root` site, so the code page renders flat at the output root.
     let out = TempDir::new().expect("mkdir tempdir");
     let n = build_ok(&examples_dir().join("wdoc").join("main.wcl"), out.path());
-    assert_eq!(n, 22);
+    assert_eq!(n, 23);
     let html = read_page(out.path().join("code.html")).expect("read code.html");
     assert!(
         html.matches("<pre class=\"code-block\"").count() >= 5,
@@ -9797,7 +9797,7 @@ fn multisite_example_root_site_and_subdirs() {
     let out = TempDir::new().expect("mkdir tempdir");
     let dir = out.path();
     let n = build_ok(&examples_dir().join("wdoc").join("main.wcl"), dir);
-    assert_eq!(n, 22);
+    assert_eq!(n, 23);
 
     // Showcase is at the root: its pages are flat, and there's no
     // `showcase/` subdirectory.
@@ -11418,16 +11418,20 @@ fn collect_gathers_partials_from_imported_files() {
 }
 
 #[test]
-fn collect_with_no_matching_partials_renders_nothing() {
-    // A `collect` whose tag matches no partial emits nothing and does not
-    // error.
+fn collect_with_no_matching_partials_is_an_error() {
+    // A `collect` whose tag no partial has is a misspelled tag.
     let tmp = TempDir::new().expect("mkdir tempdir");
     let src = tmp.path().join("doc.wcl");
-    write_fixture(&src, "page index { p \"Only prose.\"  collect missing }\n");
+    write_fixture(
+        &src,
+        "page index {\n  p \"Only prose.\"\n  collect missing\n}\n",
+    );
     let out = TempDir::new().expect("mkdir out");
-    build_ok(&src, out.path());
-    let html = read_page(out.path().join("index.html")).expect("read index");
-    assert!(html.contains("Only prose."), "{html}");
+    let Err(BuildError::Eval(report)) = build(&src, out.path(), None) else {
+        panic!("the build must fail");
+    };
+    let error = format!("{report:?}");
+    assert!(error.contains("no `partial missing` exists"), "{error}");
 }
 
 #[test]
@@ -11440,7 +11444,7 @@ fn collect_cycle_terminates() {
         &src,
         r##"
 page index {
-  partial loop { p "Cycle body." collect loop }
+  partial loop { p "Cycle body." {} collect loop }
   collect loop
 }
 "##,
@@ -14680,7 +14684,7 @@ theme narrow {
   metrics { body_size = "15px"  measure = "46rem" }
 }
 
-page index { h1 "Chapter one"  p "Body copy." }
+page index { h1 "Chapter one" {}  p "Body copy." }
 
 site book {
   default_template = :book

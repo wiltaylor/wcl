@@ -129,7 +129,7 @@ rebuilt: 2 pages (full)
 
 The fallback is deliberately eager, because the failure mode of being clever here is a stale
 page that looks right. Nine kinds of change force a full build: a file that is not WCL, an imported library, a `let`,
-`fn`, type, field or import beside a page, the page set or its navigation, the CSS, an asset declaration, a repeater, one that pulls in an icon the
+`fn`, type, field or import beside a page, the page set or its navigation, the CSS, an asset declaration, a `for` or an `if`, one that pulls in an icon the
 sprite does not have yet, and a file holding a `site` block, which is why editing your
 entry document usually rebuilds everything.
 

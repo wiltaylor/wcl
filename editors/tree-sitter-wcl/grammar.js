@@ -39,10 +39,11 @@ const ENCODINGS = ['ascii', 'utf8', 'utf16', 'utf32'];
 
 // Words that open an item form at the top of a file or block. Anywhere
 // the Rust parser would read them as an ordinary name (`type = "x"`,
-// `slot "a" {}`), they are aliased back to `identifier`.
+// `slot "a" {}`), they are aliased back to `identifier`. `for` opens a
+// loop only before a name.
 const ITEM_KEYWORDS = [
   'type', 'interface', 'union', 'symbol_set', 'namespace', 'use',
-  'import', 'let', 'fn', 'connection', 'slot',
+  'import', 'let', 'fn', 'connection', 'slot', 'for',
 ];
 
 module.exports = grammar({
@@ -68,6 +69,7 @@ module.exports = grammar({
     // `slot name: T` is a slot declaration; `slot name {}` is a block.
     [$._name, $.slot_decl],
     [$._name, $.let_item],
+    [$._name, $.for_item],
     [$._name, $.fn_item],
     [$._name, $.connection_decl],
     [$._name, $.type_decl],
@@ -98,6 +100,8 @@ module.exports = grammar({
       $.fn_item,
       $.slot_decl,
       $.table,
+      $.for_item,
+      $.if_item,
       $.block,
       $.field,
     ),
@@ -313,6 +317,25 @@ module.exports = grammar({
       field('name', $.identifier),
     ),
     block_body: $ => seq('{', repeat($._item), '}'),
+
+    // `for x in list { … }` and `if test { … } else { … }`.
+    // The loop wins over a block called `for` with the labels `x in list`.
+    for_item: $ => prec.dynamic(1, seq(
+      'for',
+      field('name', $.identifier),
+      'in',
+      field('value', $._expression),
+      field('body', $.block_body),
+    )),
+    if_item: $ => seq(
+      'if',
+      field('condition', $._expression),
+      field('consequence', $.block_body),
+      optional(seq(
+        'else',
+        field('alternative', choice($.block_body, $.if_item)),
+      )),
+    ),
 
     _label: $ => choice(
       $.identifier,

@@ -1,5 +1,6 @@
-// wdoc `website` template — a Hugo-style site where you own the HTML/CSS
-// design and slot wdoc-rendered content into it.
+// A landing page in one file: you own the HTML and CSS of the design, and
+// wdoc renders the content into its named slots. To keep a design in a folder
+// that other sites can use, make it a kit: see `wdoc_kits/` and `wdoc_blog/`.
 //
 //   wcl wdoc build --out _site examples/wdoc_website.wcl
 //

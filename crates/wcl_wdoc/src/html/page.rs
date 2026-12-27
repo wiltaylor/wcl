@@ -541,8 +541,8 @@ fn page_handle_value<'a>(
 
 /// Expand a template into the page blocks it contributes.
 fn expand_template_page_blocks<'a>(block: Block<'a>, out: &mut Vec<Block<'a>>) {
-    if block.kind() == "wdoc_repeater" {
-        for generated in expand_repeater_children(&block) {
+    if is_generator(block.kind()) {
+        for generated in expand_generator(&block) {
             expand_template_page_blocks(generated, out);
         }
     } else {
@@ -757,7 +757,7 @@ pub(crate) fn render_block(
         // Wireframe widgets (`wf_*`) are diagram shapes now — they render only
         // inside a `diagram` (via `render_shape`), never as a page block.
         // A `wdoc_repeater` renders its body once per element of `each`.
-        "wdoc_repeater" => Some(render_repeat(doc, block, patterns, base_dir)),
+        kind if is_generator(kind) => Some(render_repeat(doc, block, patterns, base_dir)),
         // A `wdoc_instance` renders the component named by its `component`
         // value (render-by-reference) — a different component per data element.
         "wdoc_instance" => Some(render_instance(doc, block, patterns, base_dir)),
@@ -789,11 +789,11 @@ pub(crate) fn render_block(
     }
 }
 
-/// Expand a `wdoc_component` instance: bind each declared slot to the
-/// instance's matching field (or the slot's `default`), then render the
-/// definition's `wdoc_body` children under those bindings. A `wdoc_content`
-/// block inside the body is replaced with the instance's own nested
-/// children (a layout content slot).
+/// Expand a component instance: bind each declared slot to the instance's
+/// matching field or label (or the slot's default), then render the
+/// definition's body under those bindings. A content slot's marker in the
+/// body is replaced with the blocks the instance fills it with. An `id` or
+/// a `class` the caller sets goes on a `<div>` around the result.
 pub(crate) fn render_component(
     doc: &Document,
     instance: &Block<'_>,
@@ -813,7 +813,16 @@ pub(crate) fn render_component(
         Ok::<(), std::convert::Infallible>(())
     })
     .expect("infallible component walk");
-    out
+    let id = placement(instance, "id").and_then(value_as_str);
+    let classes: Vec<String> = match placement(instance, "class") {
+        Some(Value::List(names)) => names.iter().filter_map(value_as_str).collect(),
+        _ => Vec::new(),
+    };
+    if id.is_none() && classes.is_empty() {
+        return out;
+    }
+    let id = id.map_or_else(String::new, |id| format!(" id=\"{}\"", escape_html(&id)));
+    format!("<div{id}{}>{out}</div>", classes_attr_from_names(&classes))
 }
 
 /// Render a `wdoc_instance`: resolve the `wdoc_component` named by the
@@ -847,7 +856,7 @@ pub(crate) fn render_repeat(
     if block.binding_scope_depth() > MAX_LOWER_DEPTH {
         return depth_marker();
     }
-    expand_repeater_children(block)
+    expand_generator(block)
         .iter()
         .filter_map(|b| render_block(doc, b, patterns, base_dir))
         .collect()

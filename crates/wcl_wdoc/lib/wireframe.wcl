@@ -11,7 +11,12 @@
 // The Rust renderer walks the raw blocks directly, so every widget below
 // is `@native` and the container `@children(Widget)`
 // declarations exist purely for schema validation. A widget's size comes
-// from its measured content; `x`/`y`/anchors only position it.
+// from its measured content, or from `width` / `height` when they are
+// larger; `x`/`y`/anchors only position it.
+//
+// The widgets here are the primitives. Those made of other widgets — tabs,
+// a navigation bar, a table, a dialog — are components, written in
+// `wireframe-components.wcl` in the way an author writes one.
 //
 // Theming follows the terminal pattern (read in Rust): default text and
 // icons paint with the resolved UI-theme palette baked to concrete hex,
@@ -25,6 +30,15 @@
 // the per-element theming hints.
 namespace wdoc
 
+@doc("Where the widgets of a frame, column or grid go across the width they do not use.")
+symbol_set WidgetAlign { left center right }
+
+@doc("Where the widgets of a row go across the width they do not use; `:between` spreads them out.")
+symbol_set RowAlign { left center right between }
+
+@doc("Where widgets go in the height they do not use.")
+symbol_set WidgetValign { top middle bottom }
+
 interface Widget extends SvgBlock {
   @doc("Optional HTML id (also the edge-connection / anchor name).")
   id:       identifier?
@@ -32,16 +46,17 @@ interface Widget extends SvgBlock {
   class:    list<utf8>?
   @doc("When `true`, dims the control (renders at reduced opacity).")
   disabled: bool?
-  // Diagram placement — the widget is sized by its measured content, so
-  // `x`/`y` (or anchors) only position the box; `width`/`height` are
-  // advisory.
+  // Diagram placement: `x`/`y` (or anchors) position the root widget; a
+  // widget inside another goes where its container puts it.
   @doc("Top-left x placement in the diagram (or use anchors).")
   x = 0.0
   @doc("Top-left y placement in the diagram (or use anchors).")
   y = 0.0
-  @doc("Advisory box width (the widget is normally content-measured).")
-  width:  f64?
-  @doc("Advisory box height (the widget is normally content-measured).")
+  // `@schemaless` because it is a number or a symbol; the renderer
+  // refuses anything else.
+  @doc("Least width in canvas units (the widget grows to fit its content), or `:fill` to take the width its container has to give.")
+  @schemaless width: f64?
+  @doc("Least height in canvas units (the widget grows to fit its content).")
   height: f64?
   @doc("Anchor inset in canvas units pinning the left edge to the parent box.")
   anchor_left:   f64?
@@ -69,7 +84,7 @@ interface Widget extends SvgBlock {
 // copies predate that and keep each type's own field list, and so its
 // generated `type_table`, as it was:
 //   id: identifier?  class: list<utf8>?  disabled: bool?
-//   x = 0.0  y = 0.0  width: f64?  height: f64?
+//   x = 0.0  y = 0.0  @schemaless width: f64?  height: f64?
 //   anchor_left: f64?  anchor_right: f64?  anchor_top: f64?  anchor_bottom: f64?
 //   connect_points: list<AnchorSide>?
 //   theme: symbol?  accent: symbol?  mode: symbol?
@@ -81,8 +96,39 @@ interface Widget extends SvgBlock {
 type WfLabel extends Widget {
   @doc("The label text (the inline label).")
   @inline(0) text: utf8
+  @doc("Draw the text as a heading.")
+  bold: bool?
+  @doc("Draw the text in the secondary text colour.")
+  muted: bool?
   id: identifier?  class: list<utf8>?  disabled: bool?
-  x = 0.0  y = 0.0  width: f64?  height: f64?
+  x = 0.0  y = 0.0  @schemaless width: f64?  height: f64?
+  anchor_left: f64?  anchor_right: f64?  anchor_top: f64?  anchor_bottom: f64?
+  connect_points: list<AnchorSide>?
+  theme: symbol?  accent: symbol?  mode: symbol?
+}
+
+@block("wf_icon")
+@native
+type WfIcon extends Widget {
+  @doc("The icon as `pack.name`, e.g. `\"lucide.user\"` (the inline label).")
+  @inline(0) icon: utf8
+  @doc("Size in canvas units (default 16).")
+  size: f64?
+  id: identifier?  class: list<utf8>?  disabled: bool?
+  x = 0.0  y = 0.0  @schemaless width: f64?  height: f64?
+  anchor_left: f64?  anchor_right: f64?  anchor_top: f64?  anchor_bottom: f64?
+  connect_points: list<AnchorSide>?
+  theme: symbol?  accent: symbol?  mode: symbol?
+}
+
+// A rule as wide as the column it is in, however wide that turns out.
+@block("wf_divider")
+@native
+type WfDivider extends Widget {
+  @doc("Draw the rule thicker and in the accent colour, to mark the current item.")
+  active: bool?
+  id: identifier?  class: list<utf8>?  disabled: bool?
+  x = 0.0  y = 0.0  @schemaless width: f64?  height: f64?
   anchor_left: f64?  anchor_right: f64?  anchor_top: f64?  anchor_bottom: f64?
   connect_points: list<AnchorSide>?
   theme: symbol?  accent: symbol?  mode: symbol?
@@ -96,7 +142,7 @@ type WfButton extends Widget {
   @doc("Optional leading glyph as `pack.name`, e.g. `\"lucide.check\"`.")
   icon: utf8?                  // optional leading glyph, e.g. "lucide.check"
   id: identifier?  class: list<utf8>?  disabled: bool?
-  x = 0.0  y = 0.0  width: f64?  height: f64?
+  x = 0.0  y = 0.0  @schemaless width: f64?  height: f64?
   anchor_left: f64?  anchor_right: f64?  anchor_top: f64?  anchor_bottom: f64?
   connect_points: list<AnchorSide>?
   theme: symbol?  accent: symbol?  mode: symbol?
@@ -110,7 +156,7 @@ type WfInput extends Widget {
   @doc("Filled value (renders solid, replacing the placeholder).")
   value: utf8?                   // filled value (renders solid, no placeholder)
   id: identifier?  class: list<utf8>?  disabled: bool?
-  x = 0.0  y = 0.0  width: f64?  height: f64?
+  x = 0.0  y = 0.0  @schemaless width: f64?  height: f64?
   anchor_left: f64?  anchor_right: f64?  anchor_top: f64?  anchor_bottom: f64?
   connect_points: list<AnchorSide>?
   theme: symbol?  accent: symbol?  mode: symbol?
@@ -122,7 +168,7 @@ type WfDropdown extends Widget {
   @doc("The selected option label (the inline label).")
   @inline(0) text: utf8          // currently-selected option label
   id: identifier?  class: list<utf8>?  disabled: bool?
-  x = 0.0  y = 0.0  width: f64?  height: f64?
+  x = 0.0  y = 0.0  @schemaless width: f64?  height: f64?
   anchor_left: f64?  anchor_right: f64?  anchor_top: f64?  anchor_bottom: f64?
   connect_points: list<AnchorSide>?
   theme: symbol?  accent: symbol?  mode: symbol?
@@ -136,7 +182,7 @@ type WfCheckbox extends Widget {
   @doc("On/off state; `true` fills the box with a tick.")
   checked: bool?
   id: identifier?  class: list<utf8>?  disabled: bool?
-  x = 0.0  y = 0.0  width: f64?  height: f64?
+  x = 0.0  y = 0.0  @schemaless width: f64?  height: f64?
   anchor_left: f64?  anchor_right: f64?  anchor_top: f64?  anchor_bottom: f64?
   connect_points: list<AnchorSide>?
   theme: symbol?  accent: symbol?  mode: symbol?
@@ -150,7 +196,7 @@ type WfRadio extends Widget {
   @doc("Whether this option is chosen.")
   selected: bool?
   id: identifier?  class: list<utf8>?  disabled: bool?
-  x = 0.0  y = 0.0  width: f64?  height: f64?
+  x = 0.0  y = 0.0  @schemaless width: f64?  height: f64?
   anchor_left: f64?  anchor_right: f64?  anchor_top: f64?  anchor_bottom: f64?
   connect_points: list<AnchorSide>?
   theme: symbol?  accent: symbol?  mode: symbol?
@@ -164,7 +210,7 @@ type WfToggle extends Widget {
   @doc("Switch state; `true` slides the knob across.")
   on: bool?
   id: identifier?  class: list<utf8>?  disabled: bool?
-  x = 0.0  y = 0.0  width: f64?  height: f64?
+  x = 0.0  y = 0.0  @schemaless width: f64?  height: f64?
   anchor_left: f64?  anchor_right: f64?  anchor_top: f64?  anchor_bottom: f64?
   connect_points: list<AnchorSide>?
   theme: symbol?  accent: symbol?  mode: symbol?
@@ -182,8 +228,14 @@ type WfWindow extends Widget {
   @inline(0) title: utf8
   @doc("Show the titlebar dots + close glyph (default `true`).")
   controls: bool?                // titlebar dots + close glyph (default true)
+  @doc("Space between two widgets (default 10).")
+  gap: f64?
+  @doc("Where the widgets go across the width they do not use.")
+  align: WidgetAlign?
+  @doc("Where the widgets go in the height they do not use (default `:top`).")
+  valign: WidgetValign?
   id: identifier?  class: list<utf8>?  disabled: bool?
-  x = 0.0  y = 0.0  width: f64?  height: f64?
+  x = 0.0  y = 0.0  @schemaless width: f64?  height: f64?
   anchor_left: f64?  anchor_right: f64?  anchor_top: f64?  anchor_bottom: f64?
   connect_points: list<AnchorSide>?
   theme: symbol?  accent: symbol?  mode: symbol?
@@ -202,9 +254,15 @@ type WfWindow extends Widget {
 type WfBrowser extends Widget {
   @doc("Address-bar URL (the inline label).")
   @inline(0) url: utf8
+  @doc("Space between two widgets (default 10).")
+  gap: f64?
+  @doc("Where the widgets go across the width they do not use.")
+  align: WidgetAlign?
+  @doc("Where the widgets go in the height they do not use (default `:top`).")
+  valign: WidgetValign?
   id: identifier?  class: list<utf8>?  disabled: bool?
   // `width` / `height` pin the browser frame size (default 640 × 440).
-  x = 0.0  y = 0.0  width: f64?  height: f64?
+  x = 0.0  y = 0.0  @schemaless width: f64?  height: f64?
   anchor_left: f64?  anchor_right: f64?  anchor_top: f64?  anchor_bottom: f64?
   connect_points: list<AnchorSide>?
   theme: symbol?  accent: symbol?  mode: symbol?
@@ -219,9 +277,15 @@ type WfPhone extends Widget {
   @inline(0) title: utf8?
   @doc("Frame orientation: `:portrait` (default) or `:landscape`.")
   orientation: symbol?
+  @doc("Space between two widgets (default 10).")
+  gap: f64?
+  @doc("Where the widgets go across the width they do not use.")
+  align: WidgetAlign?
+  @doc("Where the widgets go in the height they do not use (default `:top`).")
+  valign: WidgetValign?
   id: identifier?  class: list<utf8>?  disabled: bool?
   // `width` / `height` pin the phone frame size (default 280 × 580 portrait).
-  x = 0.0  y = 0.0  width: f64?  height: f64?
+  x = 0.0  y = 0.0  @schemaless width: f64?  height: f64?
   anchor_left: f64?  anchor_right: f64?  anchor_top: f64?  anchor_bottom: f64?
   connect_points: list<AnchorSide>?
   theme: symbol?  accent: symbol?  mode: symbol?
@@ -236,9 +300,15 @@ type WfTablet extends Widget {
   @inline(0) title: utf8?
   @doc("Frame orientation: `:portrait` (default) or `:landscape`.")
   orientation: symbol?
+  @doc("Space between two widgets (default 10).")
+  gap: f64?
+  @doc("Where the widgets go across the width they do not use.")
+  align: WidgetAlign?
+  @doc("Where the widgets go in the height they do not use (default `:top`).")
+  valign: WidgetValign?
   id: identifier?  class: list<utf8>?  disabled: bool?
   // `width` / `height` pin the tablet frame size (default 480 × 640 portrait).
-  x = 0.0  y = 0.0  width: f64?  height: f64?
+  x = 0.0  y = 0.0  @schemaless width: f64?  height: f64?
   anchor_left: f64?  anchor_right: f64?  anchor_top: f64?  anchor_bottom: f64?
   connect_points: list<AnchorSide>?
   theme: symbol?  accent: symbol?  mode: symbol?
@@ -251,8 +321,14 @@ type WfTablet extends Widget {
 type WfPanel extends Widget {
   @doc("Optional group caption.")
   title: utf8?                   // optional group caption
+  @doc("Space between two widgets (default 10).")
+  gap: f64?
+  @doc("Where the widgets go across the width they do not use.")
+  align: WidgetAlign?
+  @doc("Where the widgets go in the height they do not use (default `:top`).")
+  valign: WidgetValign?
   id: identifier?  class: list<utf8>?  disabled: bool?
-  x = 0.0  y = 0.0  width: f64?  height: f64?
+  x = 0.0  y = 0.0  @schemaless width: f64?  height: f64?
   anchor_left: f64?  anchor_right: f64?  anchor_top: f64?  anchor_bottom: f64?
   connect_points: list<AnchorSide>?
   theme: symbol?  accent: symbol?  mode: symbol?
@@ -266,8 +342,14 @@ type WfPanel extends Widget {
 @block("wf_column")
 @native
 type WfColumn extends Widget {
+  @doc("Space between two widgets (default 10).")
+  gap: f64?
+  @doc("Where the widgets go across the width they do not use.")
+  align: WidgetAlign?
+  @doc("Where the widgets go in the height they do not use (default `:top`).")
+  valign: WidgetValign?
   id: identifier?  class: list<utf8>?  disabled: bool?
-  x = 0.0  y = 0.0  width: f64?  height: f64?
+  x = 0.0  y = 0.0  @schemaless width: f64?  height: f64?
   anchor_left: f64?  anchor_right: f64?  anchor_top: f64?  anchor_bottom: f64?
   connect_points: list<AnchorSide>?
   theme: symbol?  accent: symbol?  mode: symbol?
@@ -278,8 +360,14 @@ type WfColumn extends Widget {
 @block("wf_row")
 @native
 type WfRow extends Widget {
+  @doc("Space between two widgets (default 13).")
+  gap: f64?
+  @doc("Where the widgets go across the width they do not use; `:between` spreads them out.")
+  align: RowAlign?
+  @doc("Where the widgets go in the height they do not use (default `:middle`).")
+  valign: WidgetValign?
   id: identifier?  class: list<utf8>?  disabled: bool?
-  x = 0.0  y = 0.0  width: f64?  height: f64?
+  x = 0.0  y = 0.0  @schemaless width: f64?  height: f64?
   anchor_left: f64?  anchor_right: f64?  anchor_top: f64?  anchor_bottom: f64?
   connect_points: list<AnchorSide>?
   theme: symbol?  accent: symbol?  mode: symbol?
@@ -292,8 +380,14 @@ type WfRow extends Widget {
 type WfGrid extends Widget {
   @doc("Number of equal-width columns (default 2); children flow across the rows.")
   columns = 2                    // number of equal-width columns
+  @doc("Space between two widgets (default 10).")
+  gap: f64?
+  @doc("Where the widgets go across the width they do not use.")
+  align: WidgetAlign?
+  @doc("Where the widgets go in the height they do not use (default `:top`).")
+  valign: WidgetValign?
   id: identifier?  class: list<utf8>?  disabled: bool?
-  x = 0.0  y = 0.0  width: f64?  height: f64?
+  x = 0.0  y = 0.0  @schemaless width: f64?  height: f64?
   anchor_left: f64?  anchor_right: f64?  anchor_top: f64?  anchor_bottom: f64?
   connect_points: list<AnchorSide>?
   theme: symbol?  accent: symbol?  mode: symbol?
@@ -348,7 +442,7 @@ type WfNodeGraph extends Widget {
   @doc("Layout flow: `:left_to_right` (default) or `:top_to_bottom`.")
   direction: symbol?
   id: identifier?  class: list<utf8>?  disabled: bool?
-  x = 0.0  y = 0.0  width: f64?  height: f64?
+  x = 0.0  y = 0.0  @schemaless width: f64?  height: f64?
   anchor_left: f64?  anchor_right: f64?  anchor_top: f64?  anchor_bottom: f64?
   connect_points: list<AnchorSide>?
   theme: symbol?  accent: symbol?  mode: symbol?

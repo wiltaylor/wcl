@@ -1228,26 +1228,7 @@ impl<'a> Parser<'a> {
         // draining it after the body would lose the comments/blank lines
         // that precede the block.
         let leading_trivia = self.take_item_trivia();
-        self.bump()?; // consume '{'
-        self.enter_recursion()?;
-        self.block_depth += 1;
-        // String-literal field keys are accepted only inside the body of a
-        // `@schemaless` block. Reflect the *immediate* enclosing block —
-        // saved and restored so a normal block nested in a schemaless one
-        // resets the flag, and vice versa.
-        let prev_schemaless = self.in_schemaless_block;
-        self.in_schemaless_block = decorator_is_schemaless(&decorators);
-        let (items, rbrace) = self.parse_body_items();
-        self.in_schemaless_block = prev_schemaless;
-        self.block_depth -= 1;
-        self.leave_recursion();
-        // Comments on their own lines after the last item, before `}`.
-        // A body cut short by an error has no `}` of its own, and ends
-        // at the last token it consumed.
-        let (end, trailing_trivia) = match rbrace {
-            Some(rbrace) => (rbrace.span.end, rbrace.leading_trivia),
-            None => (self.last_end, Vec::new()),
-        };
+        let (items, end, trailing_trivia) = self.parse_items_body(&decorators)?;
         Ok(Item::Block(Block {
             kind,
             kind_ns,
@@ -1261,6 +1242,35 @@ impl<'a> Parser<'a> {
             trailing_comment: None,
             trailing_trivia,
         }))
+    }
+
+    /// Parse `{ … }`, the next token being its `{`. Returns the items,
+    /// the end offset and the trivia before the `}`. `decorators` are the
+    /// ones on the block that owns the body.
+    pub(super) fn parse_items_body(
+        &mut self,
+        decorators: &[Decorator],
+    ) -> Result<(Vec<Item>, usize, Vec<crate::ast::Trivia>), ParseError> {
+        self.expect(TokenKind::LBrace, "expected '{'")?;
+        self.enter_recursion()?;
+        self.block_depth += 1;
+        // String-literal field keys are accepted only inside the body of a
+        // `@schemaless` block. Reflect the *immediate* enclosing block —
+        // saved and restored so a normal block nested in a schemaless one
+        // resets the flag, and vice versa.
+        let prev_schemaless = self.in_schemaless_block;
+        self.in_schemaless_block = decorator_is_schemaless(decorators);
+        let (items, rbrace) = self.parse_body_items();
+        self.in_schemaless_block = prev_schemaless;
+        self.block_depth -= 1;
+        self.leave_recursion();
+        // Comments on their own lines after the last item, before `}`.
+        // A body cut short by an error has no `}` of its own, and ends
+        // at the last token it consumed.
+        Ok(match rbrace {
+            Some(rbrace) => (items, rbrace.span.end, rbrace.leading_trivia),
+            None => (items, self.last_end, Vec::new()),
+        })
     }
 
     /// Parse the host-neutral slot declaration syntax:

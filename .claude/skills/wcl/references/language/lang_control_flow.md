@@ -4,6 +4,9 @@ Everything here is an **expression**. There are no statements, no loops and no e
 `match` produces a value, an `if` produces a value, and a `try` produces a value. Iteration is
 done with the collection builtins (`map`, `filter`, `fold`) — see `lang_collections.md`.
 
+A `for` or an `if` that stands between **blocks** is not an expression. It is a block whose meaning
+the host gives: see `lang_documents.md`.
+
 ## `if` / `else`
 
 ```wcl

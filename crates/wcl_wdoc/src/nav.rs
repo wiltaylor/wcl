@@ -9,8 +9,8 @@ use crate::build::{SiteSpec, page_name};
 use crate::inline::InlinePatterns;
 use crate::pages::page_title;
 use crate::render::{
-    MAX_LOWER_DEPTH, expand_repeater_children, field_id, field_symbol, field_utf8, label_string,
-    value_as_string,
+    MAX_LOWER_DEPTH, expand_generator, field_id, field_symbol, field_utf8, is_generator,
+    label_string, value_as_string,
 };
 use crate::routes::page_href;
 
@@ -164,8 +164,8 @@ impl Reader<'_> {
                     children: self.entries(block)?,
                 });
             }
-            "wdoc_repeater" if block.binding_scope_depth() <= MAX_LOWER_DEPTH => {
-                for child in expand_repeater_children(block) {
+            kind if is_generator(kind) && block.binding_scope_depth() <= MAX_LOWER_DEPTH => {
+                for child in expand_generator(block) {
                     self.push(&child, out)?;
                 }
             }

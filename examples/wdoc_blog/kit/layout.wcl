@@ -1,0 +1,103 @@
+// The markup of the pages. `html { … }` holds HTML elements, and `...`
+// places a list of them: a slot, or what another function returns.
+
+// Around every page: the links in the `<head>`, the header and the footer.
+let notebook_shell = fn(c: TemplateCtx, body: list<Html>) -> list<Html> html {
+  ...css_style(:notebook)
+  ...wdoc_head_feed("feed.xml", c.title)
+  header {
+    class = "nb-header"
+    a c.title { class = "nb-name"; href = "index.html" }
+    nav {
+      for e in c.nav {
+        a e.label { href = e.href; class = if nav_current(c, e) { "current" } }
+      }
+    }
+    ...wdoc_part_theme_toggle(c.theme_toggle)
+  }
+  main { class = "nb-main"; ...body }
+  ...notebook_footer(c)
+}
+
+// A small function is a place to change the design: declare the same name in
+// `main.wcl`, and the site uses that one.
+let notebook_footer = fn(c: TemplateCtx) -> list<Html> html {
+  footer { class = "nb-footer"; ...[txt(c.title)] }
+}
+
+// The date, the author and the tags of a post.
+let post_facts = fn(p: PageRef) -> list<Html> html {
+  p {
+    class = "nb-facts"
+    time format_date(p.data.date, "%e %B %Y") { datetime = p.data.date }
+    for who in filter(site_pages(:author), fn(a: PageRef) -> bool a.name == p.data.author) {
+      a who.title { href = who.href; rel = "author" }
+    }
+    for tag in p.data.tags {
+      a $"#${tag}" { href = $"${tag_page(tag)}.html" }
+    }
+  }
+}
+
+// One entry for each post.
+let post_list = fn(shown: list<PageRef>) -> list<Html> html {
+  for p in shown {
+    section {
+      class = "nb-entry"
+      h2 { a p.title { href = p.href } }
+      ...post_facts(p)
+      p p.data.summary
+    }
+  }
+}
+
+// An ordinary page.
+template notebook {
+  slot content: content
+  render = fn(c: TemplateCtx) -> list<Html> notebook_shell(c, slot(c, :content))
+}
+
+// A post, with links to the ones beside it.
+template post {
+  slot content: content
+  render = fn(c: TemplateCtx) -> list<Html> {
+    let newer = page_before(posts, c.page);
+    let older = page_after(posts, c.page);
+    notebook_shell(c, html {
+      article {
+        h1 c.page.title
+        ...post_facts(c.page)
+        ...slot(c, :content)
+      }
+      nav {
+        class = "nb-beside"
+        if older != none { a $"← ${older.title}" { href = older.href; rel = "prev" } }
+        if newer != none { a $"${newer.title} →" { href = newer.href; rel = "next" } }
+      }
+    })
+  }
+}
+
+// An author, and what they wrote.
+template author {
+  slot content: content
+  render = fn(c: TemplateCtx) -> list<Html> notebook_shell(c, html {
+    h1 c.page.title
+    p c.page.data.role { class = "nb-facts" }
+    ...slot(c, :content)
+    ...post_list(filter(posts, fn(p: PageRef) -> bool p.data.author == c.page.name))
+  })
+}
+
+// A list of posts, below what the page says itself.
+template listing {
+  slot content: content?
+  render = fn(c: TemplateCtx) -> list<Html> {
+    let tag = c.page.data.tag;
+    notebook_shell(c, html {
+      h1 c.page.title
+      ...slot(c, :content)
+      ...post_list(filter(posts, fn(p: PageRef) -> bool tag == none || list_contains(p.data.tags, tag)))
+    })
+  }
+}

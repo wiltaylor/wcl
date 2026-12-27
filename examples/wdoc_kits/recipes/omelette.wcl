@@ -1,0 +1,11 @@
+recipe omelette {
+  sites       = [:paper, :panel]
+  title       = "Herb omelette"
+  serves      = 2
+  minutes     = 10
+  ingredients = ["4 eggs", "A handful of herbs", "20 g butter", "Salt"]
+
+  p "Beat the eggs with the salt and the chopped herbs."
+  p "Melt the butter in a hot pan. Pour in the eggs and stir them once."
+  p "Fold the omelette when the top is almost set."
+}

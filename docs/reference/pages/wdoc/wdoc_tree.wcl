@@ -313,12 +313,12 @@ WCL
 
   h3 "Rows from data"
 
-  p "If you already hold a schema as data, do not retype it as literal rows. A `node_table` expands a `wdoc_repeater` in place. The common case is then ordinary: one row per column of a table the document already describes. A `tree`'s nodes expand the same way."
+  p "If you already hold a schema as data, do not retype it as literal rows. A `node_table` expands a `for` in place. The common case is then ordinary: one row per column of a table the document already describes. A `tree`'s nodes expand the same way."
 
   diagram { width = 320  height = 180
     node_table { x = 10.0  y = 10.0  width = 240.0
       title = "document"
-      wdoc_repeater { each = document_columns  as = :col
+      for col in document_columns {
         node_row { p $"`${col.name}` — ${col.sql}" }
       }
     }
@@ -336,7 +336,7 @@ let document_columns = [
 diagram { width = 320  height = 180
   node_table { x = 10.0  y = 10.0  width = 240.0
     title = "document"
-    wdoc_repeater { each = document_columns  as = :col
+    for col in document_columns {
       node_row { p $"`${col.name}` — ${col.sql}" }
     }
   }
@@ -344,7 +344,7 @@ diagram { width = 320  height = 180
 WCL
   }
 
-  p "Literal rows and generated rows mix freely, in source order. [Data views](wdoc_data_views) covers `wdoc_repeater`, its `as` binding and the components that build on it."
+  p "Literal rows and generated rows mix freely, in source order. [Data views](wdoc_data_views) covers `for`, and the components that build on it."
 
   h2 "The card shape"
 
@@ -531,7 +531,7 @@ CONSOLE
     li "[Connections and routing](wdoc_diagram_connections). The `a -> b` statement, anchors, routing modes and edge labels."
     li "[Icons](wdoc_icons). Declaring an `iconset`, the bundled packs, and what `icon_set` picks between."
     li "[Timelines and dopesheets](wdoc_timelines). Where a `timeline` reads a card's `on` and `side` fields."
-    li "[Data views](wdoc_data_views). `wdoc_repeater` and the components that generate rows and nodes."
+    li "[Data views](wdoc_data_views). `for`, and the components that generate rows and nodes."
     li "[Output targets](wdoc_outputs). The three backends and what each one does with a page."
     li "[Writing your own blocks](wdoc_extending). `lower` against `@native`, and which one a new shape wants."
   }

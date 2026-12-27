@@ -357,3 +357,52 @@ x = 1 // trailing
     (identifier)
     (number))
   (comment))
+
+==================
+Loops and conditions as items
+==================
+
+view {
+  for h in hosts {
+    row h
+  }
+  if a.on && b {
+    dot
+  } else if c {
+    dot "x"
+  } else {}
+  for = 1
+}
+
+---
+
+(source_file
+  (block
+    (identifier)
+    (block_body
+      (for_item
+        (identifier)
+        (identifier)
+        (block_body
+          (block
+            (identifier)
+            (identifier))))
+      (if_item
+        (binary_expression
+          (member_expression
+            (identifier)
+            (identifier))
+          (identifier))
+        (block_body
+          (block
+            (identifier)))
+        (if_item
+          (identifier)
+          (block_body
+            (block
+              (identifier)
+              (string)))
+          (block_body)))
+      (field
+        (identifier)
+        (number)))))

@@ -7,23 +7,23 @@
 
 // A callout card driven by three slots. The live instances further down
 // the page are the same declaration the first code block shows.
-wdoc_component ch29_metric {
+component ch29_metric {
   slot label:  utf8
   slot value:  f64
   slot status: utf8 = "note"
-  wdoc_body {
-    callout $"${label}" { class = [status]  body = $"Currently at **${value}%**" }
+  view {
+    callout label { class = [status]  body = $"Currently at **${value}%**" }
   }
 }
 
-// A layout wrapper: `wdoc_content` marks where the instance's own nested
+// A layout wrapper: `content {}` marks where the instance's own nested
 // blocks land.
-wdoc_component ch29_panel {
+component ch29_panel {
   slot title:   utf8
   slot content: content
-  wdoc_body {
-    h4 $"${title}"
-    wdoc_content
+  view {
+    h4 title
+    content {}
   }
 }
 
@@ -48,8 +48,8 @@ page wdoc_data_views {
   chapter_header "Data views" {
     kicker       = "wdoc · reference"
     reading_time = "20 min read"
-    updated      = "2026-08-20"
-    version      = "wcl 0.33.2-alpha"
+    updated      = "2026-12-25"
+    version      = "wcl 0.43.0-alpha"
   }
 
   p "A **data view** is document content computed from data rather than typed out block by block. You declare the data once, as a `let` list or as blocks a `@document` schema gathers. Every card, table, chart, diagram and page then derives from that one declaration. Change the data and every view moves with it."
@@ -59,14 +59,14 @@ page wdoc_data_views {
   list {
     li "**A component.** A reusable fragment of markup with named slots."
     li "**A content slot.** A hole in a component that the caller fills with blocks."
-    li "**A repeater.** A body that renders once per element of a list."
+    li "**`for` and `if`.** A body that renders once per element of a list, and a body that renders on a condition."
     li "**`wdoc_instance`.** Lets the data pick which component renders it."
     li "**`partial` / `collect`.** Scatter tagged content, then gather it in one place."
     li "**`body` / `project`.** Attach content to a data record, render it elsewhere."
     li "**`type_table`.** Build a table out of a schema."
   }
 
-  p "The chapter ends with the comparison between the seven, and with the one naming hazard that silently empties a repeater."
+  p "The chapter ends with the comparison between the seven, and with one naming hazard."
 
   p "Every file below was run before it was written down. Type them and compare."
 
@@ -112,12 +112,12 @@ server db1 {
 }
 
 # One card, written once, stamped per host.
-wdoc_component metric {
+component metric {
   slot label:  utf8
   slot value:  f64
   slot status: utf8 = "note"
-  wdoc_body {
-    callout $"${label}" { class = [status]  body = $"Currently at **${value}%**" }
+  view {
+    callout label { class = [status]  body = $"Currently at **${value}%**" }
   }
 }
 
@@ -131,7 +131,7 @@ page fleet {
   title = "Fleet"
   h1 "Fleet"
 
-  wdoc_repeater { each = servers  as = :s
+  for s in servers {
     h2 $"${s.name}"
     project { from = s.overview }
     metric { label = s.role  value = s.cpu  status = s.status }
@@ -160,22 +160,22 @@ wrote 1 page
 CONSOLE
   }
 
-  p "One page comes out, and nothing on it was written twice. The `web1` and `db1` headings, their prose and their cards come from the repeater. The table rows come from `map`, which interpolates the `identifier` name and the `f64` load into the `utf8` cells its signature promises. The property table at the bottom comes from the schema. Adding a third `server` block adds a heading, a paragraph, a card and a table row, and changes nothing else in the file."
+  p "One page comes out, and nothing on it was written twice. The `web1` and `db1` headings, their prose and their cards come from the `for`. The table rows come from `map`, which interpolates the `identifier` name and the `f64` load into the `utf8` cells its signature promises. The property table at the bottom comes from the schema. Adding a third `server` block adds a heading, a paragraph, a card and a table row, and changes nothing else in the file."
 
   p "The rest of the chapter takes that file apart."
 
   h2 "Components"
 
-  p "A `wdoc_component` is a named fragment of ordinary wdoc markup with named holes in it. Declare it at the **document root**, beside your pages rather than inside one. Give it a `slot` per hole and a `wdoc_body` holding the markup:"
+  p "A `component` is a named fragment of ordinary wdoc markup with named holes in it. Declare it at the **document root**, beside your pages rather than inside one. Give it a `slot` per hole and a `view` holding the markup. [Components](wdoc_components) is the chapter about them. This section is about the ones that render data:"
 
   code wcl {
     source = <<'WCL'
-wdoc_component metric {
+component metric {
   slot label:  utf8
   slot value:  f64
   slot status: utf8 = "note"
-  wdoc_body {
-    callout $"${label}" { class = [status]  body = $"Currently at **${value}%**" }
+  view {
+    callout label { class = [status]  body = $"Currently at **${value}%**" }
   }
 }
 WCL
@@ -195,13 +195,15 @@ WCL
   ch29_metric { label = "CPU"    value = 42.0  status = "warning" }
   ch29_metric { label = "Memory" value = 12.0 }
 
-  h3 "The wdoc_body"
+  h3 "The view"
 
-  p "The `wdoc_body` is the template half of a component. It holds ordinary wdoc blocks, and it renders once per instance with that instance's slot values bound in scope."
+  p "The `view` is the template half of a component. It holds ordinary wdoc blocks, and it renders once per instance with that instance's slot values bound in scope."
 
-  p "A slot value reaches those blocks two ways. In text, through an interpolated string, `$\"${label}\"`, with the `$` prefix that makes the string interpolating rather than literal ([Values and primitives](lang_values)). In a field, as a bare reference, `class = [status]`. Both are ordinary WCL name resolution."
+  p "A slot value reaches those blocks by its name. In text, through an interpolated string, `$\"${label}\"`, with the `$` prefix that makes the string interpolating rather than literal ([Values and primitives](lang_values)). As a bare reference, in a field, `class = [status]`, or as a label, `callout label`. All of them are ordinary WCL name resolution."
 
-  p "A `wdoc_body` is declared `@schemaless`, and the reason is worth knowing. A body is a template, so its blocks mean something only once an instance expands them. A component used inside a diagram may hold diagram shapes rather than page content, and checking the body where it sits would reject that. Whether the expansion is legal is settled where the instance sits, not where the template does."
+  p "A `view` is declared `@schemaless`, and the reason is worth knowing. A body is a template, so its blocks mean something only once an instance expands them. A component used inside a diagram may hold diagram shapes rather than page content, and checking the body where it sits would reject that. Whether the expansion is legal is settled where the instance sits, not where the template does."
+
+  h3 "Expansion limits"
 
   p "A body may instantiate its own component, and two limits stop that from running away. Expansion nests at most 32 levels deep, and a level past that renders a depth marker instead of content. One tree of expansions, from an instance you wrote down through everything it generates, may produce at most 100,000 blocks. A body that instantiates itself twice stays inside the depth limit while doubling at every level, so it meets the second limit, and the build fails rather than running for ever:"
 
@@ -210,8 +212,8 @@ WCL
     source = <<'WCL'
 import <wdoc.wcl>
 
-wdoc_component fan {
-  wdoc_body {
+component fan {
+  view {
     p "level"
     fan { }
     fan { }
@@ -244,15 +246,15 @@ wcl::eval::expansion_limit
 CONSOLE
   }
 
-  p "The build exits 3. Repeaters count towards the same 100,000, so a repeater nested inside a repeater that multiplies past it fails the same way."
+  p "The build exits 3. Loops count towards the same 100,000, so a loop inside a loop that multiplies past it fails the same way."
 
   h3 "The derived kind schema"
 
-  p "`metric { … }` is not special syntax. `WdocComponent` carries `@declares_kind`, which is the language's word for _instances of this type declare block kinds of their own_. So when you write `wdoc_component metric`, the language derives a `@block(\"metric\")` schema from that instance's slot blocks. `metric { … }` is then checked against it like any other block."
+  p "`metric { … }` is not special syntax. The type of `component` carries `@declares_kind`, which is the language's word for _instances of this type declare block kinds of their own_. So when you write `component metric`, the language derives a `@block(\"metric\")` schema from that instance's slot blocks. `metric { … }` is then checked against it like any other block."
 
-  p "The derivation is mechanical. One field per slot, in declaration order. A slot carrying a `?` or a default is optional. The derived `required_fields` lists every other slot."
+  p "The derivation is mechanical. One field per slot, in declaration order. A slot carrying a `?` or a default is optional. The derived `required_fields` lists every other slot. The fields of the `Widget` interface follow, such as `id`, `class` and `width`. They place an instance in a [wireframe](wdoc_components#in-a-wireframe)."
 
-  p "So the two ordinary block errors both fire on a component instance. Add either of these to `fleet.wcl`'s page, beside the repeater rather than inside it:"
+  p "So the two ordinary block errors both fire on a component instance. Add either of these to `fleet.wcl`'s page, beside the `for` rather than inside it:"
 
   code console {
     source = <<'CONSOLE'
@@ -286,34 +288,38 @@ fleet.wcl: 1 schema violation
 CONSOLE
   }
 
-  p "There is no component vocabulary inside the language, and no hand-rolled slot checker. An unfilled slot is a missing required field. A misspelt slot is an unknown field. See [Schemas](lang_schemas) for the two errors in their ordinary setting."
+  p "There is no component vocabulary inside the language, and no hand-rolled slot checker. An unfilled slot is a missing required field. A misspelt slot is an unknown field, and a slot value of the wrong type is a type error. See [Schemas](lang_schemas) for the two errors in their ordinary setting."
 
-  callout "A slot's declared type is not checked" {
-    kind = :warning
-    body  = "Membership and required-ness are the whole of the check on a component instance. The derived schema stops there. `value = \"twelve\"` against `slot value: f64` passes `wcl check` today. The same value in an ordinary `cpu: f64` field fails with `field 'cpu' declared as f64 but value is utf8`. Annotate your slots anyway. The type says what the slot is for, and it is what makes `?` mean optional. Do not expect the tool to hold you to it."
-  }
-
-  p "The scope of that check is narrower still, and the narrowing is the part to remember. An instance written **inside a generator's body** escapes the check entirely. A `wdoc_repeater`, another component and a `wdoc_instance` are all generators. A generator is `@contextual`: its body means something only once it expands, and it expands at render time, long after `wcl check` has finished. So the repeater in `fleet.wcl` happily carries a `metric` with no `value` at all:"
+  p "**When** the check runs depends on where you wrote the instance. `wcl check` checks an instance that stands in a page. An instance inside a `for`, an `if` or a `view` means something only once its body expands, so the **build** checks that one. Take `value` out of the `metric` in the `for` of `fleet.wcl`:"
 
   code console {
     source = <<'CONSOLE'
-$ wcl check fleet.wcl        # repeater holds `metric { label = s.role  status = s.status }`
+$ wcl check fleet.wcl        # the `for` holds `metric { label = s.role  status = s.status }`
 OK
 $ wcl wdoc build fleet.wcl --out _site
-wrote 1 page
+wcl::eval::schema_violation
+
+  × block 'metric' is missing required field 'value'
+    ╭─[fleet.wcl:58:5]
+ 57 │     project { from = s.overview }
+ 58 │     metric { label = s.role  status = s.status }
+    ·     ──────────────────────┬─────────────────────
+    ·                           ╰── schema violation
+ 59 │   }
+    ╰────
 CONSOLE
   }
 
-  p "The page renders, and each card reads _Currently at none%_. Nothing warned you. Slot mistakes surface where the instance is written flat. Inside a generator they surface only in the output, so read what a generated page says."
+  p "So a green `wcl check` is not the last word on a document that generates its content. Build it too."
 
   h3 "slot and wdoc_slot"
 
-  p "There are two spellings of a slot declaration, and the newer one is the typed one:"
+  p "There are two spellings of a slot declaration, and the newer one has a type:"
 
   table {
     rows:
       | "Written as"                | "Means" |
-      | "`slot label: utf8`"        | "Required. The type annotation is retained." |
+      | "`slot label: utf8`"        | "Required, and checked against the type." |
       | "`slot label: utf8?`"       | "Optional. Absent at the instance, the slot is `none`." |
       | "`slot status: utf8 = \"note\"`" | "Optional, with a fallback the body sees when the instance omits it." |
       | "`slot content: content`"   | "A **content hole**, not a parameter. See [Content slots](#content-slots)." |
@@ -327,21 +333,21 @@ CONSOLE
 
   p "A slot whose type is `content` is a hole for **blocks**, not for a value. It derives no field on the instance schema at all. Instead the instance fills it by nesting blocks, and the body renders them."
 
-  p "The simplest case has one hole. `wdoc_content` in the body marks where the instance's own nested blocks land:"
+  p "The simplest case has one hole, the slot named `content`. `content {}` in the view marks where the instance's own nested blocks land:"
 
   code wcl {
     source = <<'WCL'
-wdoc_component panel {
+component panel {
   slot title:   utf8
   slot content: content
-  wdoc_body {
-    h4 $"${title}"
-    wdoc_content          # the caller's nested blocks render here
+  view {
+    h4 title
+    content {}            # the caller's nested blocks render here
   }
 }
 
 panel { title = "A framed note"
-  p "Anything nested in the instance renders at wdoc_content."
+  p "Anything nested in the instance renders at `content {}`."
   list {
     li "including lists"
     li "and more"
@@ -353,25 +359,25 @@ WCL
   p "Live:"
 
   ch29_panel { title = "A framed note"
-    p "Anything nested in the instance renders at `wdoc_content`."
+    p "Anything nested in the instance renders at `content {}`."
     list {
       li "including lists"
       li "and more"
     }
   }
 
-  p "`content` is the reserved name for the loose children. Every nested block the instance does not put in a named hole goes there, and `wdoc_content` is the marker that renders it. A component with **several** holes names them. Each is then both filled and rendered by its own name:"
+  p "`content` is the reserved name for the loose children. Every nested block that the instance does not put in a named hole goes there. A component with **several** holes names them. The caller fills each one by its name, and the view renders it by its name:"
 
   code wcl {
     source = <<'WCL'
-wdoc_component splitcard {
+component splitcard {
   slot title: utf8
   slot left:  content
   slot right: content?
-  wdoc_body {
-    h4 $"${title}"
-    left                  # renders whatever the instance's `left { … }` holds
-    right
+  view {
+    h4 title
+    left {}               # renders whatever the instance's `left { … }` holds
+    right {}
   }
 }
 
@@ -399,15 +405,15 @@ $ echo $?
 CONSOLE
   }
 
-  p "Scalar slots are the schema's business. Content slots are the renderer's."
+  p "Two mistakes in the declaration also stop the build: a content slot that the view never places, and an instance that nests blocks in a component with no `content` slot. In both cases the caller's words would be lost."
 
   h2 "Repeating over data"
 
-  p "A `wdoc_repeater` renders its body once per element of the list its `each` field evaluates to. The repeater binds each element to the symbol its `as` field names:"
+  p "`for` renders its body once per element of a list. It binds each element to the name you give:"
 
   code wcl {
     source = <<'WCL'
-wdoc_repeater { each = servers  as = :s
+for s in servers {
   h2 $"${s.name}"
   p  $"${s.role}, at ${s.cpu}%"
 }
@@ -418,22 +424,36 @@ WCL
 
   code wcl {
     source = <<'WCL'
-wdoc_repeater { each = servers  as = :s
+for s in servers {
   metric { label = s.role  value = s.cpu  status = s.status }
 }
 WCL
   }
 
-  p "`as` is optional. Without it the binding is called `it`. Bindings also **stack**: a repeater inside a component body sees the loop variable and the enclosing component's slots. That is how a component takes a whole list through one slot and names the layout for it:"
+  p "`if` renders its body when its test is true, and `else` gives the other case. The test must be a `bool`:"
 
   code wcl {
     source = <<'WCL'
-wdoc_component fleet_panel {
+for s in servers {
+  if s.cpu > 80.0 {
+    callout $"${s.name} is busy" { kind = :warning }
+  } else {
+    p $"${s.name} is fine."
+  }
+}
+WCL
+  }
+
+  p "Bindings **stack**: a loop inside a component's view sees the loop variable and the component's slots. That is how a component takes a whole list through one slot and names the layout for it:"
+
+  code wcl {
+    source = <<'WCL'
+component fleet_panel {
   slot heading: utf8
   slot rows:    list<Server>
-  wdoc_body {
-    h3 $"${heading}"
-    wdoc_repeater { each = rows  as = :s
+  view {
+    h3 heading
+    for s in rows {
       metric { label = s.role  value = s.cpu  status = s.status }
     }
   }
@@ -443,11 +463,16 @@ fleet_panel { heading = "Fleet"  rows = servers }
 WCL
   }
 
-  p "Where the data comes from is not the repeater's business. Anything that evaluates to a list will do: a `let` list of records, a `@children` gather field, the result of `map` or `filter` over either. See [Lists, tensors and records](lang_collections) and [Functions](lang_functions)."
+  callout "The older spelling" {
+    kind = :info
+    body  = "Older documents write `wdoc_repeater { each = servers  as = :s … }` for `for s in servers { … }`. The two mean the same. Without `as`, the binding of a `wdoc_repeater` is called `it`."
+  }
 
-  h3 "What each does and does not report"
+  p "Where the data comes from is not the loop's business. Anything that evaluates to a list will do: a `let` list of records, a `@children` gather field, the result of `map` or `filter` over either. See [Lists, tensors and records](lang_collections) and [Functions](lang_functions)."
 
-  p "The two failure modes differ, and the difference is deliberate. An `each` expression that **fails to evaluate** is a real error. The build says so, with a snippet:"
+  h3 "What a loop reports"
+
+  p "A list expression that fails to evaluate is an error. The build says so, with a snippet:"
 
   code console {
     source = <<'CONSOLE'
@@ -455,27 +480,28 @@ $ wcl wdoc build typo.wcl --out _site
 wcl::eval::unresolved_reference
 
   × unresolved reference 'inventory'
-   ╭─[typo.wcl:6:26]
- 5 │   h1 "Fleet"
- 6 │   wdoc_repeater { each = inventory  as = :s
-   ·                          ────┬────
-   ·                              ╰── does not resolve
- 7 │     h2 $"${s.name}"
+   ╭─[typo.wcl:5:12]
+ 4 │   h1 "Fleet"
+ 5 │   for s in inventory {
+   ·            ────┬────
+   ·                ╰── does not resolve
+ 6 │     h2 $"${s.name}"
    ╰────
 CONSOLE
   }
 
-  p "An `each` that evaluates to a number, a record, `none`, or anything else that is **not a list** renders nothing, silently. So does an empty list. A repeater over no data is not an error, by design. If a repeater you expected to produce rows produces none and the build stays green, its `each` resolved to a non-list. [The gather-field name collision](#the-gather-field-name-collision) is the usual reason."
+  p "A value that is not a list is an error too. For a number, the message ends with `repeats over a list, but this is i64`. An empty list and `none` render nothing, and that is no error. A loop over no data is ordinary, so an optional list needs no test around it."
 
-  h3 "A repeater is the one iteration concept"
+  h3 "One loop, everywhere"
 
-  p "The same block repeats at every level of a document, because every container that walks its children expands repeaters first. Four placements are worth knowing by name:"
+  p "The same block repeats at every level of a document, because every container that walks its children expands loops and conditions first. Five placements are worth knowing by name:"
 
   table {
     rows:
       | "Written inside"     | "Body holds"        | "Produces" |
       | "A `page`"           | "Content blocks"    | "Repeated page content" |
       | "A `diagram` or `container`" | "Diagram shapes" | "One shape per element. See [The diagram canvas](wdoc_diagrams)" |
+      | "A frame or a layout of a [wireframe](wdoc_wireframe)" | "Widgets" | "One widget per element" |
       | "The **document root**" | "`page` blocks"  | "One rendered page per element. The page's interpolated label is its route" |
       | "A `nav` or `item`" | "`item` blocks" | "One navigation entry per element" |
   }
@@ -491,7 +517,7 @@ let containers = [
 ]
 
 # At the document root: one rendered page per element.
-wdoc_repeater { each = containers  as = :c
+for c in containers {
   page $"cont_${c.id}" {
     title = c.name
     h1 $"${c.name}"
@@ -503,7 +529,7 @@ site catalogue {
   nav {
     item "Containers" {
       # Inside the nav: one entry per element, naming the generated page.
-      wdoc_repeater { each = containers  as = :c
+      for c in containers {
         item $"${c.name}" { page = $"cont_${c.id}" }
       }
     }
@@ -517,11 +543,11 @@ WCL
     body  = "The page's interpolated label becomes its route, so it must be one or more names of `A-Za-z0-9_-` separated by `/`, and be unique within its site. A colliding or space-bearing route fails the build. Build one from prose with `to_lower(replace(name, \" \", \"-\"))`. Links to a generated page resolve normally, because the pages exist before the link checker runs. A link whose target is computed from the same data works."
   }
 
-  p "A repeater also composes with itself and with components in any order. A repeater inside a component body, a component instance inside a repeater body, a repeater inside a repeater: all ordinary. Diagram shapes are where that composition pays off most. See [Connections and routing](wdoc_diagram_connections) for a graph whose nodes and edges both come from one list."
+  p "A loop composes with itself and with components in any order. A loop inside a view, a component instance inside a loop, a loop inside a loop: all ordinary. Diagram shapes are where that composition pays off most. See [Connections and routing](wdoc_diagram_connections) for a graph whose nodes and edges both come from one list."
 
   h2 "Pages from pages"
 
-  p "The pages of a document are data too. `site_pages(:post)` answers one record for each `post` page, so a repeater can list them. Declare the page kind first, as [Page kinds of your own](wdoc_sites#page-kinds-of-your-own) shows. Then sort the list as you want it:"
+  p "The pages of a document are data too. `site_pages(:post)` answers one record for each `post` page, so a loop can list them. Declare the page kind first, as [Page kinds of your own](wdoc_sites#page-kinds-of-your-own) shows. Then sort the list as you want it:"
 
   code wcl {
     source = <<'WCL'
@@ -529,7 +555,7 @@ let posts = reverse(sort_by(site_pages(:post), fn(p: PageRef) -> utf8 p.data.dat
 
 page index {
   h1 "All posts"
-  wdoc_repeater { each = posts  as = :p
+  for p in posts {
     p $"${p.data.date} [${p.title}](${p.name})"
   }
 }
@@ -538,16 +564,14 @@ WCL
 
   p "Each record is a `PageRef`. `name` is the target of a link, `title` is the text for it, and `data` is the page block with the fields of its type. WCL has no date type. Write a date as `2026-01-02`, and the text sorts in date order."
 
-  p "`page_terms` groups the pages by a list that each page carries, such as its tags. It answers one record for each term, with the term's `name` and its `pages`. A repeater at the document root then makes one page for each tag:"
+  p "`page_terms` groups the pages by a list that each page carries, such as its tags. It answers one record for each term, with the term's `name` and its `pages`. A loop at the document root then makes one page for each tag:"
 
   code wcl {
     source = <<'WCL'
-wdoc_repeater {
-  each = page_terms(posts, fn(p: PageRef) -> list<utf8> p.data.tags)
-  as   = :t
+for t in page_terms(posts, fn(p: PageRef) -> list<utf8> p.data.tags) {
   page $"tags/${t.name}" {
     h1 $"Posts about ${t.name}"
-    wdoc_repeater { each = t.pages  as = :p
+    for p in t.pages {
       p $"[${p.title}](${p.name})"
     }
   }
@@ -559,7 +583,7 @@ WCL
 
   callout "Only the pages you wrote" {
     kind = :note
-    body  = "`site_pages` lists the pages written in the document, and not the pages a repeater generates. The tag pages above are therefore not in it. A template sees the generated pages also, in `c.pages`."
+    body  = "`site_pages` lists the pages written in the document, and not the pages a loop generates. The tag pages above are therefore not in it. A template sees the generated pages also, in `c.pages`."
   }
 
   h2 "Choosing the component from data"
@@ -573,17 +597,17 @@ let widgets = [
   { kind: "pill",  text: "two" },
 ]
 
-wdoc_repeater { each = widgets  as = :w
+for w in widgets {
   wdoc_instance { component = w.kind  text = w.text }
 }
 WCL
   }
 
-  p "The instance's like-named fields fill the target's slots, falling back to each slot's `default` exactly as a direct instantiation does. `wdoc_instance` is `@schemaless`, so the forwarded fields need no schema of their own, and nothing checks them. A `component` value naming no declared component renders nothing."
+  p "The instance's like-named fields fill the target's slots, falling back to each slot's `default` exactly as a direct instantiation does. `wdoc_instance` is `@schemaless`, so nothing checks the forwarded fields. A `component` value that names no declared component stops the build."
 
   h2 "Scatter and collect"
 
-  p "Components and repeaters both assemble content **at one spot**. A `partial` does the opposite. It deposits tagged content wherever you happen to be writing. A `collect` with the same tag then gathers all the deposits in the document and renders them somewhere else, in document order. It is the appendix, the glossary, the collected-sidebars pattern."
+  p "Components and loops both assemble content **at one spot**. A `partial` does the opposite. It deposits tagged content wherever you happen to be writing. A `collect` with the same tag then gathers all the deposits in the document and renders them somewhere else, in document order. It is the appendix, the glossary, the collected-sidebars pattern."
 
   code wcl {
     source = <<'WCL'
@@ -614,6 +638,8 @@ WCL
 
   collect ch29_aside
 
+  p "A `collect` whose tag has no deposit stops the build, because the tag is then probably misspelt."
+
   callout "What a collect reaches" {
     kind = :note
     body  = "Collection is **document-global**, not page-local. A `collect` gathers matching deposits from the root document and every file a top-level `import` pulls in, whichever page each one sits on. Tag distinctly, or one page's sidebars turn up in another's appendix. Four limits follow. A `collect` does not reach a file brought in by a block-scoped (lazy) `import`. A `partial` nested inside another partial's body belongs to that body, and no `collect` gathers it separately. Do not put `id`s in a collected body, because per-page id checks run before collection. Finally, a `collect` whose gathered content holds a `collect` of the same tag renders nothing for the inner one. wdoc breaks the cycle rather than following it."
@@ -640,7 +666,7 @@ server web1 {
 }
 
 page fleet {
-  wdoc_repeater { each = servers  as = :s
+  for s in servers {
     h2 $"${s.name}"
     project { from = s.overview }                 # render THIS record's body
   }
@@ -653,7 +679,7 @@ WCL
   list {
     li "**A `body` never renders where it is written.** It is not a content block, so a page renderer walks straight past it. The only way to its contents is a `project`."
     li "**`${…}` inside a body resolves against the record it hangs on.** `${cpu}` above is `web1`'s `cpu`, and the rendered line reads _Terminates TLS. Sitting at 42%._ You are not copying the record's fields into the prose by hand."
-    li "**`from` carries an address, not a copy.** `body` is declared `@by_ref`. So when the repeater reads a server record as data, the record's `overview` slot becomes a reference rather than inlined content. `s.overview` is therefore the address of _that_ server's fragment, and one line of `project` renders a different body per element."
+    li "**`from` carries an address, not a copy.** `body` is declared `@by_ref`. So when the loop reads a server record as data, the record's `overview` slot becomes a reference rather than inlined content. `s.overview` is therefore the address of _that_ server's fragment, and one line of `project` renders a different body per element."
   }
 
   h3 "Addressing a body"
@@ -670,7 +696,7 @@ WCL
 
   p "A `body` in a list, or one standing alone at the root, needs the `@inline(0)` label. The path segment matches that label. A `body` filling a single `@child` slot is already named by the slot, so you can drop its label."
 
-  p "A `project` written at page scope, outside any repeater with nothing bound, names the full path from a root gather field instead:"
+  p "A `project` written at page scope, outside any loop with nothing bound, names the full path from a root gather field instead:"
 
   code wcl {
     source = <<'WCL'
@@ -781,11 +807,11 @@ page reference {
 WCL
   }
 
-  p "Both components are thin wrappers over reflection builtins. `type_fields` gives the field list, `child_types` gives a type's block-slot element types, and `decorator_arg` gives the `@block(\"…\")` kind name that becomes each heading. See [Builtins](lang_builtins). Drop to the repeater directly when you want a different layout:"
+  p "Both components are thin wrappers over reflection builtins. `type_fields` gives the field list, `child_types` gives a type's block-slot element types, and `decorator_arg` gives the `@block(\"…\")` kind name that becomes each heading. See [Builtins](lang_builtins). Write the loop yourself when you want a different layout:"
 
   code wcl {
     source = <<'WCL'
-wdoc_repeater { each = child_types(MyDoc)  as = :b
+for b in child_types(MyDoc) {
   type_table { type = b }
 }
 WCL
@@ -823,7 +849,7 @@ site s { default_template = :book  title = "T"  nav { item "C" { page = c } } }
 page c {
   title = "Components"
   h1 "Components"
-  wdoc_repeater { each = pages  as = :x
+  for x in pages {
     h2 $"${x.name}"
   }
 }
@@ -845,7 +871,7 @@ wrote 1 page
 CONSOLE
   }
 
-  p "The build is green and the page is empty. Two `component` blocks are in the file. The repeater rendered nothing at all, because `each = pages` resolved to the other declaration. Nothing failed. The check is a **warning**, and the repeater's silent-on-a-non-list rule swallowed the rest."
+  p "The build is green and the page is empty. Two `component` blocks are in the file. The loop rendered nothing at all, because `pages` resolved to the other declaration. Nothing failed. The check is a **warning**, and that warning is the only sign."
 
   p "The names to avoid are the ones wdoc's own `@document` already gathers. At the time of writing that is `pages`, `sites`, `kits`, `components`, `partials`, `bodies`, `generators`, `styles`, `stylesheets`, `classes`, `themes`, `templates`, `patterns`, `iconsets` and `tilesets`. Do not learn the list. A wdoc release may add to it. Notice instead how many of them are the natural name for a data-view gather."
 
@@ -858,9 +884,9 @@ CONSOLE
   table {
     rows:
       | "Mechanism"          | "Content lives"                  | "Addressed by"          | "Reach for it when" |
-      | "`wdoc_component`"   | "In the component's `wdoc_body`" | "The component's name"  | "One layout, many call sites with different values" |
-      | "`wdoc_content` / a `content` slot" | "At the call site" | "The slot's name"       | "The component frames content the caller writes" |
-      | "`wdoc_repeater`"    | "In the repeater's body"         | "Nothing. It is written where it renders" | "One body, once per element of a list" |
+      | "`component`"   | "In the component's `view`" | "The component's name"  | "One layout, many call sites with different values" |
+      | "A `content` slot" | "At the call site" | "The slot's name"       | "The component frames content the caller writes" |
+      | "`for` / `if`"    | "In its own body"         | "Nothing. It is written where it renders" | "One body, once per element of a list, or on a condition" |
       | "`wdoc_instance`"    | "In some component's body"       | "A **value**"           | "The data chooses which component renders it" |
       | "`partial` / `collect`" | "Wherever you wrote the deposit" | "A **tag**"          | "Content is scattered, and one place assembles it" |
       | "`body` / `project`" | "Inside a data record"           | "A **reference** to that record's slot" | "Prose belongs to a record and travels with it" |
@@ -871,22 +897,23 @@ CONSOLE
 
   list {
     li "**`wdoc_instance` against a component instance.** Both render a component. A component instance names it in the source. `wdoc_instance` names it with a value. Use the plain form until an element of your data has to decide."
-    li "**`partial` / `collect` against `body` / `project`.** Both write content in one place and render it in another. You address a partial by a tag, so many deposits share one name and the collect site takes all of them. You address a body by a reference to the record that owns it, so one `project` inside a repeater renders a different fragment per element. If the content belongs to a record, it wants a `body`. If it belongs to a stretch of the narrative, it wants a `partial`."
-    li "**A component with a list slot against a repeater.** A repeater iterates. A component with a `list`-typed slot iterates _and_ names the layout, so the call site reads `fleet_panel { rows = servers }` instead of a loop. Reach for the component the second time you write the same loop."
+    li "**`partial` / `collect` against `body` / `project`.** Both write content in one place and render it in another. You address a partial by a tag, so many deposits share one name and the collect site takes all of them. You address a body by a reference to the record that owns it, so one `project` inside a loop renders a different fragment per element. If the content belongs to a record, it wants a `body`. If it belongs to a stretch of the narrative, it wants a `partial`."
+    li "**A component with a list slot against a loop.** A loop iterates. A component with a `list`-typed slot iterates _and_ names the layout, so the call site reads `fleet_panel { rows = servers }` instead of a loop. Reach for the component the second time you write the same loop."
   }
 
-  p "The mechanisms compose without ceremony, because they are all block expansion. A repeater inside a component body inside a repeater is ordinary. A `project` inside a component body inside a diagram is ordinary. Anything that walks a container's children expands generators first, so a generated block participates exactly as an authored one does."
+  p "The mechanisms compose without ceremony, because they are all block expansion. A loop inside a view inside a loop is ordinary. A `project` inside a view inside a diagram is ordinary. Anything that walks a container's children expands generators first, so a generated block participates exactly as an authored one does."
 
   h2 "Where to go next"
 
   list {
-    li "[Lists, tensors and records](lang_collections). The list values a repeater iterates, and `map` / `filter` / `flatten` for shaping them."
+    li "[Components](wdoc_components). Labels, content slots and wireframes, from the author's side."
+    li "[Lists, tensors and records](lang_collections). The list values a loop iterates, and `map` / `filter` / `flatten` for shaping them."
     li "[Schemas](lang_schemas). `@document` merging, gather fields, and the collision warning above in its own setting."
     li "[Decorators](lang_decorators). `@doc`, and what a decorator is before wdoc adds `@hidden`."
     li "[Builtins](lang_builtins). `type_fields`, `child_types`, `decorator_arg` and the rest of the reflection builtins."
     li "[Lists and tables](wdoc_tables). A `table`'s `header` / `rows` fields, which is where a computed table's cells land."
     li "[Charts](wdoc_charts). How to feed `map`ped data straight into a chart's value fields."
-    li "[The diagram canvas](wdoc_diagrams) and [Connections and routing](wdoc_diagram_connections). Repeater-generated shapes and computed `edges`."
+    li "[The diagram canvas](wdoc_diagrams) and [Connections and routing](wdoc_diagram_connections). Generated shapes and computed `edges`."
     li "[Writing your own blocks](wdoc_extending). When a component is not enough and you want a block kind of your own."
   }
 }

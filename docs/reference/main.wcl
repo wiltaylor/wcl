@@ -82,6 +82,7 @@ site reference {
       item "Icons"                                          { page = wdoc_icons }
       item "Icon galleries"                                 { page = wdoc_icon_gallery }
       item "Math"                                           { page = wdoc_math }
+      item "Components"                                     { page = wdoc_components }
       item "Data views"                                     { page = wdoc_data_views }
       item "Demo blocks"                                    { page = wdoc_demo }
       item "The diagram canvas"                             { page = wdoc_diagrams }
@@ -138,6 +139,7 @@ import "./pages/wdoc/wdoc_media.wcl"
 import "./pages/wdoc/wdoc_icons.wcl"
 import "./pages/wdoc/wdoc_icon_gallery.wcl"
 import "./pages/wdoc/wdoc_math.wcl"
+import "./pages/wdoc/wdoc_components.wcl"
 import "./pages/wdoc/wdoc_data_views.wcl"
 import "./pages/wdoc/wdoc_demo.wcl"
 import "./pages/wdoc/wdoc_diagrams.wcl"

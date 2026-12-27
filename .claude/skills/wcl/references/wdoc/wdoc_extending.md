@@ -258,26 +258,26 @@ the first error is captured, and the build reports it and exits non-zero.
 
 ## The other way: components
 
-Not every new block needs a lowering. A `wdoc_component` declares reusable markup with named
-slots, and an instance of it is validated like any other block:
+Not every new block needs a lowering. A `component` declares reusable markup with typed slots,
+`if` and `for`, and its instances are validated like any other block:
 
 ```wcl
-wdoc_component metric_card {
-  wdoc_slot label
-  wdoc_slot value
-  wdoc_slot status { default = "note" }
-  wdoc_body {
-    callout $"${label}" { class = [status]  body = $"Currently at **${value}%**" }
+component metric_card {
+  @inline(0) slot label: utf8
+  slot value:  f64
+  slot status: utf8 = "note"
+  view {
+    callout label { class = [status]  body = $"Currently at **${value}%**" }
   }
 }
 
 page dash {
-  metric_card { label = "CPU"  value = 42  status = "warning" }
+  metric_card "CPU" { value = 42.0  status = "warning" }
 }
 ```
 
-Use a component when the block is a fixed arrangement of existing blocks. Write a `lower` when
-the block needs computation — geometry, branching, or a shape the markup cannot express.
+Use a component for every arrangement of existing blocks: [`wdoc_components.md`](wdoc_components.md).
+Write a `lower` when the block makes output that no block makes, such as computed geometry.
 
 ## Gotchas
 
@@ -296,6 +296,6 @@ the block needs computation — geometry, branching, or a shape the markup canno
 - **`@native` is wdoc's, not yours.**
 - **Pick a kind name no built-in already uses.** Your declaration would otherwise be silently
   ignored, so wdoc refuses it instead.
-- **A custom kind reached by a wdoc container is not laid out by it.** A wireframe container, for
-  example, arranges the built-in widgets only; your widget renders as a standalone shape.
+- **A custom `Widget` nests in a wireframe frame**, which takes its `width` / `height` as its size
+  and does not measure the drawing. Give both a default.
 - **Recursion is capped at 32 levels.**

@@ -101,7 +101,7 @@ WCL
 
   callout "An endpoint that names nothing is dropped" {
     kind = :warning
-    body  = "`Edge` is declared `@dynamic`, because a diagram's endpoints may name ids that a repeater generated rather than ids you typed. The price of that is that a misspelled endpoint is not an error. The build warns, drops the edge, and renders the diagram without it. If an arrow you wrote is missing, check the spelling of both ids before you suspect the router."
+    body  = "`Edge` is declared `@dynamic`, because a diagram's endpoints may name ids that a loop generated rather than ids you typed. The price of that is that a misspelled endpoint is not an error. The build warns, drops the edge, and renders the diagram without it. If an arrow you wrote is missing, check the spelling of both ids before you suspect the router."
   }
 
   h2 "Layered auto-layout"

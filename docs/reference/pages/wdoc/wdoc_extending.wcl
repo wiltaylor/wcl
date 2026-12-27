@@ -15,7 +15,7 @@ page wdoc_extending {
 
   p "Forty chapters of this book describe blocks somebody else wrote. This one describes how to write your own. A wdoc block is not a plugin and not a macro. It is an ordinary WCL `@block` type that extends one of three interfaces. It carries a function that turns an instance into output, and the renderer calls that function. Nothing else about the block is special."
 
-  p "Three mechanisms add a kind, and this chapter covers all three. A **lowering** is a WCL function on your type. A **component** is declarative markup with slots and no function at all. `@native` is a Rust implementation, and only wdoc's own blocks may claim it. Every example below was built before it was written down. Type them and compare."
+  p "Three mechanisms add a kind, and this chapter covers all three. A **lowering** is a WCL function on your type. A **component** is markup with slots and no function at all. `@native` is a Rust implementation, and only wdoc's own blocks may claim it. Every example below was built before it was written down. Type them and compare."
 
   h2 "Two ways a block renders"
 
@@ -552,6 +552,8 @@ WCL
 
   p "A lowering is a function, and sometimes a function is more machinery than the job needs. If your block is a fixed arrangement of blocks that already exist, declare a **component** instead. A component is declarative markup with named slots and no Rust, no function and no interface."
 
+  p "[Components](wdoc_components) is the chapter that teaches them. This section compares one with a lowering, and shows what checks it."
+
   p "Here is the `endpoint` block from the top of this chapter, rewritten with no lowering at all:"
 
   code wcl {
@@ -562,16 +564,17 @@ import <wdoc.wcl>
 
 site manual { title = "Manual" }
 
-wdoc_component endpoint {
+component endpoint {
   slot verb:    utf8
   slot path:    utf8
   slot summary: utf8
   slot tone:    utf8 = "muted"     # a default makes the slot optional
+  slot content: content?
 
-  wdoc_body {
+  view {
     h3 $"`${verb} ${path}`"
-    p $"${summary}" { class = [tone] }
-    wdoc_content { }
+    p summary { class = [tone] }
+    content {}
   }
 }
 
@@ -605,19 +608,19 @@ CONSOLE
 
   p "The two warnings are the build noticing that no stylesheet rule selects `lead` or `muted`. They do not stop the build. Style the classes, or declare each as a hook with an empty `class \"lead\" {}` block, and they go away."
 
-  p "Four things to notice. You instantiate the component **by its own name**, as a bare block. A slot with a `= value` default is optional. One without is required, and `?` after the type makes it optional with no default. `wdoc_content { }` marks where the instance's own nested blocks render, so the `p` written inside the second instance lands after the summary. And a slot reference inside the body is an ordinary expression, so `$\"${verb} ${path}\"` interpolates it."
+  p "Four things to notice. You instantiate the component **by its own name**, as a bare block. A slot with a `= value` default is optional. One without is required, and `?` after the type makes it optional with no default. `content {}` marks where the instance's own nested blocks render, so the `p` written inside the second instance lands after the summary. And a slot reference inside the view is an ordinary expression, so `$\"${verb} ${path}\"` interpolates it."
 
-  p "A slot may also be a **hole other blocks fill**, rather than a value. Type it `content` and write its name where the body should land. The instance fills it with a block of that name:"
+  p "A slot may also be a **hole other blocks fill**, rather than a value. Type it `content` and write its name where the blocks should land. The instance fills it with a block of that name:"
 
   code wcl {
     source = <<'WCL'
-wdoc_component panel {
+component panel {
   slot heading: utf8
   slot body:    content
 
-  wdoc_body {
-    h3 $"${heading}"
-    body
+  view {
+    h3 heading
+    body {}
   }
 }
 
@@ -631,15 +634,15 @@ page limits {
 WCL
   }
 
-  p "`content<T>` narrows what the hole accepts to one child kind or interface. Where `wdoc_content` is the single anonymous hole for whatever the instance nests, a named `content` slot lets one component have several."
+  p "`content<T>` narrows what the hole accepts to one child kind or interface. Where the slot named `content` is the one hole for whatever the instance nests, a named `content` slot lets one component have several."
 
-  p "The interesting part is what validates the component. `WdocComponent` carries `@declares_kind(name = 0, params = \"slots\", body = \"body\")`, the language's way of saying **instances of this type declare block kinds of their own**. Kind lookup derives a schema for `endpoint` from the instance's own slots, and then checks an instance like any other block. Omit `summary`:"
+  p "The interesting part is what validates the component. The type of `component` carries `@declares_kind(name = 0, params = \"slots\", body = \"view\", base = \"wdoc.Widget\")`, the language's way of saying **instances of this type declare block kinds of their own**. Kind lookup derives a schema for `endpoint` from the instance's own slots, and then checks an instance like any other block. Omit `summary`:"
 
   code text {
     source = <<'TEXT'
   × block 'endpoint' is missing required field 'summary'
-    ╭─[comp.wcl:22:3]
- 22 │   endpoint { verb = "GET"  path = "/users" }
+    ╭─[comp.wcl:23:3]
+ 23 │   endpoint { verb = "GET"  path = "/users" }
     ·   ─────────────────────┬────────────────────
     ·                        ╰── schema violation
     ╰────
@@ -651,15 +654,15 @@ TEXT
   code text {
     source = <<'TEXT'
   × field 'method' is not declared by schema 'endpoint'
-    ╭─[comp.wcl:22:60]
- 22 │   endpoint { verb = "GET"  path = "/users"  summary = "x"  method = "GET" }
+    ╭─[comp.wcl:23:60]
+ 23 │   endpoint { verb = "GET"  path = "/users"  summary = "x"  method = "GET" }
     ·                                                            ───────┬──────
     ·                                                                   ╰── schema violation
     ╰────
 TEXT
   }
 
-  p "An unfilled defaultless slot is a missing required field. An undeclared slot is an unknown field. Both are the ordinary schema violations of [Schemas](lang_schemas). There is no component vocabulary inside the language, only a decorator that tells the schema where to look. [Data views](wdoc_data_views) covers components and `wdoc_repeater` from the authoring side."
+  p "An unfilled defaultless slot is a missing required field. An undeclared slot is an unknown field, and a value of the wrong type is a type error. All of them are the ordinary schema violations of [Schemas](lang_schemas). There is no component vocabulary inside the language, only a decorator that tells the schema where to look. [Data views](wdoc_data_views) covers components that render data."
 
   callout "A derived schema is not a declaration" {
     kind = :info
@@ -676,11 +679,11 @@ TEXT
       | "`lower` → `Content`"          | "A WCL function"                  | "HTML, PDF, Markdown"              | "Your `@block` type"        | "The block means something a document concept already names" |
       | "`lower` → `Svg`"              | "A WCL function"                  | "Every target that embeds the SVG" | "Your `@block` type"        | "The block is a picture, a diagram shape" |
       | "`lower` → `Html`"             | "A WCL function"                  | "HTML fully. Others degrade"       | "Your `@block` type"        | "The output genuinely is HTML chrome" |
-      | "`wdoc_component`"             | "Markup with named slots"         | "Whatever its body's blocks reach" | "A schema derived from the slots" | "The block is an arrangement of blocks that exist" |
+      | "`component`"                  | "Markup with named slots"         | "Whatever its body's blocks reach" | "A schema derived from the slots" | "The block is an arrangement of blocks that exist" |
       | "`@native`"                    | "Rust, inside wdoc"               | "The registry's declared backends" | "Cross-checked both ways"   | "Never, in your own document" |
   }
 
-  p "The table says what each mechanism is for. The order to try them in is what it cannot say. Start with a component. Move to a `lower` as soon as the arrangement needs a decision: a conditional, a `map` over a list, a computed number. Reach for `Html` last, and only for chrome the other three targets can afford to lose."
+  p "The table says what each mechanism is for. The order to try them in is what it cannot say. Start with a component. It repeats with `for`, decides with `if`, and computes with `let`. Move to a `lower` when the block must make output that no block makes: a drawing with computed geometry, or a table with computed columns. Reach for `Html` last, and only for chrome the other three targets can afford to lose."
 
   h2 "Where to go next"
 
@@ -688,7 +691,8 @@ TEXT
     li "[Schemas](lang_schemas). `@block`, `@children`, `@inline` and what `wcl check` checks, since a custom block is first of all a schema."
     li "[Types](lang_types). Interfaces, unions and the `extends` relation the three lowering interfaces are built on."
     li "[Functions](lang_functions). Function literals, parameters, and the argument and return checks every call of a lowering gets."
-    li "[Data views](wdoc_data_views). Components, repeaters and partials from the authoring side."
+    li "[Components](wdoc_components). Markup with slots, on a page and in a wireframe."
+    li "[Data views](wdoc_data_views). Loops, partials and content that rides on a record."
     li "[Visibility](wdoc_visibility). `@only` and `@except`, including the backend axis that waives an uncovered native block."
     li "[The diagram canvas](wdoc_diagrams). Layout, anchoring and connections, for a custom `SvgBlock`."
     li "[Terminals and TUI](wdoc_terminals). The grid model a custom `TermPrimitive` draws into."

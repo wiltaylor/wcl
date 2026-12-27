@@ -1,0 +1,34 @@
+// The page kinds, and the lists that the pages show.
+
+// A `post` is a page with these fields. The build checks them, so a post
+// without a date does not reach the site.
+@block("post")
+type Post extends Page {
+  @default(:post) template: symbol
+  @doc("The day of the post, as `2026-01-31`.")
+  date:    utf8
+  @doc("The name of the author's page.")
+  author:  utf8
+  @default([]) tags: list<utf8>
+  @doc("One sentence for the lists and the feed.")
+  summary: utf8
+}
+
+@block("author")
+type Author extends Page {
+  @default(:author) template: symbol
+  role: utf8
+}
+
+// A page with a list of posts: all of them, or those with one tag.
+@block("listing")
+type Listing extends Page {
+  @default(:listing) template: symbol
+  tag: utf8?
+}
+
+// Every post, the newest first.
+let posts = reverse(sort_by(site_pages(:post), fn(p: PageRef) -> utf8 p.data.date))
+
+// The name of the page for a tag.
+let tag_page = fn(tag: utf8) -> utf8 $"tags/${replace(to_lower(tag), " ", "-")}"

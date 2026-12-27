@@ -1,0 +1,39 @@
+// The rules that the library's book layout does not have.
+style "manual" {
+  rules = css {
+    // The theme underlines each link. Only those in the text keep the line.
+    ".book-sidebar a.book-chapter, .book-rail a.book-onpage-link" { border-bottom = 0 }
+    ".manual-place" {
+      display = :flex
+      flex-wrap = :wrap
+      gap = 0.5rem
+      margin-bottom = 1.5rem
+      font-size = 0.85rem
+      color = theme_var(:fg_muted)
+      "a" { color = :inherit; border-bottom = 0 }
+      "a:hover" { color = theme_var(:accent) }
+      "span::before" { content = "\"/\""; margin-right = 0.5rem; opacity = 0.5 }
+    }
+    ".manual-since" {
+      display = :inline_block
+      margin = [0, 0, 0.75rem]
+      padding = [0.1rem, 0.6rem]
+      border = [1px, :solid, theme_var(:accent)]
+      border-radius = 999px
+      color = theme_var(:accent)
+      font-size = 0.8rem
+    }
+    ".manual-usage" { border-left = [3px, :solid, theme_var(:accent)] }
+    ".manual-footer" {
+      display = :flex
+      flex-wrap = :wrap
+      justify-content = :space_between
+      gap = 1rem
+      margin-top = 3rem
+      padding-top = 1rem
+      border-top = [1px, :solid, theme_var(:border)]
+      color = theme_var(:fg_muted)
+      font-size = 0.85rem
+    }
+  }
+}

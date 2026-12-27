@@ -2,9 +2,8 @@
 //
 // Written against #195. Every widget claim below was checked against
 // `crates/wcl_wdoc/src/wireframe.rs` and rendered before it was written
-// down: the sizes, the ignored `icon`, the dropped custom widget, the
-// root-only theme override and the anchor arithmetic are all observed
-// output, not paraphrase.
+// down: the sizes, the nested custom widget, the root-only theme override
+// and the anchor arithmetic are all observed output, not paraphrase.
 
 // The one class the chapter's theming example paints with. Named for the
 // chapter so it can't collide with another chapter's styling.
@@ -20,7 +19,7 @@ page wdoc_wireframe {
     version      = "wcl 0.33.2-alpha"
   }
 
-  p "A **wireframe** is a mock-up of an interface: a window, a phone screen, a row of buttons. wdoc draws one from eighteen `wf_*` blocks. There are four frames, four layout containers, seven controls, and a three-block node graph. The result is static SVG. It renders in the book, in a PDF and in a slide deck, and it costs you no screenshot to keep up to date."
+  p "A **wireframe** is a mock-up of an interface: a window, a phone screen, a row of buttons. wdoc draws one from twenty `wf_*` blocks. There are four frames, four layout containers, nine controls, and a three-block node graph. On top of them comes a [library of components](wdoc_components#the-library), such as a table and a dialog. The result is static SVG. It renders in the book, in a PDF and in a slide deck, and it costs you no screenshot to keep up to date."
 
   p "The one fact to carry through the chapter: **a widget is a diagram shape, not a page block**. Every `wf_*` widget extends `SvgBlock`, so it lives inside a `diagram`, sits at an `x` / `y`, and connects to other shapes with edges. It never sits directly in a page body."
 
@@ -165,13 +164,29 @@ CONSOLE
 
   h2 "Measured sizing"
 
-  p "A widget sizes itself from its content. A button is as wide as its caption plus padding. A window is as wide as its widest child, subject to a 256px minimum, and as tall as its stacked children plus the titlebar. Nothing cascades down from the diagram, and nothing inherits a size from a parent."
+  p "A widget sizes itself from its content. A button is as wide as its caption plus padding. A window is as wide as its widest child, subject to a 256px minimum, and as tall as its stacked children plus the titlebar."
 
-  p "That is why `width` and `height` are declared **advisory** on the shared `Widget` interface. For every widget except the three device frames, the renderer reads them for the anchor arithmetic and ignores them for drawing. `width = 400.0` on a `wf_button` does not widen the button."
+  p "`width` and `height` ask for more than that. Each one is the **least** size of the widget. `width = 200.0` on a `wf_button` makes a wide button, and `width = 10.0` changes nothing, because the caption needs more room."
+
+  p "`width = :fill` takes the width that the container has left. Use it for a button across a whole form, or for the one field of a toolbar that must stretch. Several `:fill` widgets in one `wf_row` share the leftover equally:"
+
+  demo {
+    diagram = true
+    diagram {
+      width = 340  height = 150
+      wf_window "Search" { width = 320.0
+        wf_row {
+          wf_input "Search mail" { width = :fill }
+          wf_button "Go"
+        }
+        wf_button "Advanced search" { width = :fill }
+      }
+    }
+  }
 
   p "The renderer measures text with an average glyph advance rather than a font metric, because the build has no font system. The estimate rounds up, so a box is occasionally a little roomy and never clips its label."
 
-  p "The device frames are the exception, and they are the exception on purpose: a phone mock-up is only useful at phone proportions."
+  p "The device frames are the exception: `width` and `height` set their size exactly. A phone mock-up is only useful at phone proportions."
 
   table {
     rows:
@@ -200,14 +215,11 @@ CONSOLE
     }
   }
 
-  callout "Only the built-in widgets nest" {
-    kind = :warning
-    body  = "A container lays out the sixteen built-in widgets and drops anything else. A widget of your own, say a `@block(\"wf_gauge\") type ... extends Widget` with its own `lower`, renders perfectly well as a top-level shape in the `diagram`, and renders as **nothing** inside a `wf_window`. The container drops it silently and reports nothing. See [Writing your own widget](#writing-your-own-widget)."
-  }
+  p "Three kinds of block can go inside a container: a `wf_*` widget, an instance of a [component](wdoc_components) made of widgets, and [a widget of your own](#writing-your-own-widget). Anything else is an error. `rect` in a `wf_window` stops the build with `can't go inside a wireframe widget`."
 
   h2 "Frames"
 
-  p "A frame is the outer chrome of a mock-up: the thing that says \"this is a desktop window\" or \"this is a phone\". All four stack their children vertically with a 10px gap."
+  p "A frame is the outer chrome of a mock-up: the thing that says \"this is a desktop window\" or \"this is a phone\". All four stack their children vertically with a 10px gap. The [layout fields](#gaps-and-alignment) change that."
 
   h3 "wf_window"
 
@@ -347,7 +359,7 @@ CONSOLE
 
   h3 "wf_row"
 
-  p "Lays its children out left to right, with a 13px gap, each centred on the row's vertical middle. It has no fields of its own. A row is what you reach for when a frame's default vertical stack is wrong: a button bar, a pair of fields, a toolbar."
+  p "Lays its children out left to right, with a 13px gap, each centred on the row's vertical middle. A row is what you reach for when a frame's default vertical stack is wrong: a button bar, a pair of fields, a toolbar."
 
   demo {
     diagram = true
@@ -363,7 +375,7 @@ CONSOLE
 
   h3 "wf_column"
 
-  p "Stacks its children top to bottom with a 10px gap, the same flow a window or panel body already uses. It has no fields of its own, and it earns its place inside a `wf_row` or a `wf_grid`, where the flow would otherwise be horizontal:"
+  p "Stacks its children top to bottom with a 10px gap, the same flow a window or panel body already uses. It earns its place inside a `wf_row` or a `wf_grid`, where the flow would otherwise be horizontal:"
 
   demo {
     diagram = true
@@ -384,7 +396,7 @@ CONSOLE
 
   h3 "wf_grid"
 
-  p "Flows its children across a fixed number of equal-width columns. `columns` defaults to 2. Every column is as wide as the widest child in the whole grid, and each row is as tall as its own tallest child."
+  p "Flows its children across a fixed number of equal-width columns. `columns` defaults to 2. Every column is as wide as the widest child in the whole grid. When a child has `width = :fill`, the grid takes the width of its container. Each row is as tall as its own tallest child."
 
   demo {
     diagram = true
@@ -400,19 +412,51 @@ CONSOLE
     }
   }
 
-  callout "An empty container keeps its footprint" {
-    kind = :note
-    body  = "A `wf_row`, `wf_column` or `wf_grid` with no children does not collapse to nothing. Each measures as placeholder cells of 72 × 34: two side by side for a row, two stacked for a column, and two rows of `columns` cells for a grid. The editor can then see the container, select it, and drop a widget into it. A published build shows the blank space."
+  h3 "Gaps and alignment"
+
+  p "Every frame and every layout container takes three more fields."
+
+  table {
+    rows:
+      | "Field"    | "Type"  | "Meaning" |
+      | "`gap`"    | "`f64?`" | "Space between two children. 13 in a `wf_row`, 10 elsewhere." |
+      | "`align`"  | "symbol" | "Where the children go across: `:left`, `:center` or `:right`. A `wf_row` also takes `:between`, which puts the free space between the children." |
+      | "`valign`" | "symbol" | "Where the children go down: `:top`, `:middle` or `:bottom`. A `wf_row` starts at `:middle`, the others at `:top`." |
   }
 
-  h2 "Controls"
-
-  p "Seven leaf widgets. None of them takes children, every one of them takes the shared fields, and each carries its text as an inline label. Here they are together:"
+  p "A `wf_row` with `align` set is as wide as its container, because there is nothing to align in otherwise. That makes a dialog's button bar one line:"
 
   demo {
     diagram = true
     diagram {
-      width = 190  height = 330
+      width = 320  height = 170
+      wf_window "Rename" { width = 300.0
+        wf_row { align = :between
+          wf_label "Name" { bold = true }
+          wf_label "Required" { muted = true }
+        }
+        wf_input "Untitled" { width = :fill }
+        wf_row { align = :right  gap = 6.0
+          wf_button "Cancel"
+          wf_button "Rename" { icon = "lucide.check" }
+        }
+      }
+    }
+  }
+
+  callout "An empty container keeps its footprint" {
+    kind = :note
+    body  = "A `wf_row`, `wf_column` or `wf_grid` with no children does not collapse to nothing. Each measures as placeholder cells of 72 × 34: two side by side for a row, two stacked for a column, and two rows of `columns` cells for a grid. The editor can then see the container, select it, and drop a widget into it. A published build shows the blank space. A container that holds a `for` or an `if` which made nothing is different: it takes no room."
+  }
+
+  h2 "Controls"
+
+  p "Nine leaf widgets. None of them takes children, every one of them takes the shared fields, and each one except `wf_divider` carries its text as an inline label. Here they are together:"
+
+  demo {
+    diagram = true
+    diagram {
+      width = 190  height = 390
       wf_panel { title = "Every control"
         wf_label "A plain label"
         wf_input "A placeholder"
@@ -421,7 +465,9 @@ CONSOLE
         wf_checkbox "A checkbox" { checked = true }
         wf_radio "A radio" { selected = true }
         wf_toggle "A toggle" { on = true }
-        wf_button "A button"
+        wf_divider {}
+        wf_button "A button" { icon = "lucide.star" }
+        wf_icon "lucide.settings" {}
       }
     }
   }
@@ -441,7 +487,7 @@ CONSOLE
 
   h3 "wf_label"
 
-  p "One line of text, nothing around it. The inline label is the text."
+  p "One line of text, nothing around it. The inline label is the text. `bold = true` makes it a heading, and `muted = true` makes it secondary text."
 
   h3 "wf_button"
 
@@ -451,13 +497,29 @@ CONSOLE
     rows:
       | "Field"   | "Type"    | "Meaning" |
       | "`text`"  | "`utf8`"  | "The caption. Written as the inline label." |
-      | "`icon`"  | "`utf8?`" | "A leading glyph as `pack.name`. **Accepted and not drawn**, as described below." |
+      | "`icon`"  | "`utf8?`" | "A leading glyph, as `pack.name`." |
   }
 
-  callout "The icon field draws nothing today" {
-    kind = :warning
-    body  = "`wf_button` declares an `icon` field, and the renderer never reads it. A glyph would need the icon sprite. The sprite does not survive the baked-colour path that makes a wireframe render identically in HTML and PDF, so the caption is centred instead. `wf_button \"Save\" { icon = \"lucide.check\" }` builds without complaint and renders as a plain `Save` button."
+  p "The icon is drawn before the caption, in the colour of the caption. It needs no `iconset`. A name that no pack has draws nothing, and the build warns about it."
+
+  demo {
+    diagram = true
+    diagram {
+      width = 260  height = 60
+      wf_row {
+        wf_button "Save" { icon = "lucide.check" }
+        wf_button "Delete" { icon = "lucide.trash-2" }
+      }
+    }
   }
+
+  h3 "wf_icon"
+
+  p "One icon from a pack. The inline label is its name, as `pack.name`. `size` sets the size, 16 when absent. A class's `color` paints it."
+
+  h3 "wf_divider"
+
+  p "A horizontal rule. It is as wide as the column around it, and it never makes that column wider. `active = true` draws it thicker and in the accent colour, to mark the current item of a set."
 
   h3 "wf_input"
 
@@ -584,7 +646,7 @@ CONSOLE
 
   h2 "The shared fields"
 
-  p "The sixteen widgets all extend the `Widget` interface, so every field below is legal on every one of them. `wf_node` and `wf_link` are the two blocks in the family that do not. They are graph parts rather than shapes, and they carry only the fields [Node graphs](#node-graphs) lists. The standard library repeats the shared fields in each type's declaration. You never write them out yourself."
+  p "The eighteen widgets all extend the `Widget` interface, so every field below is legal on every one of them. `wf_node` and `wf_link` are the two blocks in the family that do not. They are graph parts rather than shapes, and they carry only the fields [Node graphs](#node-graphs) lists. The standard library repeats the shared fields in each type's declaration. You never write them out yourself."
 
   table {
     rows:
@@ -593,16 +655,15 @@ CONSOLE
       | "`class`"          | "`list<utf8>?`"       | "Names `class` blocks. Their `fill` and `stroke` repaint this widget's box." |
       | "`disabled`"       | "`bool?`"             | "Draws the widget, and anything inside it, at 45% opacity." |
       | "`x` / `y`"        | "`f64` (`0.0`)"       | "Top-left corner in the diagram. Ignored on a nested widget." |
-      | "`width` / `height`" | "`f64?`"            | "Advisory. Honoured only by the three device frames." |
+      | "`width` / `height`" | "`f64?`"            | "The least size. `width` also takes `:fill`. The three device frames take both exactly." |
       | "`anchor_left` / `anchor_right` / `anchor_top` / `anchor_bottom`" | "`f64?`" | "Insets in pixels from the parent box's edges." |
       | "`connect_points`" | "`list<AnchorSide>?`" | "Which sides edges attach to: `:north` / `:east` / `:south` / `:west`. Default: all four." |
       | "`theme` / `accent` / `mode`" | "`symbol?`" | "UI-theme override. Read on the outermost widget only." |
   }
 
-  callout "Anchor an edge, and declare a size with it" {
-    kind = :warning
-    body  = "The anchors are pixel insets. They resolve from the **declared** `width` / `height`, not from the measured content. That is the one place the advisory size still matters. `anchor_left = 20.0` puts the left edge 20px in, as expected. `anchor_right = 20.0` computes `parent − 20 − width`, and `width` is 0 unless you declared it. The widget's left edge therefore lands 20px short of the right edge, and its body hangs off the canvas. Anchor from the left and the top, or declare an approximate `width` and `height` beside the right and bottom anchors."
-  }
+  p "A widget inside a frame can be the end of an edge too. Give it an `id`, and name that `id` in the diagram: `save -> server`."
+
+  p "The anchors are insets from the edges of the diagram, in pixels. They use the measured size. `anchor_right = 20.0` puts the right edge of the widget 20px from the right edge of the diagram, however wide the widget is."
 
   h3 "Theming"
 
@@ -635,7 +696,7 @@ WCL
 
   h2 "The family at a glance"
 
-  p "Eighteen blocks, one table. \"Inline label\" is what the value after the kind means.\"Children\" says whether the widget may hold other widgets."
+  p "Twenty blocks, one table. \"Inline label\" is what the value after the kind means. \"Children\" says whether the widget may hold other widgets."
 
   table {
     rows:
@@ -649,7 +710,9 @@ WCL
       | "`wf_column`"     | "Layout"  | "None"                  | "Yes"      | "Content, laid out top to bottom" |
       | "`wf_grid`"       | "Layout"  | "None"                  | "Yes"      | "Content, flowed across `columns` columns" |
       | "`wf_label`"      | "Control" | "The text"              | "No"       | "Its text" |
-      | "`wf_button`"     | "Control" | "The caption"           | "No"       | "Its caption plus padding" |
+      | "`wf_icon`"       | "Control" | "The icon, as `pack.name`" | "No"    | "`size`, 16 when absent" |
+      | "`wf_divider`"    | "Control" | "None"                  | "No"       | "The width of its column" |
+      | "`wf_button`"     | "Control" | "The caption"           | "No"       | "Its caption and icon, plus padding" |
       | "`wf_input`"      | "Control" | "The placeholder"       | "No"       | "Its text, minimum 130 wide" |
       | "`wf_dropdown`"   | "Control" | "The chosen option"     | "No"       | "Its text, minimum 130 wide" |
       | "`wf_checkbox`"   | "Control" | "The caption"           | "No"       | "Box plus caption" |
@@ -660,11 +723,11 @@ WCL
       | "`wf_link`"       | "Graph"   | "The `from` endpoint"   | "No"       | "Not drawn as a box" |
   }
 
-  p "Three rows repay a second look. `wf_panel` is the only widget whose caption is a field rather than a label. `wf_node` and `wf_link` are the only two blocks in the family that are not diagram shapes: their `id` names a link endpoint inside the graph, no edge in the diagram reaches them, and they have no life outside a `wf_node_graph`. And every \"Yes\" in the Children column means one thing: `@children(Widget)`, any widget, any depth."
+  p "Three rows repay a second look. `wf_panel` is the only widget whose caption is a field rather than a label. `wf_node` and `wf_link` are the only two blocks in the family that are not diagram shapes: their `id` names a link endpoint inside the graph, no edge in the diagram reaches them, and they have no life outside a `wf_node_graph`. And every \"Yes\" in the Children column means one thing: any widget, at any depth."
 
   h2 "Writing your own widget"
 
-  p "A widget is a diagram shape, so writing one is writing a shape. Declare a `@block(\"…\") type … extends Widget` with a `lower` that returns `list<Svg>`, and place it in a `diagram` like any other. [Writing your own blocks](wdoc_extending) covers the lowering mechanism in full."
+  p "A widget is a diagram shape, so writing one is writing a shape. Try a [component](wdoc_components) first: it needs no function, and it covers every widget made of other widgets. When a widget needs a drawing of its own, declare a `@block(\"…\") type … extends Widget` with a `lower` that returns `list<Svg>`. Then place it in a `diagram`, or in any container. [Writing your own blocks](wdoc_extending) covers the lowering mechanism in full."
 
   p "The family has no progress bar. Here is one, with a track, a fill in proportion to `value`, and a caption over both:"
 
@@ -677,7 +740,9 @@ type WfGauge extends Widget {
 
   # Widget hands down id, class, x, y and the rest. Only the size is
   # redeclared, to give it a default.
-  width = 160.0  height = 24.0
+  # @schemaless lets an instance write `width = :fill`.
+  @schemaless width = 160.0
+  height = 24.0
 
   lower = fn(g: WfGauge) -> list<Svg> {
     [ Svg::Rect {
@@ -699,19 +764,23 @@ type WfGauge extends Widget {
 }
 
 diagram {
-  width = 200  height = 60
-  wf_gauge "Uploading" { x = 10.0  y = 10.0  value = 0.7 }
+  width = 280  height = 130
+  wf_window "Upload" {
+    wf_gauge "Uploading" { value = 0.7  width = :fill }
+    wf_button "Cancel"
+  }
 }
 WCL
   }
 
-  p "Two limits come with it. The first is sizing: the measuring pass belongs to the sixteen built-ins, so your widget sizes itself. Give the declaration a real `width` and `height`, and honour them in the `lower`."
+  p "A container does not measure your drawing. It takes the `width` and the `height` of the widget, so give the type real defaults and use them in the `lower`. With `width = :fill`, the `lower` receives the width that the container gave."
 
-  p "The second is nesting. A container lays out the built-in kinds and drops the rest, so a custom widget is a top-level shape beside the frames. It is never a control inside one."
+  p "Inside a container, `x` and `y` are 0 when your `lower` runs, and the container moves the result to its place. So a `lower` that draws from `x` and `y`, as this one does, works in both places."
 
   h2 "Where to go next"
 
   list {
+    li "[Components](wdoc_components). Widgets of your own, made of the widgets here, and the library that comes with wdoc."
     li "[The diagram canvas](wdoc_diagrams). The `diagram` block itself, its layouts, and the other shapes a widget may share a canvas with."
     li "[Connections and routing](wdoc_diagram_connections). Edges, anchors and the router that draws around your widgets."
     li "[Terminals and TUI](wdoc_terminals). The other interface mock-up family, for command lines and text UIs."

@@ -629,10 +629,7 @@ impl Document {
             if self.is_possible_block_slot_fill(b.kind()) {
                 return;
             }
-            let mut msg = format!(
-                "block kind '{}' has no @block or @table declaration",
-                b.kind()
-            );
+            let mut msg = super::schema_check::unregistered_kind_message(b.kind());
             if !root_union_slots.is_empty() {
                 let variants = format_union_variants_hint(self, root_union_slots);
                 if !variants.is_empty() {

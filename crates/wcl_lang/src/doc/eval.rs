@@ -395,13 +395,20 @@ impl Document {
     /// bindings (and any enclosing names) while a bare identifier still
     /// stays an opaque literal name. Behaviour-identical to `eval_literal`
     /// for plain literal labels (their value is scope-independent).
+    ///
+    /// The one bare name that is not a literal is one the enclosing
+    /// expansion bound: inside a component's body or a loop, the name of a
+    /// parameter or of the loop variable stands for its value.
     pub(crate) fn eval_literal_in_scope(
         &self,
         expr: &ast::Expr,
         scope: &Scope<'_>,
     ) -> Result<Value, EvalError> {
         if let ast::Expr::Identifier(s, _) = expr {
-            return Ok(Value::Identifier(s.clone()));
+            return Ok(scope
+                .binding(s)
+                .cloned()
+                .unwrap_or_else(|| Value::Identifier(s.clone())));
         }
         self.eval_in_scope(expr, scope)
     }
@@ -1623,7 +1630,8 @@ impl Document {
             // the common case for a root let / named fn resolved from
             // a deeply nested call site.
             if block.can_bind_name(name) {
-                if let Some(letv) = block.find_let(name) {
+                let inside = Scope::from_frames(&scope.frames()[..=i]);
+                if let Some(letv) = block.find_let(name, &inside) {
                     if letv.mid_evaluation() {
                         skipped.get_or_insert(Skipped::Let(letv));
                     } else {

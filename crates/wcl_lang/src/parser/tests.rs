@@ -2324,3 +2324,85 @@ fn heredoc_interpolation_slot_error_points_into_outer_source() {
     assert_eq!(offset, src.find("+}").unwrap() + 1);
     assert_eq!(text, src);
 }
+
+// ─── `for` and `if` as items ──────────────────────────────────────────
+
+/// The tree of a file holding one block, `x`, with `body` in it.
+fn control_body(body: &str) -> Vec<Item> {
+    let source = Parser::new(&format!("x {{\n{body}\n}}"), "t")
+        .parse_source()
+        .expect("parses")
+        .0;
+    match source.items.into_iter().next() {
+        Some(Item::Block(b)) => b.items,
+        other => panic!("expected a block, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_for_item_is_a_block_that_carries_its_head() {
+    let items = control_body("for row in rows.all { cell row }");
+    let [Item::Block(b)] = items.as_slice() else {
+        panic!("one block: {items:?}")
+    };
+    assert_eq!(b.kind, "for");
+    let names: Vec<_> = b
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            Item::Field(f) => Some(f.name.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(names, ["$in", "$name"]);
+}
+
+#[test]
+fn a_block_called_for_and_a_field_called_for_still_parse() {
+    let items = control_body("for = 1\nfor \"x\" { a = 1 }");
+    assert!(matches!(&items[0], Item::Field(f) if f.name == "for"));
+    assert!(matches!(&items[1], Item::Block(b) if b.labels.len() == 1));
+}
+
+#[test]
+fn control_items_round_trip_through_the_formatter() {
+    let src = "x {\n  # lead\n  for a in list {\n    if a.on && a.n > 1 {\n      y \"1\"\n    } \
+               else if a.off {\n      y \"2\"\n    } else {\n      let z = 3\n\n      y \"3\"\n      \
+               # end\n    }\n  }  # tail\n  if a {}\n}\n";
+    let once = crate::format::to_source(&Parser::new(src, "t").parse_source().unwrap().0);
+    assert_eq!(once, src);
+}
+
+#[test]
+fn a_comment_before_else_survives_formatting() {
+    let src = "x {\n  if a {\n    y \"1\"\n  } // why\n  // more\n  else {\n    y \"2\"\n  }\n}\n";
+    let print = |s: &str| crate::format::to_source(&Parser::new(s, "t").parse_source().unwrap().0);
+    let once = print(src);
+    assert!(
+        once.contains("// why") && once.contains("// more"),
+        "{once}"
+    );
+    assert_eq!(print(&once), once);
+}
+
+#[test]
+fn only_blocks_and_lets_may_be_conditional() {
+    for (body, what) in [
+        ("if a { b = 1 }", "a field is not allowed inside 'if'"),
+        (
+            "for a in b { c -> d }",
+            "a connection is not allowed inside 'for'",
+        ),
+        (
+            "if a { y } else { type T {} }",
+            "this item is not allowed inside 'else'",
+        ),
+        ("@only(1) if a { y }", "decorators are not allowed on 'if'"),
+        ("for a of b { y }", "expected 'in' after the loop name"),
+    ] {
+        let err = Parser::new(&format!("x {{\n{body}\n}}"), "t")
+            .parse_source()
+            .expect_err(body);
+        assert!(format!("{err:?}{err}").contains(what), "{body}: {err:?}");
+    }
+}

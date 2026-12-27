@@ -1,0 +1,16 @@
+post "posts/raised-bed" {
+  title   = "A raised bed in one afternoon"
+  date    = "2026-04-12"
+  author  = "authors/tom"
+  tags    = ["building", "spring"]
+  summary = "Four boards, eight screws, and a lot of soil."
+
+  p "The clay on our plot drains badly, so the bed sits on top of it."
+
+  h2 "The order of work"
+  list {
+    li "Cut the turf and turn it over."
+    li "Screw the four boards together on flat ground."
+    li "Set the frame level, then fill it."
+  }
+}

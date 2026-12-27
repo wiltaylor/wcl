@@ -184,6 +184,26 @@ impl IconRegistry {
         pack_lookup(pack, icon).map(str::to_string)
     }
 
+    /// An icon drawn in place as a square at `(x, y, size)`, in `color`:
+    /// the pack's own drawing in a nested `<svg>`, so it needs no sprite.
+    /// `None` when neither a declared set nor a pack has the name.
+    pub(crate) fn inline_glyph(
+        &self,
+        raw: &str,
+        (x, y, size): (f64, f64, f64),
+        color: &str,
+    ) -> Option<String> {
+        let svg = self.standalone(raw)?;
+        let (view_box, kept, inner) = root_parts(&svg)?;
+        Some(
+            format!(
+                "<svg x=\"{x:.2}\" y=\"{y:.2}\" width=\"{size}\" height=\"{size}\" \
+                 viewBox=\"{view_box}\"{kept}>{inner}</svg>"
+            )
+            .replace("currentColor", color),
+        )
+    }
+
     /// Resolve an `Html::Icon` (e.g. a `callout`'s built-in
     /// default or an explicit override). Unlike `resolve_inline`, this
     /// also falls back to a `pack.name` token against a compiled-in pack
@@ -436,6 +456,17 @@ static ATTR_RE: LazyLock<Regex> =
 /// the root tag or a usable `viewBox` can't be found (the icon is then
 /// simply omitted — never a build failure).
 fn normalize_to_symbol(raw: &str, id: &str) -> Option<String> {
+    let (view_box, kept, inner) = root_parts(raw)?;
+    Some(format!(
+        "<symbol id=\"{}\" viewBox=\"{view_box}\"{kept}>{inner}</symbol>",
+        escape_html(id),
+    ))
+}
+
+/// A pack SVG taken apart: its `viewBox`, the presentation attributes of
+/// its root (with a space before each), and what is inside. The first two
+/// are escaped.
+fn root_parts(raw: &str) -> Option<(String, String, &str)> {
     let caps = ROOT_RE.captures(raw)?;
     let whole = caps.get(0)?;
     let attr_blob = caps.get(1)?.as_str();
@@ -467,18 +498,11 @@ fn normalize_to_symbol(raw: &str, id: &str) -> Option<String> {
         _ => None,
     })?;
 
-    let mut out = format!(
-        "<symbol id=\"{}\" viewBox=\"{}\"",
-        escape_html(id),
-        escape_html(&vb)
-    );
+    let mut attrs = String::new();
     for (name, val) in kept {
-        let _ = write!(out, " {name}=\"{}\"", escape_html(val));
+        let _ = write!(attrs, " {name}=\"{}\"", escape_html(val));
     }
-    out.push('>');
-    out.push_str(inner);
-    out.push_str("</symbol>");
-    Some(out)
+    Some((escape_html(&vb), attrs, inner))
 }
 
 #[cfg(test)]

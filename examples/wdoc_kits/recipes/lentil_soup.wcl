@@ -1,0 +1,11 @@
+recipe lentil_soup {
+  sites       = [:paper, :panel]
+  title       = "Red lentil soup"
+  serves      = 4
+  minutes     = 30
+  ingredients = ["250 g red lentils", "1 onion", "2 carrots", "1 tsp cumin", "1.2 l stock"]
+
+  p "Soften the chopped onion and carrots in a little oil. Add the cumin."
+  p "Add the lentils and the stock, then simmer for 20 minutes."
+  p "Blend half of the soup and stir it back in."
+}

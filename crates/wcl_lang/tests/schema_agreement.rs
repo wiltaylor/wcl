@@ -893,6 +893,13 @@ fn wcl_files_under(dir: &Path, out: &mut Vec<PathBuf>) {
 const UNOPENABLE: &[&str] = &[
     // Import `<wdoc.wcl>`, which only the wdoc registry provides.
     "wdoc/main.wcl",
+    "wdoc_blog/kit/kit.wcl",
+    "wdoc_blog/main.wcl",
+    "wdoc_book/kits/manual/kit.wcl",
+    "wdoc_book/main.wcl",
+    "wdoc_kits/kits/panel/kit.wcl",
+    "wdoc_kits/kits/paper/kit.wcl",
+    "wdoc_kits/main.wcl",
     "wdoc_relocatable/main.wcl",
     "wdoc_template.wcl",
     "wdoc_website.wcl",
@@ -900,6 +907,13 @@ const UNOPENABLE: &[&str] = &[
     // `wdoc/main.wcl` imports them.
     "wdoc/pages/data.wcl",
     "wdoc/pages/terminal.wcl",
+    // The same for the files that the blog, book and kits examples import.
+    "wdoc_blog/kit/kinds.wcl",
+    "wdoc_blog/kit/layout.wcl",
+    "wdoc_blog/pages.wcl",
+    "wdoc_book/kits/manual/blocks.wcl",
+    "wdoc_book/kits/manual/layout.wcl",
+    "wdoc_kits/recipe.wcl",
 ];
 
 /// Whether `path` is expected not to open: listed in [`UNOPENABLE`],

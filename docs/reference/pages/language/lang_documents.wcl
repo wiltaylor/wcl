@@ -143,6 +143,8 @@ CONSOLE
 
   p "Thirteen forms, fourteen spellings: `fn name(a: T) -> U { … }` is a **`let` item** in disguise. It binds a name to a function value exactly as `let name = fn(a: T) -> U { … }` does, and differs only in that the editor tooling indexes it. See [Functions](lang_functions)."
 
+  p "`for x in list { … }` and `if test { … }` between other items are not new forms. Each one reads as a **block**. See [Loops and conditions around blocks](#loops-and-conditions-around-blocks)."
+
   p "Every one of the fourteen is legal in one file. This one checks green, beside a `lib.wcl` holding `namespace lib` and `type Tier { name: utf8 }`:"
 
   code wcl {
@@ -393,6 +395,48 @@ wcl::eval::schema_violation
 inventory.wcl: 1 schema violation
 CONSOLE
   }
+
+  h2 "Loops and conditions around blocks"
+
+  p "A block body, and the document root, may hold a `for` or an `if` where a block may stand:"
+
+  code wcl {
+    source = <<'WCL'
+for h in hosts {
+  h2 $"${h.name}"
+}
+
+if draft {
+  p "Not final."
+} else if archived {
+  p "Kept for the record."
+} else {
+  p "Published."
+}
+WCL
+  }
+
+  p "The language gives you the syntax and stops there. It reads the first as a block of the kind `for`, and the second as a block of the kind `if`. What they do belongs to the host that declares those kinds, exactly as a `service` block means what its host says. wdoc declares both, and there they repeat and choose content. [Data views](wdoc_data_views#repeating-over-data) shows them at work."
+
+  p "In a document whose schema declares neither kind, they are an error:"
+
+  code console {
+    source = <<'CONSOLE'
+$ wcl check hosts.wcl
+wcl::eval::schema_violation
+
+  × 'for' has no meaning in this document: its schema declares no `for` block
+  │ (wdoc does). In a value, use `if` as an expression or a list function
+   ╭─[hosts.wcl:2:1]
+ 1 │ let hosts = ["web", "db"]
+ 2 │ for h in hosts { server $"${h}" { up = true } }
+   · ───────────────────────┬───────────────────────
+   ·                        ╰── schema violation
+   ╰────
+CONSOLE
+  }
+
+  p "To make a **value** depend on a test, write `if` after the `=`. That one is an expression, and it works in every document. [Control flow](lang_control_flow) covers it. To build a list from a list, use `map` and `filter`."
 
   h2 "Tables"
 

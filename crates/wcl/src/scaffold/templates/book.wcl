@@ -82,7 +82,7 @@ file "wdoc/main.wcl" {
 page index { sites = [:book]  start = true
   h1 "Overview"
   p "These chapters are generated from the data in data/main.wcl, typed by schema/main.wcl."
-  wdoc_repeater { each = entries  as = :e
+  for e in entries {
     h3 $"${e.title}"
     p  $"${e.summary} — [Read more](entry_${e.slug})"
   }
@@ -90,7 +90,7 @@ page index { sites = [:book]  start = true
 }
 
 // One chapter page per entry, generated from the data.
-wdoc_repeater { each = entries  as = :e
+for e in entries {
   page $"entry_${e.slug}" { sites = [:book]
     title = e.title
     h1 $"${e.title}"

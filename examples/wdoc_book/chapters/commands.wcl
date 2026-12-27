@@ -1,0 +1,7 @@
+page commands {
+  title = "Commands"
+  h1 "Commands"
+  p "Each command has a page with its options."
+  // The table comes from the pages in `commands/`.
+  command_table {}
+}

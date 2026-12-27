@@ -116,6 +116,7 @@
 (markup_attribute name: (_) @tag.attribute)
 (markup_let name: (identifier) @variable)
 (markup_for name: (identifier) @variable)
+(for_item name: (identifier) @variable)
 (markup_spread "..." @operator)
 
 ; ── Decorators ──────────────────────────────────────────────────

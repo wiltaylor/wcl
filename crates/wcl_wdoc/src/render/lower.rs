@@ -368,6 +368,35 @@ pub(crate) fn lookup_type_lower(doc: &Document, kind: &str) -> Option<FnValue> {
 /// lowered variant values. `None` when the block has no
 /// record, no `lower`, the call errors, or the result isn't a list.
 pub(crate) fn lower_to_values(doc: &Document, block: &Block<'_>, kind: &str) -> Option<Vec<Value>> {
+    lower_record_to_values(doc, block, kind, |record| record)
+}
+
+/// [`lower_to_values`] for a widget whose container decides where it goes
+/// and how large it is: its `lower` sees it at the origin, at this size.
+pub(crate) fn lower_placed_to_values(
+    doc: &Document,
+    block: &Block<'_>,
+    (width, height): (f64, f64),
+) -> Option<Vec<Value>> {
+    lower_record_to_values(doc, block, block.kind(), |record| {
+        let Value::Record { ty, fields } = record else {
+            return record;
+        };
+        let mut fields = Arc::unwrap_or_clone(fields);
+        for (name, value) in [("x", 0.0), ("y", 0.0), ("width", width), ("height", height)] {
+            fields.insert(name.to_string(), Value::F64(value));
+        }
+        Value::record(ty, fields)
+    })
+}
+
+/// Call a block's `lower` with the block's record, as `place` changed it.
+fn lower_record_to_values(
+    doc: &Document,
+    block: &Block<'_>,
+    kind: &str,
+    place: impl FnOnce(Value) -> Value,
+) -> Option<Vec<Value>> {
     // A block that can't produce a record or has no lowering would
     // render nothing on every backend. That silent vanishing is almost
     // always a missing `lower` or a data-only kind placed in a page
@@ -397,7 +426,7 @@ pub(crate) fn lower_to_values(doc: &Document, block: &Block<'_>, kind: &str) -> 
         );
         return None;
     };
-    match doc.call_value(&fv, &[arg]) {
+    match doc.call_value(&fv, &[place(arg)]) {
         Ok(Value::List(items)) => Some(std::sync::Arc::unwrap_or_clone(items)),
         // The call already held the result to the lowering's declared
         // return type. One declared `-> any` gets here unchecked, and

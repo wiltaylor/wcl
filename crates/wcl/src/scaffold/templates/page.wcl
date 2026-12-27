@@ -83,7 +83,7 @@ file "wdoc/main.wcl" {
 page index { sites = [:web]  start = true
   h1 "Overview"
   p "These pages are generated from the data in data/main.wcl, typed by schema/main.wcl."
-  wdoc_repeater { each = entries  as = :e
+  for e in entries {
     h3 $"${e.title}"
     p  $"${e.summary} — [Read more](entry_${e.slug})"
   }
@@ -92,7 +92,7 @@ page index { sites = [:web]  start = true
 
 // One page per entry, generated from the data. The interpolated page name
 // becomes the route, so the links above resolve automatically.
-wdoc_repeater { each = entries  as = :e
+for e in entries {
   page $"entry_${e.slug}" { sites = [:web]
     title = e.title
     h1 $"${e.title}"

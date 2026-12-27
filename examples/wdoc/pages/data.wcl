@@ -42,13 +42,13 @@ class "srv-down" { fill = "#f7768e" }
 
 // A reusable card component — ordinary wdoc markup with named slots,
 // stamped once per host below. This is the author-grade way to turn data
-// into content: no `lower` function, just markup with `${slot}` holes.
-wdoc_component srv_card {
-  wdoc_slot name
-  wdoc_slot role
-  wdoc_slot cpu
-  wdoc_body {
-    callout $"${name}" { class = ["info"]  body = $"**${role}** · CPU at ${cpu}%" }
+// into content: no `lower` function, just markup with named holes.
+component srv_card {
+  @inline(0) slot name: utf8
+  slot role: utf8
+  slot cpu:  i64
+  view {
+    callout name { class = ["info"]  body = $"**${role}** · CPU at ${cpu}%" }
   }
 }
 
@@ -71,9 +71,9 @@ page data { sites = [:showcase]
 
   h2 "Per-host cards"
 
-  p "A `wdoc_component` — a reusable card of markup with slots — stamped once per host by a `wdoc_repeater`. The component's body is ordinary wdoc; the repeater binds each inventory row to `s`:"
+  p "A `component` — a reusable card of markup with slots — stamped once per host by a `for`. The component's view is ordinary wdoc; the loop binds each inventory row to `s`:"
 
-  wdoc_repeater { each = inventory  as = :s
+  for s in inventory {
     srv_card { name = s.name  role = s.role  cpu = s.cpu }
   }
 
@@ -122,10 +122,10 @@ page data { sites = [:showcase]
 
   h2 "Topology"
 
-  p "A dependency graph straight from the data: a `wdoc_repeater` makes a node per host (id from the name), and a computed `edges` list — `map`ped from each host's `deps` — wires them. `layout = :layered` ranks the graph automatically:"
+  p "A dependency graph straight from the data: a `for` makes a node per host (id from the name), and a computed `edges` list — `map`ped from each host's `deps` — wires them. `layout = :layered` ranks the graph automatically:"
 
   diagram { width = 560  height = 280  layout = :layered  direction = :left_to_right
-    wdoc_repeater { each = inventory  as = :s
+    for s in inventory {
       process $"${s.name}" { id = s.name }
     }
     edges = topology

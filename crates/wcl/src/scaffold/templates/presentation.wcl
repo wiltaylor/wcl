@@ -83,7 +83,7 @@ page title { sites = [:deck]
 }
 
 // One slide per entry, generated from the data.
-wdoc_repeater { each = entries  as = :e
+for e in entries {
   page $"entry_${e.slug}" { sites = [:deck]
     h2 $"${e.title}"
     p  $"${e.summary}"

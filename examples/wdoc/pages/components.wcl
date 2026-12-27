@@ -1,0 +1,126 @@
+// Components: block kinds of your own, made from blocks that exist. This
+// page builds the screens of a small application out of four of them.
+
+// A caption over an input, with an optional message below.
+component form_field {
+  @inline(0) slot title: utf8
+  slot hint:  utf8 = ""
+  slot value: utf8?
+  slot error: utf8?
+  view {
+    wf_label title
+    wf_input hint { value = value  width = :fill }
+    if error != none { wf_label $"${error}" { class = ["form_error"] } }
+  }
+}
+
+class form_error { color = "#e06c75" }
+
+// The frame that every screen of the application shares. The caller nests
+// the content of the screen in it.
+component app_screen {
+  @inline(0) slot current: utf8
+  slot content: content
+  view {
+    wf_browser "projects.example.com" {
+      width = 460.0  height = 300.0
+      wf_navbar "Projects" {
+        links = ["Active", "Archive", "Settings"]  active = current
+      }
+      content {}
+    }
+  }
+}
+
+// A list of rows out of data. Each row has its own button.
+component project_list {
+  slot projects: list<Project>
+  view {
+    for p in projects {
+      wf_list_row $"${p.name}" {
+        detail  = $"${p.open} open tasks"
+        icon    = "lucide.folder"
+        actions {
+          if p.open > 0 { wf_button "Open" } else { wf_button "Archive" }
+        }
+      }
+    }
+  }
+}
+
+type Project { name: utf8  open: i64 }
+
+let projects = [
+  { name: "Atlas",   open: 12 },
+  { name: "Beacon",  open: 3 },
+  { name: "Compass", open: 0 },
+]
+
+page components { sites = [:showcase]
+  h1 "Components"
+
+  p "A `component` is a block kind that you make from other blocks. You give it `slot`s for the values that change and one `view` with the markup. Inside a wireframe, each instance is one widget: the window measures it, lays it out and lets edges connect to it. Back to [the overview](overview)."
+
+  h2 "A form of fields"
+
+  p "`form_field` is a label, an input and an optional message. Each instance takes one cell of the grid."
+
+  diagram {
+    width = 460  height = 260
+    wf_window "New account" {
+      wf_grid {
+        form_field "First name" { value = "Ada" }
+        form_field "Surname"    { value = "Lovelace" }
+        form_field "Email"      { hint = "you@example.com"  error = "Required" }
+        form_field "Company"    { hint = "Optional" }
+      }
+      wf_row { align = :right
+        wf_button "Cancel"
+        wf_button "Create" { icon = "lucide.check" }
+      }
+    }
+  }
+
+  h2 "Screens that share a frame"
+
+  p "`app_screen` holds the browser and the navigation bar. The caller nests what is different. The rows come from a list, and the edge starts at the button that opens the dialog."
+
+  diagram {
+    width = 690  height = 566
+    app_screen "Active" { id = active
+      project_list { projects = projects }
+    }
+    app_screen "Settings" { id = settings  y = 330.0
+      form_field "Workspace" { value = "Atlas team" }
+      wf_row { align = :between
+        wf_label "This removes all projects." { muted = true }
+        wf_button "Delete workspace" { id = delete_ws  icon = "lucide.trash-2" }
+      }
+    }
+    dialog "Delete workspace?" { id = confirm_ws  x = 520.0  y = 410.0
+      wf_label "This cannot be undone."
+      actions {
+        wf_button "Cancel"
+        wf_button "Delete"
+      }
+    }
+    delete_ws -> confirm_ws
+  }
+
+  h2 "The library"
+
+  p "`wf_navbar`, `wf_list_row` and `dialog` above are components too, and they come with wdoc. So do `wf_tabs`, `wf_table`, `wf_image` and `wf_textarea`:"
+
+  diagram {
+    width = 420  height = 420
+    wf_window "Report" { width = 400.0
+      wf_tabs { tabs = ["Table", "Notes"]  active = "Table" }
+      wf_table {
+        columns = ["Project", "Open tasks"]
+        rows    = map(projects, fn(p: Project) -> list<utf8> [p.name, $"${p.open}"])
+      }
+      wf_image "Chart" { width = :fill  height = 90.0 }
+      wf_textarea "Add a note" { lines = 3  width = :fill }
+    }
+  }
+}

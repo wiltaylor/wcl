@@ -29,6 +29,8 @@
 //!   addition to its own content, and how a node with no source behind
 //!   it is built.
 
+/// The kinds and field names of a block-form `for` and `if`.
+pub mod control;
 mod decls;
 mod decorators;
 mod expr;

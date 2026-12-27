@@ -4,6 +4,7 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 
 use tower_lsp_server::ls_types::Uri;
+use wcl_lang::ast::control::{FOR_KIND, FOR_LIST};
 use wcl_lang::{DeclName, Document, Lexer, ResolvedType, Span, TokenKind, ast::*};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -853,11 +854,25 @@ impl Collector<'_> {
                             .unwrap_or(ContextType::Unknown);
                         self.expr_with(label, &expected);
                     }
+                    // A `for` binds its loop name for the items of its
+                    // body, and not for the list it walks.
+                    let depth = self.bindings.len();
+                    let mut body = b.items.as_slice();
+                    if let [Item::Field(list), Item::Field(name), rest @ ..] = body
+                        && b.kind == FOR_KIND
+                        && list.name == FOR_LIST
+                        && let Expr::Symbol(loop_name, span) = &name.expr
+                    {
+                        self.expr(&list.expr);
+                        self.bind(loop_name, *span, false);
+                        body = rest;
+                    }
                     self.items(
-                        &b.items,
+                        body,
                         false,
                         schema.map(|s| ContextType::Named(s.full_name())).as_ref(),
                     );
+                    self.bindings.truncate(depth);
                 }
                 Item::Table(t) => {
                     let expected = owner

@@ -1,0 +1,33 @@
+// A blog: posts as files, a page for each tag and each author, a feed and a
+// site map. Its design is a kit, in the folder `kit/`.
+//
+//   wcl wdoc serve examples/wdoc_blog/main.wcl
+//   wcl wdoc build examples/wdoc_blog/main.wcl --out _site
+//
+// It shows:
+//   posts/*.wcl      a folder import, so a new post needs no other change
+//   kit/kinds.wcl    page kinds with typed fields, and pages as data
+//   kit/layout.wcl   templates made of small functions, with `html { … }`
+//   kit/style.wcl    rules with `css { … }`
+//   kit/kit.wcl      the `kit` block, and the files beside the pages
+//
+// `wcl init blog` writes a smaller one to start your own from.
+import <wdoc.wcl>
+import "./kit/kit.wcl"
+import "./pages.wcl"
+import "./posts/*.wcl"
+
+site {
+  kit      = :notebook
+  title    = "Allotment Notes"
+  summary  = "Two people, one plot, and what grew."
+  lang     = "en"
+  base_url = "https://example.org/"
+  accent   = :green
+
+  nav {
+    item "Posts"   { page = index }
+    item "Authors" { page = authors }
+    item "Feed"    { href = "feed.xml" }
+  }
+}

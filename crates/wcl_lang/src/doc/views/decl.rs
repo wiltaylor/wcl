@@ -683,6 +683,11 @@ pub struct DeclaresKind {
     /// the host's, through its [`Expander`](crate::Expander)); it is
     /// carried here so a consumer reads one contract, not two.
     pub body_field: Option<String>,
+    /// `base = "ns.Type"` — the type or interface every declared kind
+    /// extends, by its full name. An instance may then write the base's
+    /// fields beside the params, and goes wherever the base does. A param
+    /// of the same name replaces the base's field.
+    pub base: Option<String>,
 }
 
 impl<'a> DeclName<'a> for TypeDecl<'a> {
@@ -861,6 +866,7 @@ impl<'a> TypeDecl<'a> {
             name_slot,
             params_field: string_arg("params")?,
             body_field: string_arg("body"),
+            base: string_arg("base"),
         })
     }
 

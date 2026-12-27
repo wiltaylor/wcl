@@ -79,7 +79,8 @@ Content blocks:
 - [`wdoc_media.md`](references/wdoc/wdoc_media.md) — `image` sources and sizing, why there is no crop field, the `video` block, the `file` block, path resolution.
 - [`wdoc_icons.md`](references/wdoc/wdoc_icons.md) — the `icon` block, the bundled packs and their licensing, custom icon sets, and how to find an icon name.
 - [`wdoc_math.md`](references/wdoc/wdoc_math.md) — the `math` block, inline and display equations, the supported LaTeX subset.
-- [`wdoc_data_views.md`](references/wdoc/wdoc_data_views.md) — components and slots, repeaters, partials, the `body` and `project` pair, schema-reflected tables.
+- [`wdoc_components.md`](references/wdoc/wdoc_components.md) — `component` and `view`: slots, content holes, `if` and `for` in a view, instances in a wireframe, the wireframe component library.
+- [`wdoc_data_views.md`](references/wdoc/wdoc_data_views.md) — loops and conditions over data, page lists, `wdoc_instance`, partials, the `body` and `project` pair, schema-reflected tables.
 - [`wdoc_demo.md`](references/wdoc/wdoc_demo.md) — the `demo` block: source and live preview side by side, and how it degrades.
 
 Diagrams and drawn blocks:
@@ -93,7 +94,7 @@ Diagrams and drawn blocks:
 - [`wdoc_tree.md`](references/wdoc/wdoc_tree.md) — `tree` and `tree_node`, `node_table` and `node_row`, the `card` shape.
 - [`wdoc_tilemaps.md`](references/wdoc/wdoc_tilemaps.md) — `tileset`, `tile` and `tilemap` sprite grids, and the `map` block with its layers and pins.
 - [`wdoc_terminals.md`](references/wdoc/wdoc_terminals.md) — `terminal` and `term_text` grids, the terminal primitive interface, the TUI widget family.
-- [`wdoc_wireframe.md`](references/wdoc/wdoc_wireframe.md) — the wireframe widget family in four groups, and why a widget is a diagram shape rather than a page block.
+- [`wdoc_wireframe.md`](references/wdoc/wdoc_wireframe.md) — the wireframe widget family in four groups, sizing and alignment, and why a widget is a diagram shape rather than a page block.
 
 Extending:
 
@@ -107,7 +108,8 @@ Extending:
 - "Which flag does X?" → `lang_cli.md`.
 - Writing a template or a stylesheet → `lang_markup.md` for the syntax, then `wdoc_templates.md` or `wdoc_styling.md`.
 - A block that draws → the diagram group, not `wdoc_formatting.md`.
-- Declaring a **new** block kind of your own → `wdoc_extending.md`, then `lang_schemas.md`.
+- A reusable piece of a page or a wireframe → `wdoc_components.md`.
+- Declaring a **new** block kind with a lowering → `wdoc_extending.md`, then `lang_schemas.md`.
 
 <boundaries>
 <always>

@@ -265,7 +265,7 @@ impl Document {
         let declared = self.declared_kinds()?.get(name)?;
         Some(TypeDecl {
             ast: &declared.ast,
-            file_ns: &[],
+            file_ns: &declared.file_ns,
             cells: &declared.cells,
             doc: self,
             is_imported: false,
@@ -338,6 +338,7 @@ impl Document {
                     declarer: Some(i),
                     ast: derived,
                     cells,
+                    file_ns: b.file_ns.to_vec(),
                 },
             );
         }
@@ -396,6 +397,9 @@ const PARAM_DEFAULT_FIELD: &str = "default";
 /// not. Typed slots preserve their `TypeRef`; legacy untyped params remain
 /// permissive `@schemaless utf8`. A slot whose type carries `@block_slot` is
 /// a host-checked nested-block hole and therefore emits no scalar field.
+/// A param's `@inline(N)` and `@doc` carry over to its field, and the
+/// contract's `base` becomes the type's parent.
+///
 /// The type carries `@contextual`: an instance emits whatever the
 /// declarer's body expands to, which is the host's business too.
 fn derive_kind_schema(
@@ -441,6 +445,18 @@ fn derive_kind_schema(
                     .unwrap_or(TypeRef::Builtin(crate::ast::BuiltinType::Utf8)),
                 optional,
             );
+            // `@inline(N)` on a param gives it a label, and `@doc` a
+            // description, as they do a field of a written type.
+            field.decorators.extend(
+                p.ast
+                    .decorators
+                    .iter()
+                    .filter(|d| {
+                        matches!(d.name.as_slice(), [n]
+                            if n == BuiltinDecorator::Inline.as_str() || n == "doc")
+                    })
+                    .cloned(),
+            );
             // An untyped param (`slot label`, or a host's param alias)
             // stays deliberately permissive. Typed `slot` declarations use
             // ordinary schema checking.
@@ -475,7 +491,11 @@ fn derive_kind_schema(
 
     ast::TypeDecl {
         name: vec![kind.to_string()],
-        extends: Vec::new(),
+        extends: contract
+            .base
+            .iter()
+            .map(|base| base.split('.').map(str::to_string).collect())
+            .collect(),
         alias: None,
         fields,
         decorators: vec![
@@ -606,6 +626,9 @@ pub(super) struct DeclaredKind {
     ast: ast::TypeDecl,
     /// Evaluation caches for `ast`.
     cells: ItemCells,
+    /// Namespace of the declarer's file, which its params' types are
+    /// written in.
+    file_ns: Vec<String>,
 }
 
 /// Position of a type declaration found by a cached decorator scan:

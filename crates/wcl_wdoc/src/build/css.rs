@@ -12,8 +12,8 @@ use super::sites::{SiteSpec, block_in_site};
 use crate::html::{render_class, render_rules, site_theme_css, stylesheet_link};
 use crate::kits::{Kits, Rank};
 use crate::render::{
-    MAX_LOWER_DEPTH, Warnings, expand_component_children, expand_instance_children,
-    expand_repeater_children,
+    MAX_LOWER_DEPTH, Warnings, expand_component_children, expand_generator,
+    expand_instance_children, is_generator,
 };
 use crate::routes::relativize_css;
 
@@ -181,8 +181,8 @@ pub(super) fn collect_css_block(
             }
         }
         _ if b.binding_scope_depth() > MAX_LOWER_DEPTH => {}
-        "wdoc_repeater" => {
-            for c in expand_repeater_children(b) {
+        kind if is_generator(kind) => {
+            for c in expand_generator(b) {
                 collect_css_block(&c, rank, fonts, css);
             }
         }

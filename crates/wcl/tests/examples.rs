@@ -22,10 +22,30 @@ use tempfile::TempDir;
 /// Files under `examples/` that are imported by another example rather
 /// than checked on their own, relative to `examples/`. A directory entry
 /// (ending in `/`) covers every file beneath it.
-const FRAGMENTS: &[&str] = &["wdoc/pages/", "imports/web-defaults.wcl"];
+const FRAGMENTS: &[&str] = &[
+    "wdoc/pages/",
+    "wdoc_blog/kit/",
+    "wdoc_blog/pages.wcl",
+    "wdoc_blog/posts/",
+    "wdoc_book/chapters/",
+    "wdoc_book/commands/",
+    "wdoc_book/kits/",
+    "wdoc_book/releases.wcl",
+    "wdoc_kits/kits/",
+    "wdoc_kits/recipe.wcl",
+    "wdoc_kits/recipes/",
+    "imports/web-defaults.wcl",
+];
 
 /// The wdoc sites under `examples/`, each built to a scratch directory.
-const WDOC_SITES: &[&str] = &["wdoc/main.wcl", "wdoc_template.wcl", "wdoc_website.wcl"];
+const WDOC_SITES: &[&str] = &[
+    "wdoc/main.wcl",
+    "wdoc_blog/main.wcl",
+    "wdoc_book/main.wcl",
+    "wdoc_kits/main.wcl",
+    "wdoc_template.wcl",
+    "wdoc_website.wcl",
+];
 
 fn examples_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -192,4 +212,84 @@ fn every_wdoc_example_site_builds() {
             "{site}: build wrote no index.html"
         );
     }
+}
+
+/// Build an example site and hand back its output folder.
+fn build_site(site: &str) -> TempDir {
+    let out = TempDir::new().expect("mkdir tempdir");
+    wcl()
+        .args(["wdoc", "build"])
+        .arg(examples_dir().join(site))
+        .arg("--out")
+        .arg(out.path())
+        .assert()
+        .success();
+    out
+}
+
+fn read(out: &TempDir, file: &str) -> String {
+    std::fs::read_to_string(out.path().join(file)).unwrap_or_else(|e| panic!("read {file}: {e}"))
+}
+
+#[test]
+fn the_blog_example_lists_each_post_everywhere_it_belongs() {
+    let out = build_site("wdoc_blog/main.wcl");
+    for file in [
+        "index.html",
+        "feed.xml",
+        "sitemap.xml",
+        "tags/seeds.html",
+        "authors/mira.html",
+    ] {
+        assert!(
+            read(&out, file).contains("posts/first-sowing.html"),
+            "{file} does not link the first post"
+        );
+    }
+    assert!(!read(&out, "tags/building.html").contains("posts/first-sowing.html"));
+}
+
+#[test]
+fn the_kits_example_gives_each_site_its_own_design() {
+    let out = build_site("wdoc_kits/main.wcl");
+    let paper = read(&out, "omelette.html");
+    let panel = read(&out, "panel/omelette.html");
+    for page in [&paper, &panel] {
+        assert!(page.contains("4 eggs"), "the recipe is missing:\n{page}");
+    }
+    assert!(paper.contains("class=\"paper\"") && !paper.contains("panel-side"));
+    assert!(panel.contains("panel-side") && !panel.contains("class=\"paper\""));
+}
+
+#[test]
+fn the_book_example_makes_its_reference_from_the_command_pages() {
+    let out = build_site("wdoc_book/main.wcl");
+    let table = read(&out, "commands.html");
+    assert!(table.contains("Shows the tasks of a project."), "{table}");
+    // The sidebar gets an entry for each command, on every page.
+    let index = read(&out, "index.html");
+    assert!(index.contains("href=\"commands/run.html\""), "{index}");
+    // The document's version replaces the empty one of the kit.
+    assert!(index.contains("<span>Version 1.2</span>"), "{index}");
+    let run = read(&out, "commands/run.html");
+    assert!(run.contains("--jobs &lt;N&gt;"), "{run}");
+}
+
+#[test]
+fn the_book_example_keeps_its_own_blocks_in_markdown_and_pdf() {
+    let main = examples_dir().join("wdoc_book/main.wcl");
+    let out = TempDir::new().expect("mkdir tempdir");
+    for kind in ["markdown", "pdf"] {
+        wcl()
+            .args(["wdoc", "build", "--type", kind])
+            .arg(&main)
+            .arg("--out")
+            .arg(out.path().join(kind))
+            .assert()
+            .success();
+    }
+    let run = read(&out, "markdown/commands/run.md");
+    assert!(run.contains("| `--jobs <N>` |"), "{run}");
+    let steps = read(&out, "markdown/install.md");
+    assert!(steps.contains("## 1. Get the program"), "{steps}");
 }

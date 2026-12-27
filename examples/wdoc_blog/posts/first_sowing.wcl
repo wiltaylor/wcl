@@ -1,0 +1,19 @@
+post "posts/first-sowing" {
+  title   = "The first sowing"
+  date    = "2026-03-08"
+  author  = "authors/mira"
+  tags    = ["seeds", "spring"]
+  summary = "What went into the trays, and when it should come up."
+
+  p "The windowsill is full. Each tray has a label with the date, because last year we guessed."
+
+  table {
+    rows:
+      | "Crop"    | "Depth" | "Days" |
+      | "Tomato"  | "5 mm"  | "8"    |
+      | "Lettuce" | "3 mm"  | "7"    |
+      | "Bean"    | "40 mm" | "10"   |
+  }
+
+  p "The beans can wait for the bed that Tom describes in [the next post](posts/raised-bed)."
+}

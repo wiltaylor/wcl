@@ -1,0 +1,18 @@
+// The design. A site selects it with `kit = :notebook`. To use it for another
+// site, copy this folder.
+import <wdoc.wcl>
+import "./kinds.wcl"
+import "./layout.wcl"
+import "./style.wcl"
+
+kit notebook {
+  default_template = :notebook
+  theme_toggle     = true
+
+  output "feed.xml"    { render = fn(c: SiteCtx) -> list<Xml> rss(c, map(posts, feed_item)) }
+  output "sitemap.xml" { render = sitemap }
+}
+
+let feed_item = fn(p: PageRef) -> FeedItem {
+  { title: p.title, href: p.href, date: p.data.date, summary: p.data.summary }
+}

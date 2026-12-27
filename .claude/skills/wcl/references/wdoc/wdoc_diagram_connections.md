@@ -66,12 +66,12 @@ The build still succeeds. A picture missing an arrow usually means a typo in an 
 ## Generated endpoints
 
 The stdlib `Edge` connection is declared `@dynamic`. An endpoint may therefore name an id that a
-`wdoc_repeater` or a `wdoc_component` produces at render time, not only a literal block. This is
+`for` or a component produces at render time, not only a literal block. This is
 what makes data-driven ER and class diagrams possible.
 
 ```wcl
 node_table { id = orders  width = 150.0  title = "orders"
-  wdoc_repeater { each = ["id", "user_id"]  as = :c
+  for c in ["id", "user_id"] {
     node_row { id = $"orders_${c}"  p $"${c}: int" }
   }
 }

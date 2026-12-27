@@ -1,0 +1,20 @@
+// A design for documentation. A site selects it with `kit = :manual`. To use
+// it for another manual, copy this folder.
+import <wdoc.wcl>
+import "./blocks.wcl"
+import "./layout.wcl"
+import "./style.wcl"
+
+kit manual {
+  default_template = :manual
+  theme            = :manual
+  accent           = :cyan
+  theme_toggle     = true
+  search           = true
+}
+
+// The library's `nord` theme with a narrower column of text.
+theme manual {
+  extends = :nord
+  metrics { measure = "52rem" }
+}

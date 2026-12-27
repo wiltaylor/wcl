@@ -60,9 +60,7 @@ listing index {
 }
 
 // One page for each tag that a post carries.
-wdoc_repeater {
-  each = page_terms(posts, fn(p: PageRef) -> list<utf8> p.data.tags)
-  as   = :term
+for term in page_terms(posts, fn(p: PageRef) -> list<utf8> p.data.tags) {
   listing $"${tag_page(term.name)}" {
     title = $"Posts about ${term.name}"
     tag   = term.name

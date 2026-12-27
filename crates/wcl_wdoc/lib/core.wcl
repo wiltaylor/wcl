@@ -23,11 +23,14 @@ type Site {
   @children("theme")          themes:      list<ThemeBlock>
   // User-defined reusable templates (declarative markup + slots),
   // instantiated by their own name as bare blocks inside pages.
-  @children("wdoc_component") components:  list<WdocComponent>
+  @children("component")      components:  list<Component>
+  @children("wdoc_component") legacy_components: list<WdocComponent>
   // Document-level `wdoc_repeater`s whose body is `page` blocks: each emits
   // one rendered page per element of `each` (the page's interpolated label
   // becomes the route). See `components.wcl`.
   @children("wdoc_repeater")  generators:  list<WdocRepeater>
+  @children("for")            loops:       list<For>
+  @children("if")             conditions:  list<If>
   // Tagged content deposits gathered by a matching `collect`. Legal at the
   // document root so partials can be scattered across imported files; also
   // legal inside any page (via `ContentBlock`).

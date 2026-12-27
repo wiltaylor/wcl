@@ -369,7 +369,7 @@ them. The full list is in the `wcl_lang` crate docs under "API stability".
 
 - `wcl parse` prints a failed value as `<error: …>` *inside* an otherwise normal-looking tree.
   The diagnostics are on stderr and the exit code is 3; a script reading only stdout sees a
-  complete tree. Values in template bodies (repeater children, a component's `wdoc_body`)
+  complete tree. Values in template bodies (the children of a `for` or `if`, a component's `view`)
   print as `<deferred: …>` and are not errors.
 - Every syntax error is reported in one run, but only one per broken item: the parser skips
   the rest of an item after its first mistake, so `x = [1 2, 3 4]` is one error. Fix and

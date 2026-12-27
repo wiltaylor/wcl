@@ -1,0 +1,49 @@
+// The page of the manual. The parts of the library's `book` layout do most of
+// the work. This file puts them together, and adds a line above the text with
+// the place of the page, and a line below it with the version.
+
+// The document can declare the same name to print its version.
+let manual_version = ""
+
+template manual {
+  slot content: content
+  render = fn(c: TemplateCtx) -> list<Html> {
+    let m = page_metadata(c);
+    html {
+      ...wdoc_part_book_css()
+      ...css_style(:manual)
+      ...wdoc_part_sidebar_with_metadata(c, m)
+      main {
+        class = "book-content"
+        div {
+          class = "book-measure"
+          ...manual_place(c, m)
+          ...slot(c, :content)
+          ...wdoc_part_pagenav_with_metadata(m)
+          ...manual_footer(c)
+        }
+      }
+      ...wdoc_part_book_rail_with_metadata(m)
+    }
+  }
+}
+
+// The sections above the page: "Kiln / Guide / Installation".
+let manual_place = fn(c: TemplateCtx, m: PageMetadata) -> list<Html> html {
+  if len(m.active_path) > 1 {
+    nav {
+      class = "manual-place"
+      aria-label = "Breadcrumb"
+      a c.title { href = "index.html" }
+      for e in m.active_path { span e.label }
+    }
+  }
+}
+
+let manual_footer = fn(c: TemplateCtx) -> list<Html> html {
+  footer {
+    class = "manual-footer"
+    span c.title
+    if manual_version != "" { span manual_version }
+  }
+}

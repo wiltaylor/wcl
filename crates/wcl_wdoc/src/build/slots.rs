@@ -3,13 +3,14 @@
 
 use std::collections::{BTreeMap, HashSet};
 
+use wcl_lang::ast::control::ELSE_KIND;
 use wcl_lang::{Block, DeclName, Document, TypeRef};
 
 use super::check::BuildError;
 use super::sites::{SiteSpec, block_in_site, page_name};
 use crate::kits::literal_default_template;
 use crate::pages::{is_page, type_template};
-use crate::render::{MAX_LOWER_DEPTH, expand_repeater_children, label_string};
+use crate::render::{MAX_LOWER_DEPTH, expand_generator, is_generator, label_string};
 
 #[derive(Clone)]
 /// One `slot` a template declares: its name and the declaring block,
@@ -143,7 +144,7 @@ pub(super) fn validate_slot_contracts(
         let mut content_children = Vec::new();
 
         for child in page.blocks() {
-            if child.kind() == "wdoc_repeater" {
+            if is_generator(child.kind()) {
                 let mut possible_fills = Vec::new();
                 let mut possible_content = false;
                 collect_possible_page_items(
@@ -406,7 +407,7 @@ pub(super) fn validate_component_slot_contracts(doc: &Document) -> Result<(), Bu
                         continue;
                     };
                     for child in fill_children.get(&slot.name).into_iter().flatten() {
-                        if !block_matches_accepted_type(child, accepted) {
+                        if !child.is_contextual() && !block_matches_accepted_type(child, accepted) {
                             return Err(BuildError::BadPage(format!(
                                 "component `{}`: slot `{}` accepts `{accepted}`, but found `{}`",
                                 block.kind(),
@@ -435,7 +436,7 @@ pub(super) fn validate_component_slot_contracts(doc: &Document) -> Result<(), Bu
     }
 
     for root in doc.blocks() {
-        if is_page(&root) || root.kind() == "wdoc_repeater" {
+        if is_page(&root) || is_generator(root.kind()) {
             visit(doc, &root, 0)?;
         }
     }
@@ -495,7 +496,13 @@ pub(super) fn collect_possible_page_items<'a>(
     has_content: &mut bool,
 ) {
     for child in block.blocks() {
-        if child.kind() == "wdoc_repeater" {
+        if child.kind() == ELSE_KIND {
+            // Only one branch of an `if` gives its fills.
+            let mut otherwise = Vec::new();
+            collect_possible_page_items(&child, global_slot_names, &mut otherwise, has_content);
+            otherwise.retain(|fill| fills.iter().all(|f| f.kind() != fill.kind()));
+            fills.append(&mut otherwise);
+        } else if is_generator(child.kind()) {
             collect_possible_page_items(&child, global_slot_names, fills, has_content);
         } else if global_slot_names.contains(child.kind()) {
             fills.push(child);
@@ -509,8 +516,8 @@ pub(super) fn collect_possible_page_items<'a>(
 /// slots. Component instances stay intact — they are ordinary content
 /// handles whose own expansion happens only when the template places them.
 pub(super) fn expand_page_repeaters<'a>(block: Block<'a>, out: &mut Vec<Block<'a>>) {
-    if block.kind() == "wdoc_repeater" {
-        for generated in expand_repeater_children(&block) {
+    if is_generator(block.kind()) {
+        for generated in expand_generator(&block) {
             expand_page_repeaters(generated, out);
         }
     } else {

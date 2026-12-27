@@ -1,0 +1,376 @@
+// Components.
+//
+// Every file, command and error in this chapter was run against the `wcl`
+// CLI before it was written down. The live examples use the components
+// declared below; their `doc_` prefix keeps the names, which are global, out
+// of the other chapters' way.
+
+component doc_field {
+  @inline(0) slot title: utf8
+  slot hint:  utf8 = ""
+  slot error: utf8?
+  view {
+    wf_label title
+    wf_input hint { width = :fill }
+    if error != none { wf_label $"${error}" { class = ["doc_field_error"] } }
+  }
+}
+
+component doc_card {
+  @inline(0) slot heading: utf8
+  slot content: content?
+  slot foot:    content?
+  view {
+    wf_panel {
+      wf_label heading { bold = true }
+      content {}
+      wf_row { align = :right  foot {} }
+    }
+  }
+}
+
+class doc_field_error { color = "#e06c75" }
+
+page wdoc_components {
+  title = "Components"
+
+  chapter_header "Components" {
+    kicker       = "wdoc · reference"
+    reading_time = "12 min read"
+    updated      = "2026-12-25"
+    version      = "wcl 0.43.0-alpha"
+  }
+
+  p "A **component** is a block kind that you make from blocks that exist already. You write its markup once, with named holes in it. From then on you use its name as a block. There is no function to write, and no Rust."
+
+  p "Components work in every place that takes blocks: on a page, in a diagram, and inside the windows and the panels of a [wireframe](wdoc_wireframe). This chapter builds them for wireframes, because that is where most of them live. The rules are the same on a page."
+
+  h2 "One component, used twice"
+
+  p "Save this as `screen.wcl`. It declares one component, a caption over an input field with an optional message, and uses it in a sign-in window:"
+
+  code wcl {
+    filename = "screen.wcl"
+    source = <<'WCL'
+import <wdoc.wcl>
+
+site mock { title = "Mock-ups" }
+
+component field {
+  @inline(0) slot title: utf8
+  slot hint:  utf8 = ""
+  slot error: utf8?
+  view {
+    wf_label title
+    wf_input hint { width = :fill }
+    if error != none { wf_label $"${error}" { class = ["error"] } }
+  }
+}
+
+class error { color = "#e06c75" }
+
+page signin {
+  diagram {
+    width = 720  height = 200
+    wf_window "Sign in" {
+      id = signin
+      wf_grid {
+        field "Email" { hint = "you@example.com" }
+        field "Name"  { error = "Required" }
+      }
+    }
+    dialog "Delete?" {
+      id = confirm  x = 420.0
+      wf_label "This cannot be undone."
+      actions {
+        wf_button "Cancel"
+        wf_button "Delete"
+      }
+    }
+    signin -> confirm
+  }
+}
+WCL
+  }
+
+  code console {
+    source = <<'CONSOLE'
+$ wcl check screen.wcl
+OK
+$ wcl wdoc build screen.wcl --out _site
+wrote 1 page
+CONSOLE
+  }
+
+  p "And here is the drawing:"
+
+  diagram {
+    width = 720  height = 200
+    wf_window "Sign in" {
+      id = signin
+      wf_grid {
+        doc_field "Email" { hint = "you@example.com" }
+        doc_field "Name"  { error = "Required" }
+      }
+    }
+    dialog "Delete?" {
+      id = confirm  x = 420.0
+      wf_label "This cannot be undone."
+      actions {
+        wf_button "Cancel"
+        wf_button "Delete"
+      }
+    }
+    signin -> confirm
+  }
+
+  p "`dialog` is a component too. It comes with wdoc, and [the library](#the-library) lists the others. The rest of the chapter takes the file apart."
+
+  h2 "The declaration"
+
+  p "A `component` sits at the document root, beside your pages. It has a name, a `slot` for each value the caller gives, and one `view` with the markup."
+
+  table {
+    rows:
+      | "Written as"                      | "Means" |
+      | "`slot title: utf8`"              | "A value the caller must give." |
+      | "`slot error: utf8?`"             | "A value the caller may give. It is `none` when absent." |
+      | "`slot hint: utf8 = \"\"`"        | "A value the caller may give, with a default." |
+      | "`@inline(0) slot title: utf8`"   | "A value the caller writes as the first label: `field \"Email\"`. `@inline(1)` takes the second label." |
+      | "`slot content: content`"         | "A hole for blocks. See [Blocks from the caller](#blocks-from-the-caller)." |
+  }
+
+  p "The caller fills a slot with a field of the same name. A caller may also write the field of an `@inline` slot, as in `field { title = \"Email\" }`."
+
+  p "An instance is checked like any other block. An unknown field, a missing value and a value of the wrong type are all errors, and `wcl check` finds them. With `slot count: i64` in the component:"
+
+  code text {
+    source = <<'TEXT'
+  × field 'count' declared as i64 but value is utf8
+    ╭─[t.wcl:9:17]
+  9 │     field "A" { count = "three" }
+    ·                 ───────┬───────
+    ·                        ╰── schema violation
+TEXT
+  }
+
+  h2 "The view"
+
+  p "A `view` holds ordinary blocks. Each instance renders them with its own slot values in scope. Write a slot by its bare name where one value stands alone, and inside `$\"…\"` where it is part of a text:"
+
+  code wcl {
+    source = <<'WCL'
+wf_label title                       # a label
+wf_input hint { width = :fill }      # a label
+wf_label $"${title} (optional)"      # part of a text
+callout title { class = [tone] }     # a field
+WCL
+  }
+
+  p "A bare label is one name. A field of a record is not, so write `wf_label $\"${row.name}\"` and not `wf_label row.name`."
+
+  h3 "Conditions and loops"
+
+  p "`if` puts blocks in the view only when its test is true. `else` and `else if` work as they do in a value. `for` repeats blocks for each element of a list:"
+
+  code wcl {
+    source = <<'WCL'
+component people {
+  slot names: list<utf8>
+  slot you:   utf8 = ""
+  view {
+    for name in names {
+      if name == you {
+        wf_label $"${name} (you)" { bold = true }
+      } else {
+        wf_label name
+      }
+    }
+  }
+}
+WCL
+  }
+
+  p "Both forms work outside a component also: on a page, in a diagram, in a wireframe frame, at the document root and in a `nav`. [Data views](wdoc_data_views#repeating-over-data) shows those places."
+
+  p "The test must be a `bool`. An optional slot is not one, so compare it: `if error != none`. A `let` in the view, or in the body of a loop, names a value that you need more than once."
+
+  callout "A block sees its own fields first" {
+    kind = :info
+    body  = "A name inside a block means a field of that block before it means a slot. In `wf_grid { columns = 3  for c in columns { … } }`, `columns` is the number 3. When a slot has the name of a field that you set there, give the slot's value a second name with `let` at the top of the view. One case needs no care: `wf_input \"\" { value = value }` passes the slot on, as you expect."
+  }
+
+  h2 "Blocks from the caller"
+
+  p "A slot of the type `content` is a hole for blocks. The slot named `content` takes the blocks that the caller nests in the instance. A slot with any other name takes the blocks inside a block of that name. The view places each one with its name and empty braces:"
+
+  code wcl {
+    source = <<'WCL'
+component notice {
+  @inline(0) slot heading: utf8
+  slot content: content?
+  slot foot:    content?
+  view {
+    wf_panel {
+      wf_label heading { bold = true }
+      content {}
+      wf_row { align = :right  foot {} }
+    }
+  }
+}
+WCL
+  }
+
+  demo {
+    diagram = true
+    diagram {
+      width = 300  height = 160
+      doc_card "Newsletter" {
+        wf_label "One message each month."
+        foot {
+          wf_button "Later"
+          wf_button "Subscribe"
+        }
+      }
+    }
+  }
+
+  p "`content?` makes the hole optional. Without the `?`, an instance that leaves it empty is an error. `content<Widget>` accepts only one kind of block. A `wf_row` whose only hole is empty takes no room."
+
+  p "A component can hand its content on to another component. Write `content {}` inside that instance."
+
+  h2 "In a wireframe"
+
+  p "Inside a window, a panel, a row or a grid, **an instance is one widget**. Its view stacks from top to bottom, and the frame around it measures and places the whole. That is why each `field` above is one cell of the grid."
+
+  p "To arrange the widgets of a component in another way, put a `wf_row` or a `wf_grid` in the view."
+
+  p "Every instance takes these fields, and you do not declare them:"
+
+  table {
+    rows:
+      | "Field"                    | "What it does" |
+      | "`id`"                     | "The name that an edge uses: `signin -> confirm`." |
+      | "`x`, `y`, and the anchors" | "The place in the diagram. Inside a frame, the frame decides." |
+      | "`width`"                  | "The least width, or `:fill` for the width that is left. It replaces a width that the view sets." |
+      | "`height`"                 | "The least height. It replaces a height that the view sets." |
+      | "`class`"                  | "The `fill`, `stroke` and `color` of the class go on the component. A stack of widgets gets a box around it." |
+      | "`disabled`"               | "Draws the whole component dimmed." |
+      | "`connect_points`"         | "The sides that edges attach to." |
+      | "`theme`, `accent`, `mode`" | "The theme, for an instance that is not inside another widget." |
+  }
+
+  p "A slot with one of these names takes the field over. The value then goes to your view, and wdoc does nothing with it."
+
+  h3 "Edges to a widget inside"
+
+  p "An edge can start or end at any widget with an `id`, at any depth. A button inside a window can point at the dialog it opens:"
+
+  demo {
+    diagram = true
+    diagram {
+      width = 620  height = 150
+      wf_window "Projects" {
+        wf_row {
+          align = :between
+          wf_label "Atlas"
+          wf_button "Delete" { id = delete_atlas  icon = "lucide.trash-2" }
+        }
+      }
+      dialog "Delete Atlas?" {
+        id = really  x = 360.0  y = 20.0
+        actions {
+          wf_button "Cancel"
+          wf_button "Delete"
+        }
+      }
+      delete_atlas -> really
+    }
+  }
+
+  h3 "Components made of other shapes"
+
+  p "A component may also hold diagram shapes, such as `rect` and `circle`. In a diagram, an instance with an `id` or a position is one group, and its shapes use coordinates from the corner of the group. Without either, its shapes join the diagram as if you had written them there."
+
+  p "Such a component has no place inside a wireframe frame, and the build refuses it. Shapes have sizes of their own, so `width` and `height` on the instance are errors also. Declare a `slot width: f64` and use it in the view."
+
+  h2 "On a page"
+
+  p "On a page, an instance is the blocks of its view, one after the other. An `id` or a `class` on the instance puts a `<div>` with that id and that class around them. The other fields in the table above place things in a diagram, so on a page they are errors:"
+
+  code text {
+    source = <<'TEXT'
+  × error: `x` places a component in a diagram, and `field` is on a page; to
+  │ pass it to the component, declare `slot x` there
+TEXT
+  }
+
+  h2 "The library"
+
+  p "wdoc comes with these components for wireframes. Each is an ordinary `component`, written in the same way as yours, in `wireframe-components.wcl` in the wdoc source. To change one, declare a component with the same name in your document. Yours is then used."
+
+  table {
+    rows:
+      | "Component"     | "Label"       | "Slots" |
+      | "`wf_navbar`"   | "The title"   | "`links`, `active`, and `actions` for widgets at the right-hand end" |
+      | "`wf_tabs`"     | "None"        | "`tabs`, `active`" |
+      | "`wf_table`"    | "None"        | "`columns`, and `rows` as a list of lists of text" |
+      | "`wf_list_row`" | "The title"   | "`detail`, `icon`, and `actions`" |
+      | "`wf_image`"    | "The caption" | "None. Set `width` and `height` on the instance" |
+      | "`wf_textarea`" | "The prompt"  | "`value`, `lines` (4 when absent)" |
+      | "`wf_dialog`, or `dialog`" | "The title" | "`actions` for the buttons. The other nested widgets are the message" |
+  }
+
+  demo {
+    diagram = true
+    diagram {
+      width = 640  height = 440
+      wf_browser "shop.example.com" {
+        wf_navbar "Shop" {
+          links = ["Home", "Orders"]  active = "Orders"
+          actions { wf_button "Log out" { icon = "lucide.log-out" } }
+        }
+        wf_tabs { tabs = ["Open", "Closed"]  active = "Open" }
+        wf_table {
+          columns = ["Item", "Price", "In stock"]
+          rows = [["Tea", "3.00", "yes"], ["Coffee", "4.50", "no"]]
+        }
+        wf_list_row "Order 1042" {
+          detail = "2 items"  icon = "lucide.package"
+          actions { wf_button "Open" }
+        }
+      }
+    }
+  }
+
+  h2 "When something is wrong"
+
+  p "A mistake in a component stops the build. These are the messages you are most likely to meet:"
+
+  table {
+    rows:
+      | "Message"                                        | "Cause" |
+      | "`… is one more label of it, not a block`" | "Two blocks on one line, the first with no braces. Start the second on its own line, or write `wf_button \"A\" {}`." |
+      | "`never places its content slot`"                | "A content slot is declared, and the view does not use it." |
+      | "`has no place for the … inside it`"             | "The caller nested blocks in a component with no `content` slot." |
+      | "`can't go inside a wireframe widget`"           | "A page block or a diagram shape is inside a window or a panel." |
+      | "`the test of an if must be a bool`"             | "The test is an optional value. Compare it with `none`." |
+      | "`has the name of a built-in block`"             | "The renderer has a block of that name already." |
+      | "`is declared more than once`"                   | "Two components have one name." |
+  }
+
+  p "A component that contains itself is legal, and two limits stop it. [Data views](wdoc_data_views#expansion-limits) gives them."
+
+  h2 "The older spelling"
+
+  p "Older documents write `wdoc_component` for `component`, `wdoc_body` for `view`, `wdoc_content` for `content {}`, and `wdoc_repeater { each = list  as = :name … }` for `for name in list { … }`. The two spellings mean the same, and a document may use both. `wdoc_slot name` is a slot with no type, and its value is not checked."
+
+  h2 "Where to go next"
+
+  list {
+    li "[Wireframes](wdoc_wireframe). The widgets a component is made of, and how a frame arranges them."
+    li "[Data views](wdoc_data_views). Components that render data, and `wdoc_instance`, which picks a component by a value."
+    li "[Writing your own blocks](wdoc_extending). When a drawing needs computed geometry, and a component is not enough."
+    li "[Decorators](lang_decorators#declares-kind). The language feature under `component`."
+  }
+}

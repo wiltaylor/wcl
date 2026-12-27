@@ -59,6 +59,11 @@ impl Printer {
         self.print_leading_trivia(&b.leading_trivia);
         self.write_indent();
         self.print_decorators_inline(&b.decorators);
+        if self.print_control(b) {
+            self.print_trailing_comment(&b.trailing_comment);
+            self.newline();
+            return;
+        }
         if let Some(slot) = &b.slot_decl {
             self.push("slot ");
             if let Some(name) = b.labels.first() {

@@ -1,0 +1,13 @@
+// What a recipe is. This belongs to the content, so both kits can use it.
+@block("recipe")
+type Recipe extends Page {
+  @default(:recipe) template: symbol
+  @doc("How many people it feeds.")
+  serves:      u32
+  @doc("The time from start to table, in minutes.")
+  minutes:     u32
+  ingredients: list<utf8>
+}
+
+// Every recipe, the quickest first.
+let recipes = sort_by(site_pages(:recipe), fn(p: PageRef) -> u32 p.data.minutes)

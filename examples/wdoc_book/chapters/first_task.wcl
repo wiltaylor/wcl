@@ -1,0 +1,30 @@
+page first_task {
+  title = "Your first task"
+  h1 "Your first task"
+  p "Kiln reads the file `kiln.wcl` in the current folder."
+
+  h2 "Write the task"
+  code wcl {
+    filename = "kiln.wcl"
+    source   = <<'SRC'
+      task build {
+        inputs  = ["src/*.c"]
+        command = "cc -o app src/*.c"
+      }
+
+      task test {
+        needs   = ["build"]
+        command = "./app --self-test"
+      }
+      SRC
+  }
+
+  h2 "Run it"
+  p "Name the task that you want. Kiln runs `build` first, because `test` needs it."
+  code bash { source = "kiln run test" }
+
+  callout "The second run is faster" {
+    kind = :tip
+    body = "If no file in `inputs` changed, Kiln does not run the task again."
+  }
+}

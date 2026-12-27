@@ -518,7 +518,7 @@ CONSOLE
 
   h2 "Dynamic endpoints"
 
-  p "Every rule above assumes an operand names a block that exists in the file. Sometimes it cannot: a repeater or a component the host expands generates the other end at consume time. `@dynamic` on the declaration relaxes exactly that assumption."
+  p "Every rule above assumes an operand names a block that exists in the file. Sometimes it cannot: a loop or a component the host expands generates the other end at consume time. `@dynamic` on the declaration relaxes exactly that assumption."
 
   code wcl {
     filename = "dyn.wcl"
@@ -567,7 +567,7 @@ connection Edge: &SvgBlock -> &SvgBlock : EdgeKind
 WCL
   }
 
-  p "A diagram's `a -> b` may name a shape a repeater has not produced yet, so the build matches unresolved ids against the rendered shape ids and warns about the ones that match nothing. Leave `@dynamic` off for a connection whose endpoints are always literal. That check is the only thing standing between a typo and a silently missing edge. [Connections and routing](wdoc_diagram_connections) covers the diagram side."
+  p "A diagram's `a -> b` may name a shape a loop has not produced yet, so the build matches unresolved ids against the rendered shape ids and warns about the ones that match nothing. Leave `@dynamic` off for a connection whose endpoints are always literal. That check is the only thing standing between a typo and a silently missing edge. [Connections and routing](wdoc_diagram_connections) covers the diagram side."
 
   h2 "Referential integrity"
 

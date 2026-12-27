@@ -3,148 +3,85 @@
 A *data view* renders page content from a WCL **data structure** rather than from hand-written
 blocks. Declare the data once; derive every card, table, chart and page from it.
 
-Ten block kinds do this work, grouped into the seven rows below. All are `@native` — their
+These block kinds do the work. All are `@native` — their
 semantics (slot binding, body expansion, iteration, reference resolution) live in Rust, not in
 a WCL `lower`.
 
 | Block | What it does |
 | --- | --- |
-| `wdoc_component` | Declare a reusable fragment with named slots. |
-| `wdoc_repeater` | Render a body once per element of a list. |
+| `component` | Declare a reusable fragment with named slots: [`wdoc_components.md`](wdoc_components.md). |
+| `for` / `if` | Render a body once per element of a list, or on a condition. |
 | `wdoc_instance` | Render the component named by a *value*. |
-| `wdoc_content` | Mark where an instance's own nested blocks land. |
 | `partial` / `collect` | Scatter tagged content; gather it somewhere else. |
 | `body` / `project` | Attach content to a data record; render it by reference. |
 | `type_table` / `block_reference` | Generate property tables from a schema. |
 
-## Components
+## A component over data
 
 ```wcl
-wdoc_component metric_card {
-  wdoc_slot label
-  wdoc_slot value
-  wdoc_slot status { default = "note" }     // a default makes the slot optional
-  wdoc_body {
-    callout $"${label}" { class = [status]  body = $"Currently at **${value}%**" }
+component metric_card {
+  @inline(0) slot label: utf8
+  slot value:  f64
+  slot status: utf8 = "note"
+  view {
+    callout label { class = [status]  body = $"Currently at **${value}%**" }
   }
 }
 
-// Instantiate by the component's own name, anywhere a block is legal:
-metric_card { label = "CPU"  value = 42  status = "warning" }
-metric_card { label = "Memory"  value = 88 }        // status defaults to "note"
-```
-
-**Slot values reach text through `$"…${slot}…"` interpolated strings — note the `$` prefix.**
-A plain `"…"` is literal. A bare reference in a field position (`class = [status]`) needs no
-prefix.
-
-### Typed slots
-
-`slot name: Type` is the current spelling, and it preserves the type. `wdoc_slot name` is the
-older untyped one. A component may use either — the derived kind schema reads both.
-
-```wcl
-wdoc_component badge {
-  slot label: utf8
-  slot tone:  utf8 = "note"
-  slot loud:  bool = false
-  wdoc_body { callout $"${label}" { class = [tone]  body = "…" } }
+for m in metrics {
+  metric_card $"${m.name}" { value = m.pct  status = m.sev }
 }
 ```
 
-### Content slots — nested-block holes
-
-A slot typed `content` is a **block hole**, not a scalar. The instance fills it with a bare
-block of that name, and the body places it by writing the name:
-
-```wcl
-wdoc_component split_card {
-  slot header: content
-  slot body:   content
-  wdoc_body {
-    column {
-      header {}                       // the header fill lands here
-      body {}                         // the body fill lands here
-    }
-  }
-}
-
-split_card {
-  header { h2 "Named header" }
-  body   { p "Named body." }
-}
-```
-
-`content?` makes the hole optional, `content*` repeatable, and `content<T>` restricts the
-child kind or interface it accepts.
-
-For a component that frames *whatever* the caller nests — one unnamed hole — use
-`wdoc_content` instead:
-
-```wcl
-wdoc_component panel {
-  wdoc_slot title
-  wdoc_body {
-    h3 $"${title}"
-    wdoc_content                      // the instance's own nested blocks render here
-  }
-}
-
-panel { title = "Notes"
-  p "Anything nested in the instance renders at wdoc_content."
-  list { li "including lists" }
-}
-```
-
-### Why an instance validates like any other block
-
-`wdoc_component` carries `@declares_kind`, the language feature meaning "instances of this
-type declare block kinds of their own". So `metric_card { … }` gets a **derived schema**: an
-undeclared slot is an unknown field, and an unfilled defaultless slot is a missing required
-one. There is no component vocabulary inside the language — see
-[`../language/lang_decorators.md`](../language/lang_decorators.md).
-
-A `wdoc_body` is `@schemaless`, because a template's blocks only have meaning once expanded at
-an instance site (a component used inside a diagram legitimately holds `SvgBlock`s).
+Slots, content holes and the rules of a view are in [`wdoc_components.md`](wdoc_components.md).
+An instance has a **derived schema**: an unknown slot, a missing one and a value of the wrong type
+are ordinary schema errors.
 
 ### Expansion limits
 
 - **32 levels deep.** A component whose body instantiates itself once renders a depth marker
   in place of content past 32 levels; the build still succeeds.
 - **100,000 generated blocks per expansion tree** — everything one authored instance or
-  repeater generates, nested components and repeaters included. Past it the build fails (exit 3)
+  loop generates, nested components and loops included. Past it the build fails (exit 3)
   with `wcl::eval::expansion_limit`: ``expanding the `@contextual` block 'fan' exceeded the
   limit of 100000 generated blocks``. A body that instantiates itself twice doubles per level
-  and hits this, not the depth cap; so does a `wdoc_repeater` over 1,000 items nested in
+  and hits this, not the depth cap; so does a `for` over 1,000 items nested in
   another over 1,000.
 
-## Repeating over data — `wdoc_repeater`
+## Repeating and choosing — `for`, `if`
 
 ```wcl
-wdoc_repeater { each = metrics  as = :m
-  metric_card { label = m.name  value = m.pct  status = m.sev }
+for m in metrics {
+  if m.pct > 80.0 {
+    callout $"${m.name}" { kind = :warning }
+  } else {
+    p $"${m.name} is fine."
+  }
 }
 ```
 
-`each` is any list expression; `as` is a **symbol** naming the loop binding. `each` is read
-dynamically, so the validator does not type-check its elements — a wrong field name on the
-binding surfaces at build time, not at `wcl check`.
+The list is any expression. `none` and an empty list render nothing; another non-list is a build
+error. The test must be a `bool`. The body is not checked by `wcl check`, because its names bind
+only at expansion: a wrong field name on the loop variable is a **build** error.
 
-**A repeater is the one iteration concept at every level of a document:**
+`wdoc_repeater { each = list  as = :m … }` is the older spelling of `for`.
+
+**One loop works at every level of a document:**
 
 - Inside a page (or a `diagram` / `container`) its body is content blocks (or shapes).
+- Inside a `wf_*` frame its body is widgets.
 - **At the document root** its body is `page` blocks — one rendered page per element.
 - **Inside a `nav` or an `item`** its body is `item` blocks — one nav entry per element.
 
 ```wcl
-wdoc_repeater { each = containers  as = :c
+for c in containers {
   page $"cont_${c.id}" { title = c.name  h1 $"${c.name}" }
 }
 
 site docbook {
   nav {
     item "Containers" {
-      wdoc_repeater { each = containers  as = :c
+      for c in containers {
         item $"${c.name}" { page = $"cont_${c.id}" }
       }
     }
@@ -156,8 +93,7 @@ A generated page's **route is its interpolated label**, so it must be one or mor
 names of `A-Za-z0-9_-` separated by `/`, and be unique within the site. Build a slug from prose with
 `to_lower(replace(s, " ", "-"))`.
 
-Components and repeaters compose in both directions: a repeater may sit in a component body
-and iterate a list-valued slot, and a component may be instantiated in a repeater body.
+Components and loops compose in both directions.
 
 ### Lists of pages, and tag pages
 
@@ -169,38 +105,36 @@ by name.
 let posts = reverse(sort_by(site_pages(:post), fn(p: PageRef) -> utf8 p.data.date))
 
 page index {
-  wdoc_repeater { each = posts  as = :p
+  for p in posts {
     p $"${p.data.date} [${p.title}](${p.name})"
   }
 }
-wdoc_repeater {
-  each = page_terms(posts, fn(p: PageRef) -> list<utf8> p.data.tags)
-  as   = :t
+for t in page_terms(posts, fn(p: PageRef) -> list<utf8> p.data.tags) {
   page $"tags/${t.name}" {
-    wdoc_repeater { each = t.pages  as = :p
+    for p in t.pages {
       p $"[${p.title}](${p.name})"
     }
   }
 }
 ```
 
-`site_pages` leaves out generated pages (the tag pages above), so a page repeater can read it
+`site_pages` leaves out generated pages (the tag pages above), so a loop that makes pages can read it
 without a cycle. `TemplateCtx.pages` has them.
 
 ## Render by reference — `wdoc_instance`
 
 `wdoc_instance` renders the component named by the **value** of its `component` field, so one
-repeater can emit a *different* component per element:
+loop can emit a *different* component per element:
 
 ```wcl
-wdoc_repeater { each = widgets  as = :row
+for row in widgets {
   wdoc_instance { component = row.kind  label = row.label  value = row.value }
 }
 ```
 
 The instance's like-named fields fill the target's slots, falling back to each slot's
-`default`. It is `@schemaless`, so the forwarded fields need no static schema — which also
-means a typo in one is silently dropped rather than reported.
+`default`. It is `@schemaless`, so a typo in a forwarded field is dropped, not reported. A name
+that is no component is a build error.
 
 ## Scatter and collect — `partial` / `collect`
 
@@ -216,6 +150,8 @@ page summary {
 
 A `partial` is **invisible where it is defined** unless `show_here = true`. The tag is a
 symbol label on both blocks.
+
+A `collect` whose tag has no `partial` is a build error.
 
 Two limits. First, collection is **document-global but import-shallow**: it reaches the root
 document and every file a *top-level* `import` pulls in. It does not reach a file imported
@@ -239,7 +175,7 @@ server web01 { region = "us-east"
 }
 
 page fleet {
-  wdoc_repeater { each = servers  as = :s
+  for s in servers {
     h2 $"${s.name}"
     project { from = s.overview }                   // render THIS record's body
   }
@@ -266,7 +202,7 @@ that projects itself.
 
 ## Schema-reflected tables — `type_table` and `block_reference`
 
-These two are ordinary `wdoc_component`s shipped in the stdlib, built on the `type_fields`,
+These two are ordinary components shipped in the stdlib, built on the `type_fields`,
 `child_types` and `decorator_arg` reflection builtins. The docs cannot drift from the schema
 because they *are* the schema.
 

@@ -84,8 +84,8 @@ Gotchas:
 - Both `heading` and `body` run through the inline-pattern engine, so `**bold**`,
   `` `code` ``, `[links](page)`, `:icons:` and `$math$` work in either.
 - `body` is one string field, so a callout holds prose — not a list, a code block or a
-  diagram. For a framed container of arbitrary blocks, use a `wdoc_component` with a
-  `wdoc_content` slot ([`wdoc_data_views.md`](wdoc_data_views.md)).
+  diagram. For a framed container of arbitrary blocks, use a `component` with a
+  `content` slot ([`wdoc_components.md`](wdoc_components.md)).
 - The default icons come from the bundled Lucide pack and need no `iconset` declaration, on
   the web and in PDF alike.
 - In PDF the box paints one shaped heading over one shaped body, so prose flattens into it.

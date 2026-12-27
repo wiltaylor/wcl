@@ -1,0 +1,26 @@
+page how_it_runs {
+  title = "How Kiln runs a task"
+  h1 "How Kiln runs a task"
+  p "Kiln makes the same decision for each task."
+
+  diagram {
+    width  = 460
+    height = 350
+    desc   = "Kiln runs a task only when its inputs changed"
+
+    process    "Run what it needs" { id = needs    x = 20.0   y = 10.0   width = 170.0  height = 44.0 }
+    decision   "Inputs changed?"   { id = changed  x = 20.0   y = 94.0   width = 170.0  height = 80.0 }
+    process    "Run the command"   { id = run      x = 30.0   y = 214.0  width = 150.0  height = 44.0 }
+    terminator "Use the last result" { id = keep     x = 280.0  y = 112.0  width = 170.0  height = 44.0 }
+    terminator "Done"                { id = done     x = 55.0   y = 298.0  width = 100.0  height = 44.0 }
+
+    needs   -> changed :flow
+    changed -> run     :yes
+    changed -> keep    :no
+    run     -> done    :flow
+  }
+
+  h2 "Tasks at the same time"
+  since "1.2"
+  p "Tasks that do not need each other can run at the same time. The option `--jobs` of [`kiln run`](commands/run) sets how many."
+}

@@ -79,6 +79,15 @@ impl<'a> Scope<'a> {
         &self.frames
     }
 
+    /// The value an expansion bound to `name` — a component's parameter or
+    /// a loop variable — innermost first. Never a field or a `let`.
+    pub(crate) fn binding(&self, name: &str) -> Option<&Value> {
+        self.frames.iter().rev().find_map(|frame| {
+            let bindings = frame.bindings.as_deref()?;
+            bindings.iter().find(|(n, _)| n == name).map(|(_, v)| v)
+        })
+    }
+
     /// Build a `Scope` from an arbitrary slice of frames. Used by
     /// `self_dataref` / `parent_dataref` to construct the scope visible
     /// from a parent frame.

@@ -93,6 +93,8 @@ const NATIVE_DISPATCH: &[NativeKind] = &[
     every("demo"),
     every("diagram"),
     every("wdoc_repeater"),
+    every("for"),
+    every("if"),
     every("wdoc_instance"),
     every("wdoc_content"),
     // Side-by-side layout is a CSS grid, so only HTML reproduces it — but
@@ -143,6 +145,8 @@ const NATIVE_DISPATCH: &[NativeKind] = &[
     every("tree_node"),
     // ── Wireframe widgets (crate::blocks::diagram::wireframe) ───────────────────────
     every("wf_label"),
+    every("wf_icon"),
+    every("wf_divider"),
     every("wf_button"),
     every("wf_input"),
     every("wf_dropdown"),

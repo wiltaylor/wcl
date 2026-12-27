@@ -87,6 +87,7 @@ site showcase {
       item "Icons"     { page = icons }
       item "Video"     { page = video }
       item "Wireframe" { page = wireframe }
+      item "Components" { page = components }
     }
     item "About"  { page = about }
     item "Source" { href = "https://github.com/wiltaylor/wcl" }
@@ -172,6 +173,7 @@ import "./pages/tilemap.wcl"
 import "./pages/dopesheet.wcl"
 import "./pages/map.wcl"
 import "./pages/wireframe.wcl"
+import "./pages/components.wcl"
 import "./pages/docs.wcl"
 import "./pages/blog.wcl"
 import "./pages/presentation.wcl"
