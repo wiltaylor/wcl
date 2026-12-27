@@ -3,6 +3,8 @@ from typing import Any, final
 
 from ._errors import WclError
 
+__all__ = ["Block", "Document", "Field", "_panic", "format_source", "set_field"]
+
 @final
 class Document:
     @staticmethod

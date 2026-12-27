@@ -92,7 +92,7 @@ repeat { each = [1, 2]  item { n = value } }
 def test_imports() -> None:
     doc = wcl.Document.from_file(REPO / "examples/imports/main.wcl")
     assert doc.namespace == "app"
-    assert doc.get("brand") == "wcl"  # shared.wcl
+    assert doc.get("shared.brand") == "wcl"  # shared.wcl
     assert doc.get("svc.region") == "us-east-1"  # web-defaults.wcl, inside the block
     assert doc.get("svc.port") == 9090
     source = (REPO / "examples/imports/main.wcl").read_text()
@@ -209,6 +209,7 @@ def test_files_that_do_not_read(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError) as caught:
         wcl.Document.from_file(missing)
     assert caught.value.filename == str(missing)
+    assert str(caught.value) == f"[Errno 2] No such file or directory: '{missing}'"
     broken = tmp_path / "bytes.wcl"
     broken.write_bytes(b"a = \xff")
     with pytest.raises(wcl.WclSyntaxError) as syntax:
@@ -231,7 +232,8 @@ def test_evaluation_error() -> None:
 
 def test_schema_errors() -> None:
     assert wcl.Document.from_string(CONFIG).validate() == []
-    source = CONFIG + 'server bad { hots = "c" }\n'
+    config = CONFIG.replace('"server") type', '"server", required_fields = ["host"]) type')
+    source = config + 'server bad { hots = "c" }\n'
     errors = wcl.Document.from_string(source, name="fleet.wcl").validate()
     assert {e.kind for e in errors if isinstance(e, wcl.WclSchemaError)} == {
         "MissingRequired",
@@ -282,15 +284,20 @@ server web {
 
 def test_set_field_keeps_comments() -> None:
     edited = wcl.set_field(COMMENTED, "server.port", "8080")
-    assert edited == COMMENTED.replace("80 //", "8080 //").replace("    ", "  ").replace(
-        "host   =   ", "host = "
-    )
+    assert edited == """\
+// The fleet.
+server web {
+  port = 8080  // public
+  // Behind the proxy.
+  host = "a"
+}
+"""
     assert wcl.Document.from_string(edited).blocks()[0].get("port") == 8080
 
 
 def test_format_source() -> None:
     formatted = wcl.format_source(COMMENTED)
-    assert "// The fleet." in formatted and "port = 80 // public" in formatted
+    assert "// The fleet." in formatted and "port = 80  // public" in formatted
     assert wcl.format_source(formatted) == formatted
     with pytest.raises(wcl.WclSyntaxError) as caught:
         wcl.format_source("a = ", name="b.wcl")

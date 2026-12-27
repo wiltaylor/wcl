@@ -113,8 +113,11 @@ pub(crate) fn parse(py: Python<'_>, error: &ParseError, path: Option<&Path>) -> 
         ParseError::Syntax(first) => raised(syntax(py, first)),
         ParseError::Io(io) => match io.raw_os_error() {
             Some(code) => {
-                let path = path.map(Path::to_path_buf);
+                let path = path.map(|p| p.as_os_str().to_os_string());
+                // Rust ends the text with the number, which Python adds too.
                 let text = io.to_string();
+                let text = text.split(" (os error").next().unwrap_or_default();
+                let text = text.to_string();
                 // Python makes the subclass (`FileNotFoundError`, …) from the
                 // number: `errno`, or the fourth argument on Windows.
                 if cfg!(windows) {

@@ -155,7 +155,7 @@ PYTHON
     source = <<'CONSOLE'
 $ python edit.py
 5433
-OUTPUT
+fleet.wcl:23:3: field 'port' declared as u16 but value is utf8
 typo.wcl 1
 CONSOLE
   }

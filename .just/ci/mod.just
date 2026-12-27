@@ -22,7 +22,7 @@ main:
 
 # Everything a change must pass before it can merge: fmt, lint, API docs, tests, the Python library, doc builds
 [group('ci')]
-check: fmt-check workspace-lint workspace-doc workspace-test python-test docs-build docs-relative-urls
+check: fmt-check workspace-lint workspace-doc workspace-test docs-build docs-relative-urls python-test
 
 # The affected-tests selector for card validation. TERRARIUM_CHANGED_FILES
 # holds the changed files (repo-relative; newlines, spaces or commas between
