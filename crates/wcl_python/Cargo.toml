@@ -1,0 +1,34 @@
+[package]
+name = "wcl_python"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Python bindings for the WCL language library"
+publish = false
+
+# The extension module inside the `wcl` Python package (`wcl._wcl`). It has no
+# Rust tests: a test binary would have to link libpython. The tests are Python
+# (`tests/`, run by `just python-test`).
+[lib]
+name = "_wcl"
+crate-type = ["cdylib"]
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+wcl_lang = { workspace = true }
+miette = { workspace = true }
+# `abi3-py311`: one build serves CPython 3.11 and every later version.
+# `extension-module`: never link libpython. maturin asks for the same through
+# an environment variable, but a plain `cargo build --workspace` does not, and
+# it must link on a machine that has no Python development files.
+pyo3 = { version = "0.30", features = ["abi3-py311", "extension-module"] }
+
+[build-dependencies]
+pyo3-build-config = "0.30"
+
+[lints]
+workspace = true
