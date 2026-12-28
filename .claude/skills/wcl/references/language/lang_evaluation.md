@@ -185,7 +185,7 @@ $ wcl get deep.wcl x        # @schemaless x = fold(range(0, 30000), 0, fn(v: any
 wcl::eval::value_depth_exceeded
 
   × value nesting limit exceeded (max 640 levels)
-   ╭─[deep.wcl:1:69]
+   ╭─[deep.wcl:1:68]
  1 │ @schemaless x = fold(range(0, 30000), 0, fn(v: any, i: i64) -> any [v])
    ·                                                                    ─┬─
    ·                                                                     ╰── the value built here nests too deeply
