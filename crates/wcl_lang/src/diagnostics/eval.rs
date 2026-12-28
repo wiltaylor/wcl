@@ -286,6 +286,30 @@ pub enum EvalError {
         span: SourceSpan,
     },
 
+    #[error("value nesting limit exceeded (max {max} levels)")]
+    #[diagnostic(
+        code(wcl::eval::value_depth_exceeded),
+        help(
+            "a value can hold others inside it only this deep; add to one list instead of wrapping the last result in a new value"
+        )
+    )]
+    /// An expression built a list, record, variant or closure that nests
+    /// deeper than the evaluator allows. Everything that walks a value,
+    /// dropping it included, recurses once per level, so a deeper one
+    /// could overflow the thread's stack.
+    ValueDepthExceeded {
+        /// The limit that was exceeded.
+        max: usize,
+        #[doc(hidden)]
+        #[source_code]
+        /// The file the error was raised in, when known. Read it
+        /// through [`EvalError::origin`].
+        origin: Option<Arc<DiagnosticSource>>,
+        #[label("the value built here nests too deeply")]
+        /// Source span the diagnostic points at.
+        span: SourceSpan,
+    },
+
     #[error("no match arm fits the value")]
     #[diagnostic(code(wcl::eval::match_no_arm))]
     /// No arm of a `match` matched the scrutinee, and no arm was a
@@ -854,6 +878,7 @@ impl EvalError {
             | Self::CallDepthExceeded { origin, .. }
             | Self::CallLimitExceeded { origin, .. }
             | Self::EvalDepthExceeded { origin, .. }
+            | Self::ValueDepthExceeded { origin, .. }
             | Self::MatchNoArm { origin, .. }
             | Self::GuardNotBool { origin, .. }
             | Self::UnknownUnion { origin, .. }
@@ -891,6 +916,7 @@ impl EvalError {
             | Self::CallDepthExceeded { origin, .. }
             | Self::CallLimitExceeded { origin, .. }
             | Self::EvalDepthExceeded { origin, .. }
+            | Self::ValueDepthExceeded { origin, .. }
             | Self::MatchNoArm { origin, .. }
             | Self::GuardNotBool { origin, .. }
             | Self::UnknownUnion { origin, .. }
@@ -1055,6 +1081,15 @@ impl EvalError {
     /// Build an [`EvalError::EvalDepthExceeded`].
     pub(crate) fn eval_depth_exceeded(max: usize, span: crate::ast::Span) -> Self {
         Self::EvalDepthExceeded {
+            max,
+            origin: None,
+            span: span_to_miette(span),
+        }
+    }
+
+    /// Build an [`EvalError::ValueDepthExceeded`].
+    pub(crate) fn value_depth_exceeded(max: usize, span: crate::ast::Span) -> Self {
+        Self::ValueDepthExceeded {
             max,
             origin: None,
             span: span_to_miette(span),

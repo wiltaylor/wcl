@@ -41,7 +41,7 @@ use super::eval_ops::as_bool;
 use super::eval_stack::MAX_EVAL_DEPTH;
 use super::expr_nodes::{ExprNode, visit_expr_nodes};
 use super::imports::is_system_source;
-use super::{Decorator, Document, ResolvedType, match_pat, span_of};
+use super::{Decorator, Document, ResolvedType, match_pat, span_of, value_depth};
 
 /// The variant an element becomes.
 const ELEMENT: &str = "Element";
@@ -771,7 +771,8 @@ impl Document {
         };
         self.eval_markup_body(&markup.body, within, &mut root, ctx)
             .map_err(origin)?;
-        Ok(Value::List(Arc::new(root.children)))
+        let span = markup.span;
+        value_depth::checked(Value::List(Arc::new(root.children)), span).map_err(origin)
     }
 
     /// Evaluate a body into the element it belongs to.
@@ -1023,9 +1024,11 @@ impl Document {
     ) -> Result<(), EvalError> {
         match value {
             Value::None => Ok(()),
-            Value::List(items) => items
-                .iter()
-                .try_for_each(|item| self.splice(vocabulary, item.clone(), span, children)),
+            Value::List(items) => crate::stack::with_room(|| {
+                items
+                    .iter()
+                    .try_for_each(|item| self.splice(vocabulary, item.clone(), span, children))
+            }),
             Value::Variant { ref union, .. }
                 if *union == vocabulary.union
                     || super::types::value_matches_type_ref(

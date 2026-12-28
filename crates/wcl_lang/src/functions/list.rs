@@ -697,7 +697,7 @@ fn sort_connected_level(items: Vec<Value>, edges: &[Value]) -> Vec<Value> {
                 })
                 .cloned()
                 .collect();
-            recurse_sort_children(items[i].clone(), &sub_edges)
+            crate::stack::with_room(|| recurse_sort_children(items[i].clone(), &sub_edges))
         })
         .collect()
 }
@@ -783,7 +783,7 @@ fn collect_descendant_ids(item: &Value) -> HashSet<String> {
     }
     if let Some(children) = item_children(item) {
         for c in children {
-            out.extend(collect_descendant_ids(c));
+            out.extend(crate::stack::with_room(|| collect_descendant_ids(c)));
         }
     }
     out

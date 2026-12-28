@@ -63,6 +63,26 @@ fn parse_reports_eval_errors_on_stderr_and_exits_3() {
 }
 
 #[test]
+fn a_value_that_nests_too_deep_is_an_error_not_a_crash() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("deep.wcl");
+    std::fs::write(
+        &path,
+        "@schemaless x = fold(range(0, 30000), 0, fn(v: any, i: i64) -> any [v])\n",
+    )
+    .expect("write");
+    wcl()
+        .arg("get")
+        .arg(&path)
+        .arg("x")
+        .assert()
+        .code(3)
+        .stderr(predicate::str::contains(
+            "value nesting limit exceeded (max 640 levels)",
+        ));
+}
+
+#[test]
 fn check_reports_syntax_error_and_exits_nonzero() {
     let tmp = TempDir::new().expect("mkdir tempdir");
     let file = tmp.path().join("bad.wcl");

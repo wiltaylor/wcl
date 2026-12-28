@@ -11,10 +11,14 @@
 //! process. A 2 MiB thread (Rust's default for spawned threads, and the
 //! LSP's workers) is the smallest the guard is sized for.
 //!
-//! The guard only measures; it never grows the stack onto the heap.
-//! Growing would turn a depth error into unbounded memory use, and the
-//! counted caps already bound every legitimate document well inside an
+//! That guard only measures; evaluation never grows the stack onto the
+//! heap. Growing would turn a depth error into unbounded memory use, and
+//! the counted caps already bound every legitimate document well inside an
 //! 8 MiB main-thread stack.
+//!
+//! Walking a finished value (comparing, printing, converting it) is the
+//! exception. It has no error to report, and the cap on a value's depth
+//! bounds what it can take, so it runs [`with_room`].
 
 /// Stack that must still be free when a guarded recursion point is
 /// entered. Covers the frames between one guarded point and the next —
@@ -26,6 +30,26 @@ const RESERVE: usize = 256 * 1024;
 /// `false` when the platform can't say how much is left.
 pub(crate) fn is_low() -> bool {
     remaining().is_some_and(|left| left < RESERVE)
+}
+
+/// `true` when `bytes` more of this thread's stack can be used, with
+/// some to spare.
+pub(crate) fn has(bytes: usize) -> bool {
+    remaining().is_none_or(|left| left >= bytes + RESERVE / 4)
+}
+
+/// Stack [`with_room`] adds when the thread's own runs low.
+const EXTRA: usize = 2 * 1024 * 1024;
+
+/// Run one level of a walk over a value, on a fresh piece of stack when
+/// this thread's [is low](is_low). Only for recursion a cap already
+/// bounds: each level that starts low takes [`EXTRA`] from the heap.
+pub(crate) fn with_room<R>(level: impl FnOnce() -> R) -> R {
+    if is_low() {
+        stacker::grow(EXTRA, level)
+    } else {
+        level()
+    }
 }
 
 #[cfg(not(target_os = "linux"))]
