@@ -327,6 +327,19 @@ pub(crate) fn format_value(v: &Value) -> String {
         Value::Utf16(units) => String::from_utf16_lossy(units),
         Value::Utf32(chars) => chars.iter().collect(),
         Value::PendingUnit { magnitude, unit } => format!("{}{unit}", format_value(magnitude)),
+        Value::Function(_) => "<fn>".to_string(),
+        Value::DataPath { kind, segments } => {
+            format!("&{}<{kind}>", segments.join("."))
+        }
+        Value::List(_) | Value::Tensor { .. } | Value::Variant { .. } | Value::Record { .. } => {
+            crate::stack::with_room(|| format_nested(v))
+        }
+    }
+}
+
+/// [`format_value`] for the values that hold others.
+fn format_nested(v: &Value) -> String {
+    match v {
         Value::List(items) => {
             let parts: Vec<String> = items.iter().map(format_value).collect();
             format!("[{}]", parts.join(", "))
@@ -355,7 +368,6 @@ pub(crate) fn format_value(v: &Value) -> String {
                 }
             }
         }
-        Value::Function(_) => "<fn>".to_string(),
         Value::Record { ty, fields } => {
             let parts: Vec<String> = fields
                 .iter()
@@ -363,8 +375,6 @@ pub(crate) fn format_value(v: &Value) -> String {
                 .collect();
             format!("{} {{ {} }}", ty.join("."), parts.join(", "))
         }
-        Value::DataPath { kind, segments } => {
-            format!("&{}<{kind}>", segments.join("."))
-        }
+        scalar => format_value(scalar),
     }
 }

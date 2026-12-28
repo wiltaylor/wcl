@@ -401,7 +401,9 @@ pub(crate) fn coerce_value_to_type(
         (Value::List(items), TypeRef::List(inner)) => {
             let mut out = Vec::with_capacity(items.len());
             for it in std::sync::Arc::unwrap_or_clone(items) {
-                out.push(coerce_value_to_type(doc, it, inner, span)?);
+                out.push(crate::stack::with_room(|| {
+                    coerce_value_to_type(doc, it, inner, span)
+                })?);
             }
             Ok(Value::List(std::sync::Arc::new(out)))
         }
@@ -429,7 +431,9 @@ pub(crate) fn coerce_value_to_type(
             {
                 for (k, v) in std::sync::Arc::unwrap_or_clone(fields) {
                     let nv = match decl_fields.iter().find(|f| f.name == k) {
-                        Some(f) => coerce_value_to_type(doc, v, &f.ty, span)?,
+                        Some(f) => crate::stack::with_room(|| {
+                            coerce_value_to_type(doc, v, &f.ty, span)
+                        })?,
                         None => v,
                     };
                     coerced.insert(k, nv);

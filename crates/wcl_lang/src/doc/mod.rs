@@ -57,6 +57,7 @@ mod signature;
 mod strict;
 mod types;
 mod validate;
+mod value_depth;
 mod views;
 pub use imports::{SYSTEM_IMPORT_ROOT, is_system_source, system_import_key};
 pub use loader::{FileLoader, Registry, canonical_path, disk_loader, overlay_loader, path_key};
