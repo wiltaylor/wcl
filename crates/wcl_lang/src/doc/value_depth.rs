@@ -15,6 +15,7 @@
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
+use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::{Arc, Weak};
 
 use crate::ast::Span;
@@ -72,14 +73,16 @@ fn depth_within(value: &Value, allowed: usize, visited: &mut usize) -> Option<us
         return Some(0);
     }
     let inside = allowed.checked_sub(1)?;
-    let below = crate::stack::with_room(|| match value {
+    let below = match value {
         Value::List(items) | Value::Tensor { data: items, .. } => {
             storage_depth(items, items.iter(), inside, visited)
         }
         Value::Record { fields, .. } => storage_depth(fields, fields.values(), inside, visited),
         Value::Variant { payload, .. } => match payload {
             VariantPayload::Unit => Some(0),
-            VariantPayload::Positional(inner) => depth_within(inner, inside, visited),
+            VariantPayload::Positional(inner) => {
+                crate::stack::with_room(|| depth_within(inner, inside, visited))
+            }
             VariantPayload::Record(fields) => {
                 storage_depth(fields, fields.values(), inside, visited)
             }
@@ -91,7 +94,7 @@ fn depth_within(value: &Value, allowed: usize, visited: &mut usize) -> Option<us
             visited,
         ),
         _ => Some(0),
-    })?;
+    }?;
     Some(below + 1)
 }
 
@@ -115,10 +118,13 @@ fn storage_depth<'v, T: Storage>(
         return (depth <= allowed).then_some(depth);
     }
     let before = *visited;
-    let mut deepest = 0;
-    for value in values {
-        deepest = deepest.max(depth_within(value, allowed, visited)?);
-    }
+    let deepest = crate::stack::with_room(|| {
+        let mut deepest = 0;
+        for value in values {
+            deepest = deepest.max(depth_within(value, allowed, visited)?);
+        }
+        Some(deepest)
+    })?;
     if *visited - before > SMALL {
         MEMO.with(|memo| memo.borrow_mut().insert(key, T::watch(storage), deepest));
     }
@@ -173,13 +179,39 @@ impl Watched {
     }
 }
 
+/// Hashes the address of a storage. The memo is asked about every element
+/// of a list that grows, and the addresses are the allocator's rather
+/// than a document's to choose, so one multiplication does.
+#[derive(Default)]
+struct AddressHasher(u64);
+
+impl Hasher for AddressHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for byte in bytes {
+            self.write_usize(usize::from(*byte));
+        }
+    }
+
+    fn write_usize(&mut self, address: usize) {
+        // The table reads the top bits and the bottom ones; the multiply
+        // fills the top, and the rotation brings some of those down.
+        self.0 = (self.0 ^ address as u64)
+            .wrapping_mul(0x9e37_79b9_7f4a_7c15)
+            .rotate_left(26);
+    }
+}
+
 /// Entries the memo may hold before the first sweep.
 const FIRST_SWEEP: usize = 1024;
 
 /// The depths measured on this thread, by the address of the storage.
 struct Memo {
     /// Each storage's deepest element.
-    entries: HashMap<usize, (Watched, usize)>,
+    entries: HashMap<usize, (Watched, usize), BuildHasherDefault<AddressHasher>>,
     /// The size at which entries whose storage is gone are swept out.
     sweep_at: usize,
 }
@@ -204,7 +236,7 @@ impl Memo {
 thread_local! {
     /// This thread's [`Memo`].
     static MEMO: RefCell<Memo> = RefCell::new(Memo {
-        entries: HashMap::new(),
+        entries: HashMap::default(),
         sweep_at: FIRST_SWEEP,
     });
 }

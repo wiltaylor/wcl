@@ -300,6 +300,8 @@ CONSOLE
 
   p "The count is not the only guard. Evaluation also watches the stack of the thread doing the work, and when that runs low it stops with the same `wcl::eval::depth_exceeded` or `wcl::eval::call_depth_exceeded` diagnostic, even short of 200. A function whose body is a very deep expression, recursing close to the limit, can reach it that way on a small thread such as a language server's. The process never crashes on a deep document. It reports the depth error instead."
 
+  p "A value has a depth of its own, and a loop can build a deep one without nesting any evaluation. `fold(range(0, 30000), 0, fn(v: any, i: i64) -> any [v])` puts a list around the last result thirty thousand times, and no call in it is more than one level deep. A value may nest **640** levels: each list, tensor, record, closure and variant with a payload around the innermost value is one. The expression that builds a deeper one fails with `value nesting limit exceeded (max 640 levels)`, code `wcl::eval::value_depth_exceeded`. How long a list is does not matter, only how many lists are inside each other. When a `fold` collects items, let it extend one list with `flatten([acc, [item]])` rather than wrap the last result as `[acc, item]`."
+
   h2 "How a name resolves"
 
   p "A bare identifier in an expression resolves first against its **lexical** position, the chain of blocks it is written inside, and then against the document root. The walk is innermost first, and at each level it tries the same things in the same order:"
@@ -934,6 +936,7 @@ CONSOLE
       | "`wcl::eval::return_type`"          | "A `fn` body produced a value its return type refuses" |
       | "`wcl::eval::call_depth_exceeded`"  | "A `fn` recursed past the evaluator's nesting cap" |
       | "`wcl::eval::depth_exceeded`"       | "Fields and `let`s referenced each other more than 200 levels deep" |
+      | "`wcl::eval::value_depth_exceeded`" | "An expression built a value that nests more than 640 levels deep" |
       | "`wcl::eval::match_no_arm`"         | "No `match` arm fitted the value" |
       | "`wcl::eval::unknown_variant`"      | "A `Union::Name` construction named no variant of that union" |
       | "`wcl::eval::user_error`"           | "The `error()` builtin, or a host raising through the same channel" |
