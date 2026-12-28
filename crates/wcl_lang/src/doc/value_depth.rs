@@ -117,6 +117,7 @@ fn storage_depth<'v, T: Storage>(
     if let Some(depth) = MEMO.with(|memo| memo.borrow().get(key)) {
         return (depth <= allowed).then_some(depth);
     }
+    let before = *visited;
     let deepest = crate::stack::with_room(|| {
         let mut deepest = 0;
         for value in values {
@@ -124,7 +125,7 @@ fn storage_depth<'v, T: Storage>(
         }
         Some(deepest)
     })?;
-    {
+    if *visited - before > SMALL {
         MEMO.with(|memo| memo.borrow_mut().insert(key, T::watch(storage), deepest));
     }
     Some(deepest)
