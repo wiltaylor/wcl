@@ -175,6 +175,30 @@ thread (the LSP's 2 MiB workers), an unoptimised build, or a `fn` whose body is 
 expression recursing close to the cap. Evaluation never overflows the stack; it reports the
 depth error.
 
+### How deep a value nests
+
+A **value** nests at most **640** levels: one per list, tensor, record, variant with a payload,
+and closure around the innermost value. A loop reaches that without nesting any calls:
+
+```console
+$ wcl get deep.wcl x        # @schemaless x = fold(range(0, 30000), 0, fn(v: any, i: i64) -> any [v])
+wcl::eval::value_depth_exceeded
+
+  × value nesting limit exceeded (max 640 levels)
+   ╭─[deep.wcl:1:68]
+ 1 │ @schemaless x = fold(range(0, 30000), 0, fn(v: any, i: i64) -> any [v])
+   ·                                                                    ─┬─
+   ·                                                                     ╰── the value built here nests too deeply
+   ╰────
+  help: a value can hold others inside it only this deep; add to one list
+        instead of wrapping the last result in a new value
+```
+
+The error points at the expression that added the level too many, exits 3 and is catchable with
+`try`. Length does not count: to collect in a `fold`, extend one list (`flatten([acc, [x]])`)
+instead of wrapping (`[acc, x]`). Like the depth errors, it can fire sooner on a thread short of
+stack in an unoptimised build.
+
 Depth is limited, total work is not: nested `map` calls over long lists can run for a very long
 time. A Rust host can cap calls with `Environment::set_max_calls(n)`; past the cap the document
 fails with `wcl::eval::call_limit_exceeded`. There is no cap by default, and the CLI has no flag
@@ -314,8 +338,9 @@ rest are `SyntaxError::others`, rendered after it as related diagnostics, and
 `parse_for_edit_recovering` returns the partial tree, its symbols and the errors instead.
 
 **`EvalError`** — everything that happens while a value is produced. Its diagnostic codes are
-what you match on. There are 29 in all; these are the ones you will actually meet:
+what you match on. There are 30 in all; these are the ones you will actually meet:
 `wcl::eval::cycle`, `wcl::eval::depth_exceeded`, `wcl::eval::call_depth_exceeded`,
+`wcl::eval::value_depth_exceeded`,
 `wcl::eval::unresolved_reference`, `wcl::eval::type_mismatch`,
 `wcl::eval::unknown_builtin`, `wcl::eval::builtin_arity`, `wcl::eval::user_error`,
 `wcl::eval::argument_type`, `wcl::eval::return_type` (a `fn` signature refused an argument or

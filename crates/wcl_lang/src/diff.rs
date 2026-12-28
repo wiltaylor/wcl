@@ -413,7 +413,9 @@ fn diff_values_at(old: &Value, new: &Value, path: String, out: &mut Vec<FieldCha
             for k in keys {
                 let child = join(&path, k);
                 match (a.get(k), b.get(k)) {
-                    (Some(av), Some(bv)) => diff_values_at(av, bv, child, out),
+                    (Some(av), Some(bv)) => {
+                        crate::stack::with_room(|| diff_values_at(av, bv, child, out));
+                    }
                     (None, Some(bv)) => out.push(FieldChange {
                         path: child,
                         kind: FieldKind::Added,
@@ -434,7 +436,9 @@ fn diff_values_at(old: &Value, new: &Value, path: String, out: &mut Vec<FieldCha
             for i in 0..a.len().max(b.len()) {
                 let child = index(&path, i);
                 match (a.get(i), b.get(i)) {
-                    (Some(av), Some(bv)) => diff_values_at(av, bv, child, out),
+                    (Some(av), Some(bv)) => {
+                        crate::stack::with_room(|| diff_values_at(av, bv, child, out));
+                    }
                     (None, Some(bv)) => out.push(FieldChange {
                         path: child,
                         kind: FieldKind::Added,

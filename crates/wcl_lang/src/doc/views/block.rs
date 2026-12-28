@@ -10,6 +10,7 @@ use super::decl::synth_child_from_value;
 use super::decorator::iter_decorators;
 use super::*;
 use crate::doc::eval_stack::{self, FrameKey};
+use crate::doc::value_depth;
 
 /// Public view of an `lhs -> rhs [:sym]` connection statement.
 #[derive(Debug, Clone, Copy)]
@@ -765,10 +766,7 @@ impl<'a> Block<'a> {
                     field.value().cloned().map_err(|e| e.clone())?,
                 );
             }
-            return Ok(Value::Record {
-                ty: vec![self.kind().to_string()],
-                fields: std::sync::Arc::new(map),
-            });
+            return self.checked_record(vec![self.kind().to_string()], map);
         };
         let labels = self.labels().unwrap_or_default();
         let mut map = BTreeMap::new();
@@ -812,10 +810,18 @@ impl<'a> Block<'a> {
             };
             map.insert(name.to_string(), val);
         }
-        Ok(Value::Record {
-            ty: vec![schema.name().to_string()],
-            fields: std::sync::Arc::new(map),
-        })
+        self.checked_record(vec![schema.name().to_string()], map)
+    }
+
+    /// The record this block reifies to, refused at the block when it
+    /// nests past the limit on a value's depth.
+    fn checked_record(
+        &self,
+        ty: Vec<String>,
+        fields: std::collections::BTreeMap<String, Value>,
+    ) -> Result<Value, EvalError> {
+        value_depth::checked(Value::record(ty, fields), self.span())
+            .map_err(|error| error.with_origin(&self.named_source()))
     }
 
     /// Dispatch all of a `@children(SomeUnion)` field's nested blocks

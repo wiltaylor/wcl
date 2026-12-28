@@ -15,6 +15,7 @@ use super::match_pat;
 use super::scope::Scope;
 use super::signature::{BuiltinCallback, CallSite};
 use super::types::value_matches_declared;
+use super::value_depth;
 use super::views::{materialise_dataref, materialise_dataref_value};
 use super::{Block, Document, expr_to_path_segments, span_of};
 use super::{DataKind, DataRef};
@@ -526,7 +527,7 @@ impl Document {
                 parts,
                 span,
             } => self.eval_interpolated(*encoding, parts, *span, ctx),
-            E::Function(f) => Ok(Self::eval_function_lit(f, ctx)),
+            E::Function(f) => Self::eval_function_lit(f, ctx),
             E::Identifier(name, _) => self.eval_identifier(name, expr, ctx),
             E::SelfKw(span) => {
                 let dr = self.self_dataref(&ctx.scope);
@@ -549,8 +550,8 @@ impl Document {
                 callee, args, span, ..
             } => self.eval_call(callee, args, *span, ctx),
             E::Block { lets, tail, .. } => self.eval_block(lets, tail, ctx),
-            E::ListLit { elements, .. } => self.eval_list_lit(elements, ctx),
-            E::Record { fields, .. } => self.eval_record_lit(fields, ctx),
+            E::ListLit { elements, span, .. } => self.eval_list_lit(elements, *span, ctx),
+            E::Record { fields, span, .. } => self.eval_record_lit(fields, *span, ctx),
             E::Markup(markup) => self.eval_markup(markup, ctx),
             E::If {
                 cond,
@@ -671,7 +672,13 @@ impl Document {
         let dr = self
             .scope_lookup(&ctx.scope, name)
             .ok_or_else(|| EvalError::unresolved_reference(name, span_of(expr)))??;
-        materialise_dataref_value(dr, vec![name.to_string()], span_of(expr))
+        let span = span_of(expr);
+        // A document value nests without any literal around it: a block
+        // reads as a record of its fields, which may read other blocks.
+        value_depth::checked(
+            materialise_dataref_value(dr, vec![name.to_string()], span)?,
+            span,
+        )
     }
 
     /// `E::Member` arm. Resolves the whole dotted path to a data
@@ -686,7 +693,7 @@ impl Document {
         let segments = bound_data_path_segments(expr, ctx)
             .or_else(|| expr_to_path_segments(expr))
             .unwrap_or_default();
-        materialise_dataref_value(dr, segments, span)
+        value_depth::checked(materialise_dataref_value(dr, segments, span)?, span)
     }
 
     /// `E::Binary` arm, including the short-circuiting operators.
@@ -731,10 +738,11 @@ impl Document {
     fn eval_list_lit<'a>(
         &'a self,
         elements: &[ast::Expr],
+        span: Span,
         ctx: &mut EvalCtx<'a>,
     ) -> Result<Value, EvalError> {
         let out = self.eval_args(elements, ctx)?;
-        Ok(Value::List(std::sync::Arc::new(out)))
+        value_depth::checked(Value::List(std::sync::Arc::new(out)), span)
     }
 
     /// `E::Record` arm. A bare record literal evaluates to an anonymous
@@ -745,16 +753,14 @@ impl Document {
     fn eval_record_lit<'a>(
         &'a self,
         fields: &[ast::NamedArg],
+        span: Span,
         ctx: &mut EvalCtx<'a>,
     ) -> Result<Value, EvalError> {
         let mut map = std::collections::BTreeMap::new();
         for f in fields {
             map.insert(f.name.clone(), self.eval_in(&f.value, ctx)?);
         }
-        Ok(Value::Record {
-            ty: Vec::new(),
-            fields: std::sync::Arc::new(map),
-        })
+        value_depth::checked(Value::record(Vec::new(), map), span)
     }
 
     /// `E::If` arm.
@@ -800,23 +806,22 @@ impl Document {
     /// `E::Function` arm. Snapshots surrounding locals as the function
     /// value's lexical capture. Document-scope identifiers (fields,
     /// blocks, …) resolve at call time, so they don't need snapshotting.
-    fn eval_function_lit(f: &ast::FunctionLit, ctx: &EvalCtx<'_>) -> Value {
+    fn eval_function_lit(f: &ast::FunctionLit, ctx: &EvalCtx<'_>) -> Result<Value, EvalError> {
         let params: Vec<FnParam> = f
             .params
             .iter()
             .map(|p| FnParam::new(p.name.clone(), p.ty.clone(), p.optional))
             .collect();
         let captured = ctx.locals.clone();
-        Value::Function(
-            FnValue::new(
-                params,
-                f.return_ty.clone(),
-                f.return_optional,
-                f.body.clone(),
-            )
-            .with_captures(captured)
-            .with_span(f.span),
+        let literal = FnValue::new(
+            params,
+            f.return_ty.clone(),
+            f.return_optional,
+            f.body.clone(),
         )
+        .with_captures(captured)
+        .with_span(f.span);
+        value_depth::checked(Value::Function(literal), f.span)
     }
 
     /// Evaluate every argument expression left-to-right. Pulled out
@@ -964,10 +969,8 @@ impl Document {
                 ))
             });
         }
-        match &builtin.kind {
-            crate::functions::BuiltinKind::Pure(body) => {
-                (body)(&evald).map_err(|msg| EvalError::builtin_type(name.to_string(), msg, span))
-            }
+        let result = match &builtin.kind {
+            crate::functions::BuiltinKind::Pure(body) => (body)(&evald),
             crate::functions::BuiltinKind::Hof(body) => {
                 let mut caller = EvalCaller {
                     doc: self,
@@ -982,9 +985,11 @@ impl Document {
                 if let Some(e) = caller.err.take() {
                     return Err(e);
                 }
-                res.map_err(|msg| EvalError::builtin_type(name.to_string(), msg, span))
+                res
             }
         }
+        .map_err(|msg| EvalError::builtin_type(name.to_string(), msg, span))?;
+        value_depth::checked(result, span)
     }
 
     /// `E::Block { lets, tail, .. }` arm. Pushes a fresh locals frame,
@@ -1312,11 +1317,12 @@ impl Document {
                 return Err(EvalError::variant_shape_mismatch(expected, got, span));
             }
         };
-        Ok(Value::Variant {
+        let value = Value::Variant {
             union: union_fqn,
             variant: variant.to_string(),
             payload,
-        })
+        };
+        value_depth::checked(value, span)
     }
 
     /// Effective variants of a union: parent unions' variants first

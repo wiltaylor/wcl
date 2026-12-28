@@ -1,4 +1,7 @@
+use serde::ser::SerializeMap;
+
 use crate::ast::TypeRef;
+use crate::stack::with_room;
 
 /// Runtime values produced by evaluating WCL expressions.
 ///
@@ -10,7 +13,7 @@ use crate::ast::TypeRef;
 /// vs u32 ...), which downstream evaluator paths assume is preserved.
 /// Hosts that need a round-trippable representation should serialize
 /// the [`TypeRef`] / declaration shape instead.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 #[non_exhaustive]
 pub enum Value {
     /// A boolean.
@@ -135,9 +138,86 @@ pub enum Value {
     },
 }
 
+/// Structural equality: the same variant, holding equal values. Numbers
+/// of two types are never equal here (WCL's own `==` compares those by
+/// magnitude).
+impl PartialEq for Value {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Value::Bool(a), Value::Bool(b)) => a == b,
+            (Value::I8(a), Value::I8(b)) => a == b,
+            (Value::I16(a), Value::I16(b)) => a == b,
+            (Value::I32(a), Value::I32(b)) => a == b,
+            (Value::I64(a), Value::I64(b)) => a == b,
+            (Value::I128(a), Value::I128(b)) => a == b,
+            (Value::Isize(a), Value::Isize(b)) => a == b,
+            (Value::U8(a), Value::U8(b)) => a == b,
+            (Value::U16(a), Value::U16(b)) => a == b,
+            (Value::U32(a), Value::U32(b)) => a == b,
+            (Value::U64(a), Value::U64(b)) => a == b,
+            (Value::U128(a), Value::U128(b)) => a == b,
+            (Value::Usize(a), Value::Usize(b)) => a == b,
+            (Value::F32(a), Value::F32(b)) => a == b,
+            (Value::F64(a), Value::F64(b)) => a == b,
+            (Value::Utf8(a), Value::Utf8(b)) => a == b,
+            (Value::Ascii(a), Value::Ascii(b)) => a == b,
+            (Value::Utf16(a), Value::Utf16(b)) => a == b,
+            (Value::Utf32(a), Value::Utf32(b)) => a == b,
+            (Value::Identifier(a), Value::Identifier(b)) => a == b,
+            (Value::Symbol(a), Value::Symbol(b)) => a == b,
+            (Value::None, Value::None) => true,
+            // The ones that hold other values recurse.
+            (Value::Function(a), Value::Function(b)) => with_room(|| a == b),
+            (Value::List(a), Value::List(b)) => with_room(|| a == b),
+            (
+                Value::Tensor { shape, data },
+                Value::Tensor {
+                    shape: other_shape,
+                    data: other_data,
+                },
+            ) => with_room(|| shape == other_shape && data == other_data),
+            (
+                Value::Variant {
+                    union,
+                    variant,
+                    payload,
+                },
+                Value::Variant {
+                    union: other_union,
+                    variant: other_variant,
+                    payload: other_payload,
+                },
+            ) => with_room(|| {
+                union == other_union && variant == other_variant && payload == other_payload
+            }),
+            (
+                Value::Record { ty, fields },
+                Value::Record {
+                    ty: other_ty,
+                    fields: other_fields,
+                },
+            ) => with_room(|| ty == other_ty && fields == other_fields),
+            (
+                Value::DataPath { kind, segments },
+                Value::DataPath {
+                    kind: other_kind,
+                    segments: other_segments,
+                },
+            ) => kind == other_kind && segments == other_segments,
+            (
+                Value::PendingUnit { magnitude, unit },
+                Value::PendingUnit {
+                    magnitude: other_magnitude,
+                    unit: other_unit,
+                },
+            ) => magnitude == other_magnitude && unit == other_unit,
+            _ => false,
+        }
+    }
+}
+
 impl serde::Serialize for Value {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        use serde::ser::{SerializeMap, SerializeSeq};
         match self {
             Value::Bool(b) => s.serialize_bool(*b),
             Value::I8(n) => s.serialize_i8(*n),
@@ -159,6 +239,29 @@ impl serde::Serialize for Value {
             Value::Utf32(chars) => s.serialize_str(&chars.iter().collect::<String>()),
             Value::Identifier(n) | Value::Symbol(n) => s.serialize_str(n),
             Value::None | Value::Function(_) => s.serialize_unit(),
+            Value::DataPath { kind, segments } => {
+                let mut map = s.serialize_map(Some(2))?;
+                map.serialize_entry("kind", kind)?;
+                map.serialize_entry("path", segments)?;
+                map.end()
+            }
+            Value::PendingUnit { unit, .. } => Err(serde::ser::Error::custom(format!(
+                "unit literal '{unit}' has no declared type to resolve against"
+            ))),
+            Value::List(_)
+            | Value::Tensor { .. }
+            | Value::Variant { .. }
+            | Value::Record { .. } => with_room(|| self.serialize_nested(s)),
+        }
+    }
+}
+
+impl Value {
+    /// [`serialize`](serde::Serialize::serialize) for the values that
+    /// hold others.
+    fn serialize_nested<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeSeq;
+        match self {
             Value::List(items) => {
                 let mut seq = s.serialize_seq(Some(items.len()))?;
                 for v in items.iter() {
@@ -194,20 +297,10 @@ impl serde::Serialize for Value {
                 }
                 map.end()
             }
-            Value::DataPath { kind, segments } => {
-                let mut map = s.serialize_map(Some(2))?;
-                map.serialize_entry("kind", kind)?;
-                map.serialize_entry("path", segments)?;
-                map.end()
-            }
-            Value::PendingUnit { unit, .. } => Err(serde::ser::Error::custom(format!(
-                "unit literal '{unit}' has no declared type to resolve against"
-            ))),
+            scalar => serde::Serialize::serialize(scalar, s),
         }
     }
-}
 
-impl Value {
     /// Build a list value (Arc-wrapping the storage — see the variant
     /// doc on [`Value::List`]).
     pub fn list(items: Vec<Value>) -> Value {
@@ -227,7 +320,7 @@ impl Value {
 /// variant body declared on its [`UnionDecl`](crate::ast::UnionDecl).
 /// Inherits `Value`'s one-way serialization story — emits idiomatic
 /// JSON but doesn't deserialize.
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[derive(Debug, PartialEq, serde::Serialize)]
 pub enum VariantPayload {
     /// `Empty none` — variant with no payload.
     Unit,
@@ -238,6 +331,20 @@ pub enum VariantPayload {
     /// `BTreeMap` so `PartialEq` and `Debug` order deterministically;
     /// `Arc`-shared like [`Value::Record`] so payload clones are cheap.
     Record(std::sync::Arc<std::collections::BTreeMap<String, Value>>),
+}
+
+/// Copying a positional payload copies the value in it, level by level;
+/// the other payloads share theirs.
+impl Clone for VariantPayload {
+    fn clone(&self) -> Self {
+        match self {
+            VariantPayload::Unit => VariantPayload::Unit,
+            VariantPayload::Positional(value) => {
+                with_room(|| VariantPayload::Positional(value.clone()))
+            }
+            VariantPayload::Record(fields) => VariantPayload::Record(fields.clone()),
+        }
+    }
 }
 
 /// A function value: a parameter list, a return type, and an opaque body.
@@ -270,7 +377,10 @@ pub struct FnValue {
     /// Document-scope identifiers (fields, blocks, types, unions)
     /// are *not* captured: the document is immutable after open, so
     /// they resolve correctly via scope walks at call time.
-    pub(crate) captured: Vec<(String, Value)>,
+    ///
+    /// Shared like the body: a closure may capture closures, and copying
+    /// the function would otherwise copy every one of them.
+    pub(crate) captured: std::sync::Arc<Vec<(String, Value)>>,
     /// The name of the first `let` or `fn` item that bound this value,
     /// for error messages about a call that reaches it with no name of
     /// its own (a callback handed to `map`). `None` for a literal no
@@ -305,7 +415,7 @@ impl FnValue {
             return_ty,
             return_optional,
             body,
-            captured: Vec::new(),
+            captured: std::sync::Arc::default(),
             name: None,
             span: crate::ast::Span::new(0, 0),
         }
@@ -333,7 +443,7 @@ impl FnValue {
 
     /// Attach the evaluator locals this literal closed over.
     pub(crate) fn with_captures(mut self, captured: Vec<(String, Value)>) -> Self {
-        self.captured = captured;
+        self.captured = std::sync::Arc::new(captured);
         self
     }
 
@@ -641,6 +751,22 @@ impl std::fmt::Display for Value {
                 }
                 write!(f, ") -> {} {{ ... }}", fv.return_ty_text())
             }
+            Value::DataPath { kind, segments } => {
+                write!(f, "&{}<{kind}>", segments.join("."))
+            }
+            Value::PendingUnit { magnitude, unit } => write!(f, "{magnitude}{unit}"),
+            Value::List(_)
+            | Value::Tensor { .. }
+            | Value::Variant { .. }
+            | Value::Record { .. } => with_room(|| self.fmt_nested(f)),
+        }
+    }
+}
+
+impl Value {
+    /// `Display` for the values that hold others.
+    fn fmt_nested(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
             Value::List(items) => {
                 f.write_str("[")?;
                 for (i, v) in items.iter().enumerate() {
@@ -695,10 +821,7 @@ impl std::fmt::Display for Value {
                 }
                 f.write_str(" }")
             }
-            Value::DataPath { kind, segments } => {
-                write!(f, "&{}<{kind}>", segments.join("."))
-            }
-            Value::PendingUnit { magnitude, unit } => write!(f, "{magnitude}{unit}"),
+            scalar => std::fmt::Display::fmt(scalar, f),
         }
     }
 }
