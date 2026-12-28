@@ -431,9 +431,9 @@ pub(crate) fn coerce_value_to_type(
             {
                 for (k, v) in std::sync::Arc::unwrap_or_clone(fields) {
                     let nv = match decl_fields.iter().find(|f| f.name == k) {
-                        Some(f) => crate::stack::with_room(|| {
-                            coerce_value_to_type(doc, v, &f.ty, span)
-                        })?,
+                        Some(f) => {
+                            crate::stack::with_room(|| coerce_value_to_type(doc, v, &f.ty, span))?
+                        }
                         None => v,
                     };
                     coerced.insert(k, nv);

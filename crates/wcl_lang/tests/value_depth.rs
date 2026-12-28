@@ -63,7 +63,10 @@ fn read(doc: &Document, field: &str) -> Result<Value, EvalError> {
 }
 
 fn is_too_deep(result: &Result<Value, EvalError>) -> bool {
-    matches!(result, Err(EvalError::ValueDepthExceeded { max: LIMIT, .. }))
+    matches!(
+        result,
+        Err(EvalError::ValueDepthExceeded { max: LIMIT, .. })
+    )
 }
 
 /// Levels of single-element nesting around a value.
@@ -94,7 +97,12 @@ fn a_runaway_loop_is_an_error_in_every_shape() {
         let too_deep = on_small_stack(move || {
             let doc = Document::open(&src, "deep").expect("opens");
             let result = read(&doc, "x");
-            let short = format!("{:.200}", result.as_ref().map_or_else(|e| e.to_string(), |_| "a value".into()));
+            let short = format!(
+                "{:.200}",
+                result
+                    .as_ref()
+                    .map_or_else(|e| e.to_string(), |_| "a value".into())
+            );
             (is_too_deep(&result), short)
         });
         assert!(too_deep.0, "{name}: {}", too_deep.1);
@@ -160,11 +168,18 @@ fn every_walk_over_a_value_at_the_limit_fits_a_small_stack() {
             assert!(value == same);
             assert!(value.clone() == value);
             assert!(diff::diff_values(&value, &same).is_empty());
-            assert_eq!(diff::diff_values(&value, &Value::list(vec![value.clone()])).len(), 1);
+            assert_eq!(
+                diff::diff_values(&value, &Value::list(vec![value.clone()])).len(),
+                1
+            );
             assert!(!value.to_string().is_empty());
             assert!(!format!("{value:?}").is_empty());
             assert!(!serde_json::to_string(&value).expect("json").is_empty());
-            assert!(!serde_json::to_string_pretty(&value).expect("json").is_empty());
+            assert!(
+                !serde_json::to_string_pretty(&value)
+                    .expect("json")
+                    .is_empty()
+            );
             drop(serde_json::to_value(&value).expect("json"));
             // The last owner lets go here.
             drop((value, same));
